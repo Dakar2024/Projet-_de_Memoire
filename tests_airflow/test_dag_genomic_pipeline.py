@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from dags.common.emails import critical_path_seconds
 from dags.common.panels import (
     HEAVY_CONVERSION_POOL,
     NCBI_POOL,
@@ -201,6 +202,23 @@ def test_the_success_email_is_the_last_task_after_the_index_and_the_vacuum(dag):
     }
     assert task.downstream_task_ids == set()
     assert task.trigger_rule == "all_success"
+
+
+# Durées réelles (s) du run drépanocytose du 10/11/2026, tirées de la base d'Airflow.
+SICKLE_DURATIONS_2026_11 = {
+    "resolve_sources_date": 3.3, "ingest_hpo_terms": 6.0, "ingest_ncbi_gene": 4.8,
+    "ingest_refseq": 13.5, "ingest_medgen": 286.4, "check_raw": 4.0, "raw_to_bronze": 4.9,
+    "check_bronze": 3.8, "bronze_to_silver": 21.9, "quality_check_silver": 5.2,
+    "silver_to_gold_rag": 6.1, "silver_to_gold_analytique": 6.8, "quality_check_gold": 5.1,
+    "vacuum_delta_tables": 5.2, "index_rag_documents": 76.1,
+}
+
+
+def test_the_critical_path_follows_the_real_graph_of_the_panel_dag(dag):
+    """Run du 10/11 : 7 min de travail sur la chaîne la plus longue, sur 81 min de durée réelle."""
+    upstream = {task.task_id: task.upstream_task_ids for task in dag.tasks}
+
+    assert critical_path_seconds(SICKLE_DURATIONS_2026_11, upstream) == pytest.approx(417.5)
 
 
 def _notify_success(dag, clear_number=0):

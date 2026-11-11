@@ -7,6 +7,7 @@ from dags.common.emails import (
     Failure,
     RunSuccess,
     catch_up_email,
+    critical_path_seconds,
     failure_email,
     reminder_email,
     success_email,
@@ -169,6 +170,7 @@ SUCCESS = RunSuccess(
     month="2026-11-01",
     started=dt.datetime(2026, 11, 10, 6, 21, tzinfo=dt.UTC),
     ended=dt.datetime(2026, 11, 10, 6, 29, 9, tzinfo=dt.UTC),
+    critical_path=489.0,
     clear_number=0,
     index={"embedded": 12, "deleted": 3, "unchanged": 93612},
     longest=[("ingest_medgen", 260.4), ("bronze_to_silver", 8.2)],
@@ -220,3 +222,41 @@ def test_success_without_index_report_still_composes():
     text = success_email(RunSuccess(**{**SUCCESS.__dict__, "index": None})).text
 
     assert "Index RAG" not in text
+
+
+def test_the_critical_path_follows_the_longest_chain_of_dependent_tasks():
+    """Deux branches parallèles : seule la plus longue compte, l'autre tourne en même temps."""
+    upstream = {"start": set(), "slow": {"start"}, "fast": {"start"}, "end": {"slow", "fast"}}
+    durations = {"start": 3.0, "slow": 280.0, "fast": 5.0, "end": 4.0}
+
+    assert critical_path_seconds(durations, upstream) == 287.0
+
+
+def test_a_task_without_duration_adds_nothing_to_the_critical_path():
+    """Tâche sautée ou pas encore terminée (l'e-mail lui-même) : absente des durées."""
+    upstream = {"start": set(), "end": {"start"}}
+
+    assert critical_path_seconds({"start": 3.0}, upstream) == 3.0
+
+
+# Run drépanocytose du 10/11/2026 : 81 min 39 s, dont 417,5 s de chemin critique.
+WAITED = RunSuccess(**{
+    **SUCCESS.__dict__,
+    "started": dt.datetime(2026, 11, 10, 6, 41, 1, tzinfo=dt.UTC),
+    "ended": dt.datetime(2026, 11, 10, 8, 2, 40, tzinfo=dt.UTC),
+    "critical_path": 417.5,
+})
+
+
+def test_success_gives_the_time_spent_waiting_for_a_free_slot():
+    """Cas du 10/11 : la drépanocytose a attendu l'indexation RAG du cancer du sein (pool partagé)."""
+    text = success_email(WAITED).text
+
+    assert "durée 81 min 39 s, dont 74 min 42 s d'attente d'un créneau libre" in text
+
+
+def test_success_hides_a_wait_shorter_than_a_minute():
+    """En deçà, l'écart n'est que le délai de lancement des tâches par Airflow."""
+    run = RunSuccess(**{**SUCCESS.__dict__, "critical_path": 489.0 - 59})
+
+    assert "d'attente d'un créneau libre" not in success_email(run).text

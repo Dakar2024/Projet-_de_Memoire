@@ -198,27 +198,30 @@ def build_panel_dag(panel: str, genes: list[str]) -> DAG:
         def task_notify_run_success(sources_date: str, index_report: dict | None, **context) -> None:
             """Envoie l'e-mail de succès du run : chaque mois, un succès ou un échec, jamais de silence."""
             from dags.common import mailer, preflight
-            from dags.common.emails import RunSuccess, success_email
+            from dags.common.emails import RunSuccess, critical_path_seconds, success_email
 
             destinataires = alert_recipients()
             if not destinataires:
                 raise AirflowSkipException("ALERT_EMAIL vide : aucun e-mail de succès envoyé")
-            ti, dag_run = context["ti"], context["dag_run"]
-            durations = [
-                (crumb["task_id"], crumb["duration"])
+            ti, dag_run, run_dag = context["ti"], context["dag_run"], context["dag"]
+            # Temps de travail de chaque tâche terminée, sans son attente d'un créneau de pool.
+            durations = {
+                crumb["task_id"]: crumb["duration"]
                 for crumb in ti.get_task_breadcrumbs(ti.dag_id, ti.run_id)
                 if crumb.get("duration")
-            ]
+            }
+            upstream = {task.task_id: task.upstream_task_ids for task in run_dag.tasks}
             success = RunSuccess(
                 dag_id=ti.dag_id,
-                dag_description=getattr(context.get("dag"), "description", None),
+                dag_description=run_dag.description,
                 run_id=ti.run_id,
                 month=sources_date,
                 started=dag_run.start_date,
                 ended=preflight.utcnow(),
+                critical_path=critical_path_seconds(durations, upstream),
                 clear_number=dag_run.clear_number,
                 index=index_report,
-                longest=sorted(durations, key=lambda d: d[1], reverse=True)[:SUCCESS_LONGEST_TASKS],
+                longest=sorted(durations.items(), key=lambda d: d[1], reverse=True)[:SUCCESS_LONGEST_TASKS],
                 # Lien du run, tiré de celui du journal : même base d'URL que les e-mails d'échec.
                 run_url=ti.log_url.split("/tasks/")[0] if getattr(ti, "log_url", None) else None,
             )
