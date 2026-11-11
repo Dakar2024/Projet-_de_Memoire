@@ -423,7 +423,7 @@ Consommation mesurée au repos : 457 Mio pour les cinq conteneurs (`reference/ch
 
 Panels de gènes (`src/ingestion/config.py`) :
 
-- **Cancer du sein héréditaire (`brca`)** : BRCA1, BRCA2, TP53, PALB2, PTEN, CDH1, STK11,
+- **Cancer du sein (`brca`)** : BRCA1, BRCA2, TP53, PALB2, PTEN, CDH1, STK11,
   ATM, CHEK2, BARD1, RAD51C, RAD51D
 - **Drépanocytose et modificateurs (`sickle`)** : HBB, BCL11A, HBS1L, MYB, KLF1, G6PD
 

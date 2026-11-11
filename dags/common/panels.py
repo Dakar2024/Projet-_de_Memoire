@@ -8,7 +8,7 @@ from ingestion.config import PANEL_GENES
 PANELS: dict[str, list[str]] = PANEL_GENES
 
 PANEL_LABELS: dict[str, str] = {
-    "brca": "Cancer du sein héréditaire",
+    "brca": "Cancer du sein",
     "sickle": "Drépanocytose et modificateurs HbF",
 }
 

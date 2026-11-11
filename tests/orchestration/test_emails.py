@@ -164,7 +164,7 @@ def test_failure_without_log_url_has_no_button():
 
 SUCCESS = RunSuccess(
     dag_id="dag_genomic_pipeline_brca",
-    dag_description="Pipeline médaillon — Cancer du sein héréditaire",
+    dag_description="Pipeline médaillon — Cancer du sein",
     run_id="asset_triggered__2026-11-10T06:21:00",
     month="2026-11-01",
     started=dt.datetime(2026, 11, 10, 6, 21, tzinfo=dt.UTC),
@@ -186,7 +186,7 @@ def test_success_gives_month_start_and_duration():
     assert "Mois traité : 11/2026" in text
     assert "10/11/2026 à 06:21 UTC" in text
     assert "8 min 09 s" in text
-    assert "Pipeline médaillon — Cancer du sein héréditaire" in text
+    assert "Pipeline médaillon — Cancer du sein" in text
 
 
 def test_success_reports_the_rag_index_and_the_longest_tasks():
