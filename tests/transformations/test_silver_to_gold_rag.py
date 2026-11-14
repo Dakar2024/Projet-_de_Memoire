@@ -77,6 +77,24 @@ def test_previous_significance_omits_entries_whose_classification_did_not_really
     assert history["2"] == ("Pathogenic", "2026-09-01")
 
 
+def test_previous_significance_keeps_a_reclassification_followed_by_a_date_only_revision():
+    """Pathogenic until October, Likely pathogenic since, then only `lastevaluated`
+    changed in November: the latest closed row has the current classification, but
+    the real reclassification before it must still be reported."""
+    variants = pl.DataFrame([
+        {"alleleid": "1", "clinicalsignificance": "Pathogenic",
+         "valid_from": "2026-09-01", "valid_to": "2026-10-01", "is_current": False},
+        {"alleleid": "1", "clinicalsignificance": "Likely pathogenic",
+         "valid_from": "2026-10-01", "valid_to": "2026-11-01", "is_current": False},
+        {"alleleid": "1", "clinicalsignificance": "Likely pathogenic",
+         "valid_from": "2026-11-01", "valid_to": None, "is_current": True},
+    ])
+
+    history = _previous_significance(variants)
+
+    assert history["1"] == ("Pathogenic", "2026-10-01")
+
+
 def test_render_variant_document_omits_sections_that_have_no_content():
     text = render_variant_document(VARIANT, [], [], None)
 

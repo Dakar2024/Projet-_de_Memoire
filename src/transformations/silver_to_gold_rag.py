@@ -120,24 +120,25 @@ def documents_uri(lake_uri: str | None = None) -> str:
 
 def _previous_significance(variants: pl.DataFrame) -> dict[str, tuple[str, str]]:
     """Renvoie, par variant reclassé, la dernière signification différente de l'actuelle et sa date de fin."""
-    closed = variants.filter(pl.col("valid_to").is_not_null())
-    if closed.is_empty():
-        return {}
+    current = variants.filter(pl.col("is_current")).select(
+        "alleleid", pl.col("clinicalsignificance").alias("current_significance")
+    )
+    # Filtrer avant de prendre la plus récente : une révision de date seule, après une vraie
+    # reclassification, ferme une version de même signification qui masquerait l'historique.
+    reclassified = (
+        variants.filter(pl.col("valid_to").is_not_null())
+        .join(current, on="alleleid", how="left")
+        .filter(pl.col("clinicalsignificance").ne_missing(pl.col("current_significance")))
+    )
     # Ordre stable : un choix instable ferait varier le texte, donc le hash du document.
     latest = (
-        closed.sort("valid_to", maintain_order=True)
+        reclassified.sort("valid_to", maintain_order=True)
         .group_by("alleleid", maintain_order=True)
         .last()
-    )
-    current = dict(
-        variants.filter(pl.col("is_current"))
-        .select("alleleid", "clinicalsignificance")
-        .iter_rows()
     )
     return {
         row["alleleid"]: (row["clinicalsignificance"], row["valid_to"])
         for row in latest.iter_rows(named=True)
-        if row["clinicalsignificance"] != current.get(row["alleleid"])
     }
 
 
