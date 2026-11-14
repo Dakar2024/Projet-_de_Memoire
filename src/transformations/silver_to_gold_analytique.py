@@ -63,7 +63,7 @@ def build_fact_variant_disease(
 def build_fact_reclassification(
     variants: pl.DataFrame, variant_gene: pl.DataFrame
 ) -> pl.DataFrame:
-    """Construit une ligne par transition SCD2, en appariant chaque version clôturée à la suivante."""
+    """Construit une ligne par changement de signification clinique, en appariant chaque version clôturée à la suivante."""
     closed = variants.filter(pl.col("valid_to").is_not_null())
     return (
         closed.join(
@@ -76,6 +76,9 @@ def build_fact_reclassification(
             on=["alleleid", "panel", "valid_to"],
             how="inner",
         )
+        # Le SCD2 ouvre aussi une version sur un statut de revue ou une date d'évaluation :
+        # ce sont des révisions, pas des reclassifications (77 % des transitions BRCA de novembre).
+        .filter(pl.col("clinicalsignificance").ne_missing(pl.col("significance_to")))
         .join(variant_gene.select("alleleid", "gene_symbol"), on="alleleid", how="left")
         .select(
             "alleleid",

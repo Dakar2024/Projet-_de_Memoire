@@ -120,6 +120,26 @@ def test_build_fact_reclassification_pairs_a_closed_row_with_its_successor():
     assert row["gene_symbol"] == "BRCA1"
 
 
+def test_build_fact_reclassification_ignores_versions_whose_significance_did_not_change():
+    """Silver's SCD2 also opens a version when only `reviewstatus` or `lastevaluated`
+    changes (1 114 of 1 937 BRCA transitions in November 2026). Those are revisions,
+    not reclassifications: counting them inflated the table about fourfold."""
+    variants = pl.DataFrame([
+        {"alleleid": "1", "clinicalsignificance": "Pathogenic", "reviewstatus": "single submitter",
+         "panel": "brca", "valid_from": "2026-09-01", "valid_to": "2026-10-01", "is_current": False},
+        {"alleleid": "1", "clinicalsignificance": "Pathogenic", "reviewstatus": "expert panel",
+         "panel": "brca", "valid_from": "2026-10-01", "valid_to": "2026-11-01", "is_current": False},
+        {"alleleid": "1", "clinicalsignificance": "Benign", "reviewstatus": "expert panel",
+         "panel": "brca", "valid_from": "2026-11-01", "valid_to": None, "is_current": True},
+    ])
+
+    fact = build_fact_reclassification(variants, VARIANT_GENE)
+
+    assert fact.select("significance_from", "significance_to", "changed_on").rows() == [
+        ("Pathogenic", "Benign", "2026-11-01")
+    ]
+
+
 def test_build_fact_reclassification_is_empty_without_history():
     only_current = VARIANTS.filter(pl.col("is_current"))
 
