@@ -439,9 +439,10 @@ Panels de gènes (`src/ingestion/config.py`) :
 | `hpo_gene_phenotype`, `hpo_term` | Phénotypes par gène et définition de chaque terme HPO |
 
 Chaque table est partitionnée par panel. `bronze_to_silver` contrôle ses tables **avant** de les
-écrire : une table vide, des liens incohérents ou une archive tronquée (plus de 5 % de variants
-courants absents) et rien n'est publié. `quality_check_silver` refait les mêmes contrôles sur les
-tables publiées et bloque la suite du pipeline.
+écrire : une table vide, des liens incohérents ou une archive tronquée (plus de 5 % des variants
+courants fermés en un mois) et rien n'est publié. Un variant absent du mois (retiré de ClinVar ou
+rattaché à un gène hors panel) est fermé sans nouvelle version. `quality_check_silver` refait les
+contrôles de cohérence sur les tables publiées et bloque la suite du pipeline.
 
 ## Tables de la couche Gold
 

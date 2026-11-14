@@ -370,6 +370,60 @@ def test_write_clinvar_variant_does_not_touch_the_other_panel(tmp_path):
     assert result.filter(pl.col("panel") == "sickle")["clinicalsignificance"].to_list() == ["Benign"]
 
 
+def _two_variants(panel="brca"):
+    return pl.concat([_rows("1", panel, "Benign"), _rows("2", panel, "Benign")])
+
+
+def test_write_clinvar_variant_closes_a_variant_absent_from_the_month(tmp_path):
+    """P19 : un variant sorti du panel (retiré de ClinVar ou ré-annoté vers un autre gène)
+    est fermé au mois de son absence, sans nouvelle version."""
+    uri = f"file://{tmp_path}/lake/silver/clinvar_variant"
+    _write_clinvar_variant(_two_variants(), uri, "brca", "2026-09-01")
+
+    _write_clinvar_variant(_rows("1", "brca", "Benign"), uri, "brca", "2026-10-01")
+
+    result = pl.read_delta(uri).sort("alleleid")
+    assert result.select("alleleid", "is_current", "valid_to").rows() == [
+        ("1", True, None), ("2", False, "2026-10-01"),
+    ]
+
+
+def test_write_clinvar_variant_replay_after_closing_an_absent_variant_is_idempotent(tmp_path):
+    uri = f"file://{tmp_path}/lake/silver/clinvar_variant"
+    _write_clinvar_variant(_two_variants(), uri, "brca", "2026-09-01")
+    _write_clinvar_variant(_rows("1", "brca", "Benign"), uri, "brca", "2026-10-01")
+    version = DeltaTable(uri).version()
+
+    _write_clinvar_variant(_rows("1", "brca", "Benign"), uri, "brca", "2026-10-01")
+
+    assert DeltaTable(uri).version() == version
+
+
+def test_write_clinvar_variant_reopens_a_variant_that_comes_back(tmp_path):
+    """Le trou entre la fermeture et le retour est voulu : le variant était absent."""
+    uri = f"file://{tmp_path}/lake/silver/clinvar_variant"
+    _write_clinvar_variant(_two_variants(), uri, "brca", "2026-09-01")
+    _write_clinvar_variant(_rows("1", "brca", "Benign"), uri, "brca", "2026-10-01")
+
+    _write_clinvar_variant(_two_variants(), uri, "brca", "2026-11-01")
+
+    history = pl.read_delta(uri).filter(pl.col("alleleid") == "2").sort("valid_from")
+    assert history.select("valid_from", "valid_to", "is_current").rows() == [
+        ("2026-09-01", "2026-10-01", False), ("2026-11-01", None, True),
+    ]
+
+
+def test_write_clinvar_variant_never_closes_a_variant_of_the_other_panel(tmp_path):
+    uri = f"file://{tmp_path}/lake/silver/clinvar_variant"
+    _write_clinvar_variant(_rows("1", "sickle", "Benign"), uri, "sickle", "2026-09-01")
+    _write_clinvar_variant(_rows("2", "brca", "Benign"), uri, "brca", "2026-09-01")
+
+    _write_clinvar_variant(_rows("3", "brca", "Benign"), uri, "brca", "2026-10-01")
+
+    sickle = pl.read_delta(uri).filter(pl.col("panel") == "sickle")
+    assert sickle["is_current"].to_list() == [True]
+
+
 def test_check_month_order_accepts_a_panel_without_history(tmp_path):
     _check_month_order(f"file://{tmp_path}/lake/silver/clinvar_variant", "brca", "2026-08-01")
 
@@ -742,4 +796,7 @@ def test_bronze_to_silver_publishes_a_month_with_a_few_retired_variants(tmp_path
 
     gene = pl.read_delta(f"{lake}/silver/clinvar_variant_gene").filter(pl.col("panel") == "sickle")
     assert gene.height == 39
+    variants = pl.read_delta(f"{lake}/silver/clinvar_variant").filter(pl.col("panel") == "sickle")
+    assert variants.filter(pl.col("is_current")).height == 39
+    assert variants.filter(~pl.col("is_current"))["alleleid"].to_list() == ["40"]
 

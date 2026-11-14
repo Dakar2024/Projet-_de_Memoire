@@ -12,7 +12,7 @@ from ingestion.config import BRONZE, PANEL_GENES
 from ingestion.errors import OutOfOrderMonthError
 from ingestion.medgen import parse_medgen_conceptmeta
 from ingestion.storage import get_bytes, partition_uri, scan_parquet, storage_options
-from transformations.quality_check_silver import SilverQualityError, find_silver_errors
+from transformations.quality_check_silver import SilverQualityError, find_retirement_error, find_silver_errors
 from transformations.silver_io import silver_table_uri
 
 # Colonnes techniques bronze, jamais propagées en Silver.
@@ -330,18 +330,31 @@ def _changed_rows(rows: pl.DataFrame, current: pl.DataFrame) -> pl.DataFrame:
     )
 
 
-def _project_clinvar_variant(rows: pl.DataFrame, table_uri: str, panel: str) -> pl.DataFrame:
-    """`alleleid` et `is_current` de `clinvar_variant` du panel après la fusion SCD2, sans rien écrire."""
-    new_current = rows.select("alleleid").with_columns(pl.lit(True).alias("is_current"))
+def _retired_variants(rows: pl.DataFrame, current: pl.DataFrame) -> pl.DataFrame:
+    """Versions courantes absentes du lot du mois : sorties du panel, fermées sans nouvelle version (P19)."""
+    return current.join(rows.select("alleleid"), on="alleleid", how="anti")
+
+
+def _read_published_variants(table_uri: str, panel: str) -> pl.DataFrame | None:
+    """Lit `clinvar_variant` du panel tel qu'il est publié ; `None` si la table n'existe pas encore."""
     if not DeltaTable.is_deltatable(table_uri, storage_options=storage_options(table_uri)):
-        return new_current
-    published = pl.read_delta(table_uri, storage_options=storage_options(table_uri)).filter(
+        return None
+    return pl.read_delta(table_uri, storage_options=storage_options(table_uri)).filter(
         pl.col("panel") == panel
     )
-    changed = _changed_rows(rows, published.filter(pl.col("is_current")))
-    # La fusion ferme la version courante d'un variant changé et ouvre la nouvelle ; elle ne
-    # ferme jamais un variant absent du lot.
-    closed = pl.col("alleleid").is_in(changed["alleleid"].implode())
+
+
+def _project_clinvar_variant(rows: pl.DataFrame, published: pl.DataFrame | None) -> pl.DataFrame:
+    """`alleleid` et `is_current` de `clinvar_variant` du panel après la fusion SCD2, sans rien écrire."""
+    new_current = rows.select("alleleid").with_columns(pl.lit(True).alias("is_current"))
+    if published is None:
+        return new_current
+    current = published.filter(pl.col("is_current"))
+    changed = _changed_rows(rows, current)
+    # La fusion ferme la version courante d'un variant changé ou absent du lot ; seul le changé
+    # reçoit une nouvelle version.
+    closed_ids = pl.concat([changed["alleleid"], _retired_variants(rows, current)["alleleid"]])
+    closed = pl.col("alleleid").is_in(closed_ids.implode())
     return pl.concat([
         published.select("alleleid", (pl.col("is_current") & ~closed).alias("is_current")),
         changed.select("alleleid").with_columns(pl.lit(True).alias("is_current")),
@@ -369,19 +382,20 @@ def _write_clinvar_variant(
     current = pl.read_delta(table_uri, storage_options=storage_options(table_uri)).filter(
         pl.col("is_current") & (pl.col("panel") == panel)
     )
-    current_ids = current["alleleid"].to_list()
     to_process = _changed_rows(rows, current)
+    retired = _retired_variants(rows, current)
 
-    if len(to_process) == 0:
+    if to_process.is_empty() and retired.is_empty():
         return
 
-    close_rows = to_process.filter(pl.col("alleleid").is_in(current_ids)).with_columns([
-        pl.col("alleleid").alias("merge_key"),
-        pl.lit("close").alias("action"),
-        pl.lit(None, dtype=pl.Utf8).alias("valid_from"),
-        pl.lit(None, dtype=pl.Utf8).alias("valid_to"),
-        pl.lit(False).alias("is_current"),
+    # Une fermeture ne lit que la clé et le panel : ses autres colonnes restent nulles (`diagonal`).
+    close_ids = pl.concat([
+        to_process.filter(pl.col("alleleid").is_in(current["alleleid"].implode()))["alleleid"],
+        retired["alleleid"],
     ])
+    close_rows = pl.DataFrame({"merge_key": close_ids}).with_columns(
+        pl.lit(panel).alias("panel"), pl.lit("close").alias("action")
+    )
     insert_rows = to_process.with_columns([
         pl.lit(None, dtype=pl.Utf8).alias("merge_key"),
         pl.lit("insert_new").alias("action"),
@@ -389,7 +403,7 @@ def _write_clinvar_variant(
         pl.lit(None, dtype=pl.Utf8).alias("valid_to"),
         pl.lit(True).alias("is_current"),
     ])
-    staged = pl.concat([close_rows, insert_rows], how="vertical")
+    staged = pl.concat([close_rows, insert_rows], how="diagonal")
 
     merger = staged.write_delta(
         table_uri,
@@ -458,10 +472,18 @@ def bronze_to_silver(logical_date: str, panel: str, lake_uri: str | None = None)
         "hpo_term": hpo_term,
     }
     # Contrôle avant publication (O-E3b-2) : refusé, le Silver garde sa version précédente.
+    published = _read_published_variants(variant_uri, panel)
     errors = find_silver_errors(
-        {"clinvar_variant": _project_clinvar_variant(variant_rows, variant_uri, panel), **snapshots},
+        {"clinvar_variant": _project_clinvar_variant(variant_rows, published), **snapshots},
         panel,
     )
+    if published is not None:
+        current = published.filter(pl.col("is_current"))
+        retirement_error = find_retirement_error(
+            current.height, _retired_variants(variant_rows, current).height
+        )
+        if retirement_error:
+            errors.append(retirement_error)
     if errors:
         raise SilverQualityError("Silver non publié, rien n'a été écrit : " + "; ".join(errors))
 

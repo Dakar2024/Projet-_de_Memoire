@@ -12,7 +12,7 @@ from transformations.silver_io import read_silver
 # Vide légitimement pour HBS1L et MYB (loci GWAS absents de HPO).
 _TABLES_ALLOWED_EMPTY = {"hpo_gene_phenotype"}
 
-# Au-delà de 5 % de variants courants absents du mois, l'archive est probablement tronquée.
+# Au-delà de 5 % de variants courants fermés en un mois, l'archive est probablement tronquée.
 MAX_RETIRED_VARIANT_RATIO = 0.05
 
 
@@ -74,19 +74,28 @@ def find_silver_errors(tables: Mapping[str, pl.DataFrame | None], panel: str) ->
             f"clinvar_variant : {sorted(dangling_disease)}"
         )
 
-    # Plausibilité d'un mois à l'autre : variants courants absents de l'instantané du mois.
-    courants = set(variant["alleleid"].to_list())
-    if courants:
-        retires = courants - set(variant_gene["alleleid"].to_list())
-        proportion = len(retires) / len(courants)
-        if proportion > MAX_RETIRED_VARIANT_RATIO:
-            errors.append(
-                f"clinvar_variant : {len(retires)} variant(s) courant(s) sur {len(courants)} "
-                f"absent(s) de l'instantané du mois, soit {proportion:.0%} — au-delà du seuil "
-                f"de {MAX_RETIRED_VARIANT_RATIO:.0%}, cela signale une archive ClinVar "
-                f"tronquée ou une conversion partielle, pas des retraits ordinaires"
-            )
+    # La fusion SCD2 ferme les variants absents du mois (P19) : il n'en reste aucun de courant.
+    absents = set(variant["alleleid"].to_list()) - set(variant_gene["alleleid"].to_list())
+    if absents:
+        errors.append(
+            f"clinvar_variant : {len(absents)} variant(s) courant(s) absent(s) de l'instantané du mois, "
+            f"que la fusion SCD2 aurait dû fermer : {sorted(absents)[:5]}"
+        )
     return errors
+
+
+def find_retirement_error(previous_current: int, retired: int) -> str | None:
+    """Refuse un mois fermant plus de 5 % des variants courants (archive tronquée) ; mesurable avant la fusion seulement."""
+    if previous_current == 0:
+        return None
+    proportion = retired / previous_current
+    if proportion <= MAX_RETIRED_VARIANT_RATIO:
+        return None
+    return (
+        f"clinvar_variant : {retired} variant(s) courant(s) sur {previous_current} absent(s) de "
+        f"l'instantané du mois, soit {proportion:.0%} — au-delà du seuil de {MAX_RETIRED_VARIANT_RATIO:.0%}, "
+        "cela signale une archive ClinVar tronquée ou une conversion partielle, pas des retraits ordinaires"
+    )
 
 
 def _read_or_none(table: str, panel: str, lake_uri: str | None) -> pl.DataFrame | None:
