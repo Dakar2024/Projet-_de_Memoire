@@ -1,3 +1,5 @@
+import datetime as dt
+
 import polars as pl
 import pytest
 
@@ -290,9 +292,9 @@ def _seed_silver(
         "cytogenetic": "17q21.31", "chromosome": "17", "rs_dbsnp": 80357498,
         "variationid": "37392",
         "type": "single nucleotide variant", "clinicalsignificance": significance,
-        "clinsigsimple": "1",
-        "reviewstatus": "criteria provided", "numbersubmitters": "21",
-        "lastevaluated": "Jul 14, 2026", "hgvs_c": "c.116G>A", "hgvs_p": "p.Cys39Tyr",
+        "clinsigsimple": 1,
+        "reviewstatus": "criteria provided", "numbersubmitters": 21,
+        "lastevaluated": dt.date(2026, 7, 14), "hgvs_c": "c.116G>A", "hgvs_p": "p.Cys39Tyr",
         "panel": panel, "valid_from": "2026-09-01", "valid_to": None, "is_current": True,
     }]
     if extra_variant:
@@ -457,6 +459,19 @@ def test_build_documents_cites_every_inheritance_mode_whatever_the_row_order(tmp
         "Hereditary cancer (OMIM 604370, inheritance: "
         "Autosomal dominant inheritance; Autosomal recessive inheritance)"
     ) in text
+
+
+def test_build_documents_writes_the_date_as_clinvar_does(tmp_path):
+    """Silver typé, même texte qu'avant : sinon les 98 000 documents changent de hash
+    (environ 4 h de ré-encodage) et les mesures RAG ne sont plus comparables."""
+    lake = f"file://{tmp_path}/lake"
+    _seed_silver(lake)
+
+    docs = build_documents("2026-09-01", "brca", lake_uri=lake)
+
+    [text] = docs.filter(pl.col("doc_type") == "variant")["text"].to_list()
+    assert "Last evaluated: Jul 14, 2026." in text
+    assert "(21 submitters)" in text
 
 
 def test_build_documents_ignores_a_null_inheritance_mode(tmp_path):

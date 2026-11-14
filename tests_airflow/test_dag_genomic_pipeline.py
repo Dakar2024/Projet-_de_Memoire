@@ -1,4 +1,5 @@
 import datetime as dt
+import re
 from types import SimpleNamespace
 
 import pytest
@@ -417,4 +418,25 @@ def test_a_silver_refused_before_publication_fails_without_consuming_retries(mon
 
     with pytest.raises(AirflowFailException, match="Silver non publié"):
         dag.get_task("bronze_to_silver").python_callable("2026-10-01")
+
+
+@pytest.mark.parametrize(("error_name", "message"), [
+    ("SourceSchemaError", "lastevaluated : 1 valeur(s) illisible(s)"),
+    ("ConfigurationError", "lancer `python scripts/migrer_types_silver.py`"),
+])
+def test_an_untypable_month_or_a_text_silver_fails_without_consuming_retries(monkeypatch, error_name, message):
+    """Format ClinVar changé ou table à migrer : une relance relirait le même bronze ou la même table."""
+    from airflow.sdk.exceptions import AirflowFailException
+
+    from dags import dag_genomic_pipeline
+    from ingestion import errors
+
+    def refused(sources_date, panel):
+        raise getattr(errors, error_name)(message)
+
+    monkeypatch.setattr(dag_genomic_pipeline, "bronze_to_silver", refused)
+    dag = build_panel_dag("brca", ["BRCA1", "BRCA2"])
+
+    with pytest.raises(AirflowFailException, match=re.escape(message)):
+        dag.get_task("bronze_to_silver").python_callable("2026-11-01")
 

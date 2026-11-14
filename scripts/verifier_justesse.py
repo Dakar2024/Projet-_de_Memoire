@@ -35,6 +35,7 @@ from evaluation.clinvar_agreement import (
     wilson_interval,
 )
 from ingestion.storage import storage_options
+from transformations.bronze_to_silver import CLINVAR_DATE_FORMAT
 from transformations.silver_io import read_silver
 from transformations.silver_to_gold_rag import documents_uri
 
@@ -160,6 +161,9 @@ def load_silver_variants(sample: list[dict[str, str]]) -> dict[str, SilverVarian
     ids = [row["variation_id"] for row in sample]
     variants = read_silver("clinvar_variant").filter(
         pl.col("is_current") & pl.col("variationid").is_in(ids)
+    ).with_columns(
+        # Comparée comme ClinVar l'écrit (`Jul 14, 2026`, « - » si absente) : `parse_date` lit les deux formes.
+        pl.col("lastevaluated").dt.strftime(CLINVAR_DATE_FORMAT).fill_null("-")
     )
     diseases = (
         read_silver("clinvar_variant_disease")

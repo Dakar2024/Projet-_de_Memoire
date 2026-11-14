@@ -1,3 +1,4 @@
+import datetime as dt
 import io
 import json as _json
 
@@ -6,7 +7,7 @@ import pytest
 from deltalake import DeltaTable
 
 from ingestion.config import SILVER_TABLES as ALL_SILVER_TABLES
-from ingestion.errors import OutOfOrderMonthError
+from ingestion.errors import ConfigurationError, OutOfOrderMonthError, SourceSchemaError
 from ingestion.storage import put_bytes
 from transformations.bronze_to_silver import (
     _build_clinvar_variant_disease,
@@ -23,6 +24,7 @@ from transformations.bronze_to_silver import (
     _write_clinvar_variant,
     _write_silver_snapshot,
     bronze_to_silver,
+    type_clinvar_columns,
 )
 from transformations.quality_check_silver import SilverQualityError
 
@@ -137,7 +139,7 @@ def test_load_clinvar_variants_keeps_only_grch38(tmp_path):
         "assembly": ["GRCh37", "GRCh38"],
         "clinicalsignificance": ["Benign", "Benign"],
         "reviewstatus": ["criteria provided", "criteria provided"],
-        "lastevaluated": ["2026-08-01", "2026-08-01"],
+        "lastevaluated": ["Aug 01, 2026", "Aug 01, 2026"],
         "rs_dbsnp": ["397704705", "397704705"],
         "name": [
             "NM_014855.3(AP5Z1):c.80_83delinsTGCTG",
@@ -159,7 +161,7 @@ def test_load_clinvar_variants_deduplicates_on_alleleid(tmp_path):
         "assembly": ["GRCh38", "GRCh38"],
         "clinicalsignificance": ["Benign", "Benign"],
         "reviewstatus": ["criteria provided", "criteria provided"],
-        "lastevaluated": ["2026-08-01", "2026-08-01"],
+        "lastevaluated": ["Aug 01, 2026", "Aug 01, 2026"],
         "rs_dbsnp": ["-1", "-1"],
         "name": ["NM_014855.3(AP5Z1):c.1A>G", "NM_014855.3(AP5Z1):c.1A>G"],
     })
@@ -183,7 +185,7 @@ def test_clinvar_variant_gene_and_variant_share_the_same_alleleid_set_despite_gr
         "assembly": ["GRCh37", "GRCh38", "GRCh37"],
         "clinicalsignificance": ["Benign", "Benign", "Benign"],
         "reviewstatus": ["criteria provided", "criteria provided", "criteria provided"],
-        "lastevaluated": ["2026-08-01", "2026-08-01", "2026-08-01"],
+        "lastevaluated": ["Aug 01, 2026", "Aug 01, 2026", "Aug 01, 2026"],
         "rs_dbsnp": ["-1", "-1", "-1"],
         "name": [
             "NM_014855.3(AP5Z1):c.1A>G",
@@ -207,7 +209,7 @@ def test_build_clinvar_variant_rows_casts_rs_dbsnp_to_integer_with_sentinel(tmp_
     df = pl.DataFrame({
         "alleleid": ["1"], "genesymbol": ["AP5Z1"], "assembly": ["GRCh38"],
         "clinicalsignificance": ["Benign"], "reviewstatus": ["criteria provided"],
-        "lastevaluated": ["2026-08-01"], "rs_dbsnp": ["-1"],
+        "lastevaluated": ["Aug 01, 2026"], "rs_dbsnp": ["-1"],
         "name": ["NM_014855.3(AP5Z1):c.1A>G"],
     })
     partition = _seed_clinvar_bronze(tmp_path, df)
@@ -220,11 +222,80 @@ def test_build_clinvar_variant_rows_casts_rs_dbsnp_to_integer_with_sentinel(tmp_
     assert result.schema["rs_dbsnp"] == pl.Int64
 
 
+def _clinvar_text(**columns) -> pl.DataFrame:
+    """Colonnes ClinVar telles que le bronze les livre : tout en texte."""
+    return pl.DataFrame({name: values for name, values in columns.items()}, schema=dict.fromkeys(columns, pl.Utf8))
+
+
+def test_type_clinvar_columns_parses_dates_and_reads_the_dash_as_missing():
+    df = _clinvar_text(lastevaluated=["Jul 14, 2015", "-"], oncogenicitylastevaluated=["-", "Jan 02, 2022"])
+
+    result = type_clinvar_columns(df)
+
+    assert result.schema["lastevaluated"] == pl.Date
+    assert result["lastevaluated"].to_list() == [dt.date(2015, 7, 14), None]
+    assert result["oncogenicitylastevaluated"].to_list() == [None, dt.date(2022, 1, 2)]
+
+
+def test_type_clinvar_columns_casts_positions_and_counts_to_integers():
+    df = _clinvar_text(start=["43045820"], stop=["43045821"], positionvcf=["43045820"],
+                       numbersubmitters=["21"], clinsigsimple=["-1"])
+
+    result = type_clinvar_columns(df)
+
+    assert result.row(0) == (43045820, 43045821, 43045820, 21, -1)
+    assert all(result.schema[column] == pl.Int64 for column in df.columns)
+
+
+def test_type_clinvar_columns_reads_tested_in_gtr_as_a_boolean():
+    result = type_clinvar_columns(_clinvar_text(testedingtr=["Y", "N"]))
+
+    assert result["testedingtr"].to_list() == [True, False]
+
+
+def test_type_clinvar_columns_keeps_identifiers_as_text():
+    """Clés de jointure entre trois tables et de `doc_id` RAG : jamais de calcul dessus."""
+    df = _clinvar_text(alleleid=["15041"], variationid=["2"], geneid=["9907"])
+
+    assert type_clinvar_columns(df).schema == df.schema
+
+
+@pytest.mark.parametrize(("column", "value"), [
+    ("lastevaluated", "2015-07-14"), ("start", "12a"), ("testedingtr", "maybe"),
+])
+def test_type_clinvar_columns_refuses_an_unreadable_value_and_names_it(column, value):
+    """Un format changé par ClinVar échoue avant écriture, au lieu de vider la colonne en silence."""
+    with pytest.raises(SourceSchemaError, match=f"{column}.*{value}"):
+        type_clinvar_columns(_clinvar_text(**{column: [value]}))
+
+
+def test_type_clinvar_columns_leaves_an_already_typed_table_unchanged():
+    """La migration peut être relancée : une table déjà typée ressort identique."""
+    typed = type_clinvar_columns(_clinvar_text(lastevaluated=["Jul 14, 2015"], start=["1"], testedingtr=["Y"]))
+
+    assert type_clinvar_columns(typed).equals(typed)
+
+
+def test_build_clinvar_variant_rows_types_the_clinvar_columns(tmp_path):
+    df = pl.DataFrame({
+        "alleleid": ["1"], "genesymbol": ["AP5Z1"], "assembly": ["GRCh38"],
+        "clinicalsignificance": ["Benign"], "reviewstatus": ["criteria provided"],
+        "lastevaluated": ["Aug 01, 2026"], "rs_dbsnp": ["-1"], "start": ["4815"],
+        "name": ["NM_014855.3(AP5Z1):c.1A>G"],
+    })
+    clinvar_variants = _load_clinvar_variants(_seed_clinvar_bronze(tmp_path, df), ["AP5Z1"])
+    variant_gene = _build_clinvar_variant_gene(clinvar_variants, ["AP5Z1"])
+
+    result = _build_clinvar_variant_rows(clinvar_variants, REFSEQ_ROWS, variant_gene)
+
+    assert result.select("lastevaluated", "start").row(0) == (dt.date(2026, 8, 1), 4815)
+
+
 def test_build_clinvar_variant_rows_parses_hgvs_and_validates_against_refseq(tmp_path):
     df = pl.DataFrame({
         "alleleid": ["1"], "genesymbol": ["AP5Z1"], "assembly": ["GRCh38"],
         "clinicalsignificance": ["Benign"], "reviewstatus": ["criteria provided"],
-        "lastevaluated": ["2026-08-01"], "rs_dbsnp": ["-1"],
+        "lastevaluated": ["Aug 01, 2026"], "rs_dbsnp": ["-1"],
         "name": ["NM_014855.3(AP5Z1):c.80_83delinsTGCTG"],
     })
     partition = _seed_clinvar_bronze(tmp_path, df)
@@ -245,7 +316,7 @@ def test_build_clinvar_variant_rows_keeps_a_row_with_irregular_hgvs(tmp_path):
     df = pl.DataFrame({
         "alleleid": ["1"], "genesymbol": ["AP5Z1"], "assembly": ["GRCh38"],
         "clinicalsignificance": ["Benign"], "reviewstatus": ["criteria provided"],
-        "lastevaluated": ["2026-08-01"], "rs_dbsnp": ["-1"],
+        "lastevaluated": ["Aug 01, 2026"], "rs_dbsnp": ["-1"],
         "name": ["forme HGVS non reconnue"],
     })
     partition = _seed_clinvar_bronze(tmp_path, df)
@@ -604,7 +675,7 @@ def _clinvar_bronze(hbb_variants: int) -> pl.DataFrame:
     return pl.DataFrame({
         "alleleid": ids, "genesymbol": ["HBB"] * hbb_variants + ["BRCA1"], "assembly": ["GRCh38"] * n,
         "clinicalsignificance": ["Benign"] * n, "reviewstatus": ["criteria provided"] * n,
-        "lastevaluated": ["2026-08-01"] * n, "rs_dbsnp": ["-1"] * n,
+        "lastevaluated": ["Aug 01, 2026"] * n, "rs_dbsnp": ["-1"] * n,
         "name": [f"NM_000518.5(HBB):c.{i}A>G" for i in range(1, hbb_variants + 1)]
         + ["NM_007294.4(BRCA1):c.116G>A"],
         "phenotypelist": ["Sickle cell anemia"] * n, "phenotypeids": ["MedGen:C0002895"] * n,
@@ -754,6 +825,31 @@ def test_bronze_to_silver_refuses_an_older_month_before_writing_anything(tmp_pat
         bronze_to_silver("2026-09-01", "sickle", lake_uri=lake)
 
     assert not (tmp_path / "lake" / "silver" / "ncbi_gene").exists()
+
+
+def test_bronze_to_silver_refuses_a_text_clinvar_variant_before_writing_anything(tmp_path):
+    """Table écrite avant le typage (ou sauvegarde restaurée) : la fusion échouerait sur un schéma
+    différent ; le message donne la commande de migration."""
+    lake = f"file://{tmp_path}/lake"
+    _seed_all_bronze(tmp_path, lake, "sickle")
+    variant_uri = f"{lake}/silver/clinvar_variant"
+    _write_clinvar_variant(_rows("1", "sickle", "Benign"), variant_uri, "sickle", "2026-09-01")
+    version = DeltaTable(variant_uri).version()
+
+    with pytest.raises(ConfigurationError, match="migrer_types_silver"):
+        bronze_to_silver("2026-09-01", "sickle", lake_uri=lake)
+
+    assert DeltaTable(variant_uri).version() == version
+    assert not (tmp_path / "lake" / "silver" / "ncbi_gene").exists()
+
+
+def test_bronze_to_silver_writes_typed_clinvar_variant(tmp_path):
+    lake = f"file://{tmp_path}/lake"
+    _seed_all_bronze(tmp_path, lake, "sickle")
+
+    bronze_to_silver("2026-09-01", "sickle", lake_uri=lake)
+
+    assert pl.read_delta(f"{lake}/silver/clinvar_variant").schema["lastevaluated"] == pl.Date
 
 
 def _versions(lake: str) -> dict[str, int]:

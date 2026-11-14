@@ -101,6 +101,29 @@ relancé par Clear après le run du mois suivant (règle 3). La garde a refusé 
 **Action** : ne rien forcer, marquer le run en échec comme vu. Le mois passé n'est pas intégré
 (règle 2).
 
+## 4 bis. Erreur « clinvar_variant est encore en texte » ou « ClinVar a changé le format »
+
+**Symptôme 1** : `bronze_to_silver` échoue sans relance, avec
+`clinvar_variant est encore en texte (écrit avant le typage du Silver, ou sauvegarde restaurée)`.
+
+**Cause** : la table date d'avant le typage du Silver (14/11/2026), ou vient d'une sauvegarde
+antérieure. Refusé **avant toute écriture**.
+
+**Action** : migrer une fois, hors de tout run, puis relancer la tâche par Clear :
+
+```bash
+docker compose exec airflow-scheduler python scripts/migrer_types_silver.py --essai
+docker compose exec airflow-scheduler python scripts/migrer_types_silver.py
+```
+
+Le script ne réécrit que les tables encore en texte (`silver/clinvar_variant`, et `clinsig_simple` de
+`gold/analytique/fact_variant` et `dim_clinical_significance`) ; relancé, il ne fait rien. Pour revenir en
+arrière dans les 30 jours : `DeltaTable(uri).restore(<version d'avant>)` sur chaque table (§ 5.2).
+
+**Symptôme 2** : `ClinVar a changé le format de colonnes typées en Silver`, avec la colonne et des
+exemples de valeurs. **Cause** : la source a changé un format (date, nombre). **Action** : adapter
+`type_clinvar_columns` (`src/transformations/bronze_to_silver.py`) et son test, puis relancer.
+
 ## 5. Perte ou corruption du stockage
 
 ### 5.1 Données fausses publiées pour le mois en cours

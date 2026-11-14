@@ -9,7 +9,7 @@ import polars as pl
 from deltalake import DeltaTable
 
 from ingestion.config import BRONZE, PANEL_GENES
-from ingestion.errors import OutOfOrderMonthError
+from ingestion.errors import ConfigurationError, OutOfOrderMonthError, SourceSchemaError
 from ingestion.medgen import parse_medgen_conceptmeta
 from ingestion.storage import get_bytes, partition_uri, scan_parquet, storage_options
 from transformations.quality_check_silver import SilverQualityError, find_retirement_error, find_silver_errors
@@ -147,16 +147,63 @@ def _parse_hgvs(name: str) -> dict:
     }
 
 
+# Le bronze garde ClinVar en texte ; le Silver type les dates et les quantités. Les identifiants
+# (`alleleid`, `variationid`, `geneid`) restent du texte : clés de jointure, jamais calculées.
+CLINVAR_DATE_FORMAT = "%b %d, %Y"
+_CLINVAR_DATE_COLUMNS = ("lastevaluated", "somaticclinicalimpactlastevaluated", "oncogenicitylastevaluated")
+_CLINVAR_INTEGER_COLUMNS = ("start", "stop", "positionvcf", "numbersubmitters", "clinsigsimple")
+_CLINVAR_BOOLEAN_COLUMNS = {"testedingtr": {"Y": True, "N": False}}
+# « - » est la valeur « non renseigné » de ClinVar, pas une valeur illisible.
+_CLINVAR_MISSING = "-"
+_UNREADABLE_EXAMPLES = 3
+
+
+def _clinvar_conversion(column: str) -> pl.Expr | None:
+    """Conversion non stricte d'une colonne ClinVar texte (« - » → nul) ; `None` si elle reste du texte."""
+    text = pl.when(pl.col(column) != _CLINVAR_MISSING).then(pl.col(column))
+    if column in _CLINVAR_DATE_COLUMNS:
+        return text.str.strptime(pl.Date, CLINVAR_DATE_FORMAT, strict=False)
+    if column in _CLINVAR_INTEGER_COLUMNS:
+        return text.cast(pl.Int64, strict=False)
+    if column in _CLINVAR_BOOLEAN_COLUMNS:
+        return text.replace_strict(_CLINVAR_BOOLEAN_COLUMNS[column], default=None, return_dtype=pl.Boolean)
+    return None
+
+
+def type_clinvar_columns(df: pl.DataFrame) -> pl.DataFrame:
+    """Type les dates, quantités et booléens ClinVar encore en texte ; refuse toute valeur illisible hors « - »."""
+    # Colonne déjà typée laissée telle quelle : la migration du Silver existant se rejoue sans effet.
+    # Colonnes présentes seulement : `raw_to_bronze` garantit déjà l'en-tête complet de ClinVar.
+    conversions = {
+        column: expr
+        for column in df.columns
+        if df.schema[column] == pl.Utf8 and (expr := _clinvar_conversion(column)) is not None
+    }
+    typed = df.with_columns(**conversions)
+    errors = []
+    for column in conversions:
+        source = df[column]
+        unreadable = source.filter(typed[column].is_null() & source.is_not_null() & (source != _CLINVAR_MISSING))
+        if unreadable.len():
+            examples = unreadable.unique(maintain_order=True).head(_UNREADABLE_EXAMPLES).to_list()
+            errors.append(f"{column} : {unreadable.len()} valeur(s) illisible(s), ex. {examples}")
+    if errors:
+        raise SourceSchemaError(
+            "ClinVar a changé le format de colonnes typées en Silver, rien n'a été écrit : "
+            + "; ".join(errors) + " ; adapter type_clinvar_columns (bronze_to_silver) avant de relancer"
+        )
+    return typed
+
+
 def _build_clinvar_variant_rows(
     clinvar_variants: pl.DataFrame, refseq_df: pl.DataFrame, variant_gene: pl.DataFrame
 ) -> pl.DataFrame:
-    """Construit une ligne par variant du panel, HGVS parsé et validé contre RefSeq (SCD2 ajouté à l'écriture)."""
+    """Construit une ligne typée par variant du panel, HGVS parsé et validé contre RefSeq (SCD2 ajouté à l'écriture)."""
     panel_ids = variant_gene["alleleid"].unique().to_list()
 
-    filtered = (
+    filtered = type_clinvar_columns(
         clinvar_variants.filter(pl.col("alleleid").is_in(panel_ids))
-        .with_columns(pl.col("rs_dbsnp").cast(pl.Int64))
-    )
+    ).with_columns(pl.col("rs_dbsnp").cast(pl.Int64))
 
     parsed = [
         {"alleleid": row["alleleid"], **_parse_hgvs(row["name"])}
@@ -344,6 +391,16 @@ def _read_published_variants(table_uri: str, panel: str) -> pl.DataFrame | None:
     )
 
 
+def _check_typed_schema(published: pl.DataFrame | None) -> None:
+    """Refuse un `clinvar_variant` publié encore en texte : la fusion échouerait sur un schéma différent."""
+    if published is not None and published.schema["lastevaluated"] == pl.Utf8:
+        raise ConfigurationError(
+            "clinvar_variant est encore en texte (écrit avant le typage du Silver, ou sauvegarde restaurée) : "
+            "lancer `python scripts/migrer_types_silver.py` dans le conteneur scheduler, puis relancer "
+            "(voir reference/procedure_reprise.md)"
+        )
+
+
 def _project_clinvar_variant(rows: pl.DataFrame, published: pl.DataFrame | None) -> pl.DataFrame:
     """`alleleid` et `is_current` de `clinvar_variant` du panel après la fusion SCD2, sans rien écrire."""
     new_current = rows.select("alleleid").with_columns(pl.lit(True).alias("is_current"))
@@ -473,6 +530,7 @@ def bronze_to_silver(logical_date: str, panel: str, lake_uri: str | None = None)
     }
     # Contrôle avant publication (O-E3b-2) : refusé, le Silver garde sa version précédente.
     published = _read_published_variants(variant_uri, panel)
+    _check_typed_schema(published)
     errors = find_silver_errors(
         {"clinvar_variant": _project_clinvar_variant(variant_rows, published), **snapshots},
         panel,

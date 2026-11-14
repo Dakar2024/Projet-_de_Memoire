@@ -25,7 +25,7 @@ from dags.common.panels import (
     SOURCES_READY,
 )
 from ingestion.config import BRONZE
-from ingestion.errors import ConfigurationError, OutOfOrderMonthError
+from ingestion.errors import ConfigurationError, OutOfOrderMonthError, SourceSchemaError
 from ingestion.http_client import NcbiClient
 from ingestion.storage import IncompletePartitionError, assert_partitions_complete, partition_uri
 from scripts.ingest_hpo_terms import ingest_hpo_terms
@@ -143,9 +143,9 @@ def build_panel_dag(panel: str, genes: list[str]) -> DAG:
         def task_bronze_to_silver(sources_date: str) -> None:
             try:
                 bronze_to_silver(sources_date, panel)
-            except (OutOfOrderMonthError, SilverQualityError) as exc:
-                # Une relance relirait le même historique ou le même bronze : échec définitif, avec
-                # la marche à suivre ; refusé avant publication, le Silver garde sa version (O-E3b-2).
+            except (OutOfOrderMonthError, SilverQualityError, SourceSchemaError, ConfigurationError) as exc:
+                # Une relance relirait le même historique, le même bronze ou la même table à migrer : échec
+                # définitif, avec la marche à suivre ; refusé avant publication, le Silver garde sa version (O-E3b-2).
                 raise AirflowFailException(str(exc)) from exc
 
         @task(task_id="quality_check_silver")

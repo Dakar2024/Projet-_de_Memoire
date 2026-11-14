@@ -8,6 +8,7 @@ from deltalake import DeltaTable
 
 from ingestion.config import PANEL_GENES
 from ingestion.storage import layer_uri, storage_options
+from transformations.bronze_to_silver import CLINVAR_DATE_FORMAT
 from transformations.silver_io import read_silver
 
 # Plafonds de listes : le modèle d'embedding tronque silencieusement au-delà de 512 tokens.
@@ -161,7 +162,11 @@ def build_documents(logical_date: str, panel: str, lake_uri: str | None = None) 
     gene_phenotype = read_silver("hpo_gene_phenotype", panel, lake_uri)
 
     history = _previous_significance(variants)
-    current = variants.filter(pl.col("is_current"))
+    # Date réécrite comme ClinVar l'écrit (`Jul 14, 2026`) : le texte, donc le hash, ne change pas avec
+    # le typage du Silver. `dt.strftime` de Polars ne dépend pas de la langue du système, à l'inverse de Python.
+    current = variants.filter(pl.col("is_current")).with_columns(
+        pl.col("lastevaluated").dt.strftime(CLINVAR_DATE_FORMAT)
+    )
     gene_of = dict(variant_gene.select("alleleid", "gene_symbol").iter_rows())
     # Tous les modes d'une maladie, triés, comme `dim_disease` : un `dict` des lignes ne gardait
     # que le dernier lu, donc un mode choisi par l'ordre des lignes (défaut D-E3b-4).

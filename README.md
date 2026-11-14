@@ -438,6 +438,12 @@ Panels de gènes (`src/ingestion/config.py`) :
 | `medgen_concept`, `medgen_mim`, `medgen_inheritance` | Maladies, numéros OMIM, modes de transmission |
 | `hpo_gene_phenotype`, `hpo_term` | Phénotypes par gène et définition de chaque terme HPO |
 
+Le bronze garde ClinVar tel quel, en texte ; le Silver type les dates (`lastevaluated`…, « - » devient nul),
+les positions et comptes (`start`, `stop`, `positionvcf`, `numbersubmitters`, `clinsigsimple`) et `testedingtr`.
+Les identifiants (`alleleid`, `variationid`, `geneid`) restent du texte : ce sont des clés de jointure. Une valeur
+illisible arrête la tâche avant écriture. Un lac écrit avant ce typage se migre une fois avec
+`scripts/migrer_types_silver.py` (`reference/procedure_reprise.md` § 4 bis).
+
 Chaque table est partitionnée par panel. `bronze_to_silver` contrôle ses tables **avant** de les
 écrire : une table vide, des liens incohérents ou une archive tronquée (plus de 5 % des variants
 courants fermés en un mois) et rien n'est publié. Un variant absent du mois (retiré de ClinVar ou
