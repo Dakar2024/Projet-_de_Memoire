@@ -23,7 +23,7 @@ JSON en camelCase (`core/schemas.py`) ; compteurs de débit dans Redis ; plus de
 | Tests | Pytest + Litestar TestClient |
 | Task queue | [Huey](https://huey.readthedocs.io) + Redis — tâches async et cron jobs |
 | Serveur prod | Uvicorn (`--workers 2`) |
-| Outillage | uv (`uv.lock`), ruff |
+| Outillage | uv (`uv.lock`), ruff, pyright |
 
 ---
 
@@ -98,7 +98,7 @@ Les migrations sont appliquées au démarrage ; le code est monté et rechargé 
 ```bash
 make test               # tests unitaires, sans base ni Redis
 make test-integration   # PostgreSQL et Redis jetables (compose.test.yml), puis tests marqués integration
-make lint               # uv run ruff check .
+make lint               # uv run ruff check . && uv run pyright
 ```
 
 > Sous WSL, ne pas créer le `.venv` dans la copie `C:` si uv est aussi utilisé depuis Windows :
@@ -176,7 +176,7 @@ Ensuite :
 | `make feature name=xxx` | Génère le squelette d'une nouvelle feature |
 | `make worker` | Lance le worker Huey en local |
 | `make test` | Lance tous les tests Pytest |
-| `make lint` | Lance ruff |
+| `make lint` | Lance ruff puis pyright |
 
 ---
 
