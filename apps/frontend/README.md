@@ -13,7 +13,7 @@ Design de référence : canvas « Genomica — Proposition de design ». Contrat
 cd apps\frontend
 bun install
 Copy-Item .env.example .env
-bun dev            # http://localhost:3000/fr
+bun dev            # http://localhost:3001/fr (3000 est pris par Grafana)
 ```
 
 `node_modules` dépend du système : installer et lancer depuis le même environnement (ici Windows).

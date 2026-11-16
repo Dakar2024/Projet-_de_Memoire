@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     PORT: int = 8000
 
     # CORS
-    ALLOWED_ORIGINS: list[str] = ["http://localhost:3000"]
+    ALLOWED_ORIGINS: list[str] = ["http://localhost:3001"]
 
     # Database
     POSTGRES_HOST:     str = "localhost"
@@ -60,7 +60,7 @@ class Settings(BaseSettings):
     RAG_TIMEOUT_S: float = 135.0  # the RAG stops at 120 s, nginx at 130 s
 
     # Frontend
-    FRONTEND_URL: str = "http://localhost:3000"
+    FRONTEND_URL: str = "http://localhost:3001"
 
 
 settings = Settings()
