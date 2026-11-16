@@ -4,12 +4,12 @@ import json
 import time
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Any
+from typing import Any, cast
 from uuid import UUID
 
 from core.exceptions import NotFoundError, ValidationError
 from features.app_settings.service import get_settings
-from features.assistant.rag_client import RagAnswer, RagClient
+from features.assistant.rag_client import AnswerStatus, RagAnswer, RagClient
 from features.assistant.rag_errors import AssistantError
 from features.assistant.review_stars import stars_for
 from features.assistant.schemas import (
@@ -21,6 +21,7 @@ from features.assistant.schemas import (
     ConversationSummary,
     FeedbackRequest,
     FeedbackResponse,
+    PanelId,
     SourceResponse,
     UpdateConversationRequest,
     UserMessageResponse,
@@ -187,7 +188,7 @@ class AssistantService:
             title=conversation.title,
             updated_at=conversation.updated_at,
             pinned=conversation.pinned,
-            panel=conversation.panel,
+            panel=cast(PanelId | None, conversation.panel),
             messages=[
                 UserMessageResponse(id=m.id, content=m.content, created_at=m.created_at)
                 if m.role == "user"
@@ -273,7 +274,7 @@ class AssistantService:
             id=message.id,
             content=message.content,
             created_at=message.created_at,
-            status=message.status,
+            status=cast(AnswerStatus, message.status),
             scope_reason=message.scope_reason,
             history=_json_list(message.history),
             disclaimer=message.disclaimer or "",

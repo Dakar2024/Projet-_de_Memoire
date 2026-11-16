@@ -41,7 +41,7 @@ def main():
             "from piccolo.table import Table\n\n\n"
             f"class {cap}(Table, tablename=\"{name}s\"):\n"
             "    id         = UUID(primary_key=True)\n"
-            "    created_at = Timestamptz(auto_now_add=True)\n"
+            "    created_at = Timestamptz()\n"
         ),
 
         "exceptions.py": (

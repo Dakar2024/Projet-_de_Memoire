@@ -14,8 +14,8 @@ class Conversation(Table, tablename="conversations"):
     title      = Varchar(length=120)
     panel      = Varchar(length=16, null=True, default=None)  # null = every panel
     pinned     = Boolean(default=False)
-    created_at = Timestamptz(auto_now_add=True)
-    updated_at = Timestamptz(auto_now_add=True, index=True)  # last question, for the sidebar order
+    created_at = Timestamptz()
+    updated_at = Timestamptz(index=True)  # last question, for the sidebar order
     # Soft delete: hidden at once, removed for good by the nightly purge.
     deleted_at = Timestamptz(null=True, default=None)
 
@@ -67,5 +67,5 @@ class Feedback(Table, tablename="feedback"):
     comment     = Text(null=True, default=None)
     status      = Varchar(length=16, default="new")  # new | reviewed
     reviewed_by = ForeignKey(references=User, null=True, default=None, on_delete=OnDelete.set_null)
-    created_at  = Timestamptz(auto_now_add=True)
-    updated_at  = Timestamptz(auto_now=True)
+    created_at  = Timestamptz()
+    updated_at  = Timestamptz()

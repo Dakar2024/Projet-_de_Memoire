@@ -25,7 +25,9 @@ def build_message(*, to: str, subject: str, text: str, html: str) -> EmailMessag
     msg.add_alternative(html, subtype="html")
     if f"cid:{LOGO_CID}" in html:
         # multipart/alternative → the HTML part becomes multipart/related with the image.
-        html_part = msg.get_payload()[1]
+        html_part = msg.get_body(preferencelist=("html",))
+        if html_part is None:
+            raise RuntimeError("HTML part missing right after add_alternative")
         # disposition="inline": with only a filename, the stdlib marks it "attachment" and mail
         # clients list it as an attachment instead of showing it in the body.
         html_part.add_related(

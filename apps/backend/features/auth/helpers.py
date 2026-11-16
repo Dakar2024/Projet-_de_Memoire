@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from functools import cache
+from typing import cast
 from uuid import UUID
 
 import jwt
@@ -9,7 +10,7 @@ from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatc
 
 from core.exceptions import UnauthorizedError
 from core.settings import settings
-from features.auth.schemas import UserResponse
+from features.auth.schemas import Profession, Role, UserResponse
 from features.auth.status import AccountStatus
 from features.auth.tables import User
 
@@ -90,8 +91,8 @@ def user_to_response(user: User) -> UserResponse:
         id=user.id,
         email=user.email,
         full_name=user.full_name,
-        role=user.role,
+        role=cast(Role, user.role),
         status=AccountStatus(user.status),
-        profession=user.profession,
+        profession=cast(Profession | None, user.profession),
         organization=user.organization,
     )

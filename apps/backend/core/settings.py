@@ -63,4 +63,5 @@ class Settings(BaseSettings):
     FRONTEND_URL: str = "http://localhost:3001"
 
 
-settings = Settings()
+# Required fields come from the environment (.env), which pyright cannot see.
+settings = Settings()  # pyright: ignore[reportCallIssue]

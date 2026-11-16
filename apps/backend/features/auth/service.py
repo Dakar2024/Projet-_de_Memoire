@@ -6,7 +6,7 @@ from uuid import UUID
 from asyncpg.exceptions import UniqueViolationError
 from piccolo.columns import Column
 
-from core.exceptions import ValidationError
+from core.exceptions import NotFoundError, ValidationError
 from core.settings import settings
 from features.app_settings.service import RegistrationMode, get_settings
 from features.audit.service import record
@@ -63,7 +63,10 @@ async def _verify(plain: str, hashed: str) -> bool:
 
 
 async def _reload(user_id: UUID) -> User:
-    return await User.objects().where(User.id == user_id).first()
+    user = await User.objects().where(User.id == user_id).first()
+    if user is None:  # deleted between the write and this read
+        raise NotFoundError("Compte introuvable")
+    return user
 
 
 class AuthService:
@@ -79,7 +82,7 @@ class AuthService:
         *,
         actor_id: UUID | None,
         by_admin: bool,
-        changes: dict[Column, Any] | None = None,
+        changes: dict[Column | str, Any] | None = None,
         details: dict[str, Any] | None = None,
     ) -> User:
         """The only way to change `User.status`: checks the diagram, writes the audit entry with it."""
@@ -87,7 +90,7 @@ class AuthService:
         async with User._meta.db.transaction():
             # Conditional on the status read: two concurrent decisions cannot both apply.
             updated = (
-                await User.update({User.status: target.value, **(changes or {})})
+                await User.update({User.status: target.value} | (changes or {}))
                 .where((User.id == user.id) & (User.status == plan.from_status.value))
                 .returning(User.id)
                 .run()
@@ -119,7 +122,9 @@ class AuthService:
         try:
             await user.save().run()
         except UniqueViolationError:  # registered concurrently
-            await self._answer_known_address(await User.objects().where(User.email == email).first())
+            existing = await User.objects().where(User.email == email).first()
+            if existing is not None:  # gone again since: nothing to answer, the reply stays neutral
+                await self._answer_known_address(existing)
             return
         await record(actor_id=None, action="user.register", target_type="user", target_id=user.id)
         await self._send_verification(user)
@@ -145,7 +150,7 @@ class AuthService:
         auto = config.registration_mode is RegistrationMode.OPEN_DOMAINS and is_allowed_domain(
             user.email, config.allowed_email_domains
         )
-        changes: dict[Column, Any] = {
+        changes: dict[Column | str, Any] = {
             User.full_name: data.full_name,
             User.profession: data.profession,
             User.organization: data.organization,
@@ -175,7 +180,7 @@ class AuthService:
         if status not in LOGIN_STATUSES:
             raise AccountBlockedError(status)
 
-        changes: dict[Column, Any] = {User.last_login_at: _now()}
+        changes: dict[Column | str, Any] = {User.last_login_at: _now()}
         if password_needs_rehash(user.hashed_password):
             changes[User.hashed_password] = await _hash(data.password)
         await User.update(changes).where(User.id == user.id).run()
@@ -184,7 +189,7 @@ class AuthService:
     # ── Profile ──────────────────────────────────────────────────────────────
 
     async def update_profile(self, user: User, data: UpdateProfileRequest) -> User:
-        changes: dict[Column, Any] = {}
+        changes: dict[Column | str, Any] = {}
         if data.full_name is not None:
             changes[User.full_name] = data.full_name
         if data.profession is not None:

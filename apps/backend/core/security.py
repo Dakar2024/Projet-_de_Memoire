@@ -7,7 +7,6 @@ from typing import Protocol
 from litestar import Request
 from litestar.connection import ASGIConnection
 from litestar.exceptions import PermissionDeniedException, TooManyRequestsException
-from litestar.middleware.rate_limit import get_remote_address
 from redis.asyncio import Redis
 
 from core.settings import settings
@@ -39,7 +38,8 @@ def client_ip(connection: ASGIConnection) -> str:
         last = forwarded.rsplit(",", 1)[-1].strip()
         if last:
             return last
-    return get_remote_address(connection)
+    # Same fallback as litestar's get_remote_address, which only accepts a Request.
+    return connection.client.host if connection.client else "127.0.0.1"
 
 
 # ── Rate limits on sensitive routes (login, register, forgot-password) ───────

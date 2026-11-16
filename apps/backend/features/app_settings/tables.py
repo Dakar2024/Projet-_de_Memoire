@@ -21,4 +21,4 @@ class AppSettings(Table, tablename="app_settings"):
     admin_trace_visible         = Boolean(default=False)
     banner_message              = Text(null=True, default=None)
     updated_by                  = ForeignKey(references=User, null=True, default=None, on_delete=OnDelete.set_null)
-    updated_at                  = Timestamptz(auto_now=True)
+    updated_at                  = Timestamptz()

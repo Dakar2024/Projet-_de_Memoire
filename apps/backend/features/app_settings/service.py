@@ -3,6 +3,7 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict
 
+from core.exceptions import AppError
 from features.app_settings.tables import SINGLETON_ID, AppSettings
 
 
@@ -31,4 +32,6 @@ async def get_settings() -> SettingsSnapshot:
         # ON CONFLICT: two workers may hit an empty table at the same time.
         await AppSettings.insert(AppSettings(id=SINGLETON_ID)).on_conflict(action="DO NOTHING").run()
         row = await AppSettings.objects().where(AppSettings.id == SINGLETON_ID).first()
+    if row is None:
+        raise AppError("Paramètres introuvables après leur création")
     return SettingsSnapshot.model_validate(row.to_dict())

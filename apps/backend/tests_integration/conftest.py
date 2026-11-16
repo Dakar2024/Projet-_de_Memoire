@@ -63,9 +63,13 @@ class RecordingMailer:
         return [email for recipient, email in self.sent if recipient == to][-1]
 
     def token_for(self, to: str) -> str:
-        match = re.search(r"token=([\w-]+)", self.last_to(to).text)
-        assert match, "no token in the last e-mail"
-        return match.group(1)
+        return token_in(self.last_to(to).text)
+
+
+def token_in(text: str) -> str:
+    match = re.search(r"token=([\w-]+)", text)
+    assert match, "no token in the e-mail"
+    return match.group(1)
 
 
 @pytest.fixture(scope="session", autouse=True)

@@ -26,7 +26,7 @@ class User(Table, tablename="users"):
     daily_quota_override      = Integer(null=True, default=None)
     # Copied into the session token as `tv`; bumping it signs out every existing session.
     token_version             = Integer(default=0)
-    created_at                = Timestamptz(auto_now_add=True)
+    created_at                = Timestamptz()
 
 
 class EmailVerificationToken(Table, tablename="email_verification_tokens"):
@@ -35,7 +35,7 @@ class EmailVerificationToken(Table, tablename="email_verification_tokens"):
     token_hash = Varchar(length=64, unique=True, index=True)  # SHA-256, never the token itself
     expires_at = Timestamptz()
     used_at    = Timestamptz(null=True, default=None)
-    created_at = Timestamptz(auto_now_add=True)
+    created_at = Timestamptz()
 
 
 class PasswordResetToken(Table, tablename="password_reset_tokens"):
@@ -44,4 +44,4 @@ class PasswordResetToken(Table, tablename="password_reset_tokens"):
     token_hash = Varchar(length=64, unique=True, index=True)  # SHA-256, never the token itself
     expires_at = Timestamptz()
     used_at    = Timestamptz(null=True, default=None)
-    created_at = Timestamptz(auto_now_add=True)
+    created_at = Timestamptz()

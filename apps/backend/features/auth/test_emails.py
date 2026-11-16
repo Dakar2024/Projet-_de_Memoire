@@ -48,15 +48,15 @@ def test_html_is_escaped():
 
 
 def test_logo_is_embedded_inline():
-    from email import message_from_bytes
+    from email import message_from_bytes, policy
 
     from core.mail import LOGO_CID, build_message
 
     email = emails.approved_email()
     assert f'src="cid:{LOGO_CID}"' in email.html
     raw = build_message(to="a@aphp.fr", subject=email.subject, text=email.text, html=email.html).as_bytes()
-    parts = {part.get_content_type(): part for part in message_from_bytes(raw).walk()}
+    parts = {part.get_content_type(): part for part in message_from_bytes(raw, policy=policy.default).walk()}
     assert {"multipart/alternative", "multipart/related", "text/plain", "text/html", "image/png"} <= set(parts)
     assert parts["image/png"]["Content-ID"] == f"<{LOGO_CID}>"
     assert parts["image/png"].get_content_disposition() == "inline"  # part of the body, not an attachment
-    assert parts["image/png"].get_payload(decode=True).startswith(b"\x89PNG")
+    assert parts["image/png"].get_content().startswith(b"\x89PNG")

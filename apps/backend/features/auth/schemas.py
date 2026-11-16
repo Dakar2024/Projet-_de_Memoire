@@ -13,6 +13,8 @@ Password = Annotated[str, StringConstraints(min_length=12, max_length=128)]
 ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)]
 Token = Annotated[str, StringConstraints(min_length=16, max_length=128)]
 
+Role = Literal["user", "admin"]
+
 # Same list as PROFESSIONS in apps/frontend/src/shared/api/contracts.ts.
 Profession = Literal[
     "medical_biologist",
@@ -77,7 +79,7 @@ class UserResponse(CamelModel):
     id:           UUID
     email:        str
     full_name:    str
-    role:         Literal["user", "admin"]
+    role:         Role
     status:       AccountStatus
     profession:   Profession | None  # null until onboarding is done
     organization: str | None

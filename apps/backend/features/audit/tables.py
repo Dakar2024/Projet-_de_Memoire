@@ -15,4 +15,4 @@ class AuditLog(Table, tablename="audit_log"):
     target_type = Varchar(length=32)   # user, settings…
     target_id   = Varchar(length=64)   # a UUID, kept as text so erasing the target keeps the entry
     details     = JSONB(default={})
-    created_at  = Timestamptz(auto_now_add=True, index=True)
+    created_at  = Timestamptz(index=True)

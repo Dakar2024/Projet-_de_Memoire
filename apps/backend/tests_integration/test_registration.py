@@ -1,11 +1,17 @@
 """Neutral answers, professional addresses and single-use links."""
 
-import re
-
 import pytest
 from litestar.testing import TestClient
 
-from tests_integration.conftest import PASSWORD, RecordingMailer, login, register, sql, verified_onboarding_user
+from tests_integration.conftest import (
+    PASSWORD,
+    RecordingMailer,
+    login,
+    register,
+    sql,
+    token_in,
+    verified_onboarding_user,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -19,9 +25,7 @@ def test_known_address_gets_the_same_answer(client: TestClient, mailer: Recordin
     assert sql("SELECT count(*) FROM users")[0]["count"] == 2  # admin + one
 
     # Still unverified: the second request sends a fresh link, and the first one stops working.
-    first_link, second_link = (
-        re.search(r"token=([\w-]+)", email.text).group(1) for to, email in mailer.sent if to == EMAIL
-    )
+    first_link, second_link = (token_in(email.text) for to, email in mailer.sent if to == EMAIL)
     assert client.post("/api/auth/verify-email", json={"token": first_link}).status_code == 422
     assert client.post("/api/auth/verify-email", json={"token": second_link}).status_code == 200
 

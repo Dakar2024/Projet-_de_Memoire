@@ -34,4 +34,4 @@ class UsageEvent(Table, tablename="usage_events"):
     provider_name  = Varchar(length=64, null=True, default=None)
     latency_ms     = Integer(null=True, default=None)
     rag_request_id = Varchar(length=64, null=True, default=None)
-    created_at     = Timestamptz(auto_now_add=True, index=True)
+    created_at     = Timestamptz(index=True)
