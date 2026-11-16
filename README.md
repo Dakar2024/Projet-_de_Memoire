@@ -1,4 +1,4 @@
-# Système RAG génomique — pipeline de données
+# Système RAG génomique d'un pipeline de données
 
 ## En bref
 
