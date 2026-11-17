@@ -29,6 +29,7 @@ from features.assistant.tables import Conversation, Feedback, Message, MessageSo
 from features.assistant.threads import conversation_title, decode_cursor, encode_cursor, escape_like
 from features.auth.tables import User
 from features.usage import service as usage
+from features.usage.activity import record_activity
 from features.usage.tables import UsageEvent
 
 PAGE_SIZE = 30
@@ -116,13 +117,13 @@ class AssistantService:
                 latency_ms=latency_ms,
                 rag_request_id=answer.request_id,
             ).save().run()
+            await record_activity(user.id, "question")
 
-        show_trace = user.role == "admin" and config.admin_trace_visible
         return AskQuestionResponse(
             conversation_id=conversation.id,
             message=await self._assistant_message(reply),
             quota_remaining=max(limit - used, 0),
-            trace=answer.trace if show_trace else None,
+            trace=None,
         )
 
     async def _save_answer(self, conversation_id: UUID, answer: RagAnswer, at: datetime) -> Message:

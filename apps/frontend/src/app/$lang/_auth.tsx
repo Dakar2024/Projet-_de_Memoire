@@ -3,7 +3,7 @@ import { useSuspenseQuery } from '@tanstack/react-query'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { sessionQuery } from '@/features/auth/hooks'
 import { AuthArt } from '@/features/auth/components/AuthArt'
-import { safeRedirect } from '@/features/auth/redirect'
+import { postSignInRedirect } from '@/features/auth/redirect'
 import { panelsQuery } from '@/features/landing/server'
 import { Logo } from '@/shared/components/brand/Logo'
 import { LocalizedLink } from '@/shared/components/LocalizedLink'
@@ -23,7 +23,7 @@ export const Route = createFileRoute('/$lang/_auth')({
     }
     if (user) {
       const target = (location.search as { redirect?: unknown }).redirect
-      throw redirect({ href: safeRedirect(target, `/${params.lang}/assistant`) })
+      throw redirect({ href: postSignInRedirect(target, params.lang, user.role) })
     }
     if (onOnboarding) throw redirect({ to: '/$lang/sign-in', params })
   },

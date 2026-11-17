@@ -52,7 +52,7 @@ function ReviewStars({ stars, reviewStatus }: { stars: number; reviewStatus: str
 export function SourceCard({ source }: { source: AnswerSource }) {
   const { t } = useLingui()
   return (
-    <li className="flex min-w-0 flex-col gap-2.5 rounded-xl border border-border bg-card p-3.5">
+    <li className="flex min-w-0 flex-col gap-2.5 rounded-xl border border-border bg-card/70 p-3.5 transition-colors hover:border-primary/30 hover:bg-card">
       <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
         <span>
           [{source.rank}] ClinVar{source.clinvarVariationId ? ` · VCV ${source.clinvarVariationId}` : ''}

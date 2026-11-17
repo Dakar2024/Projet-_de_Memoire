@@ -198,8 +198,38 @@ Corps JSON en camelCase ; erreurs au format `{"error": <code>, "message": <texte
 | `POST` | `/auth/forgot-password` · `/auth/reset-password` | public, limité | lien valable 60 min |
 | `PUT` | `/me/onboarding` | `onboarding` | profil complété → examen (ou actif en `open_domains`) |
 | `DELETE` | `/me` | `active` ou `onboarding` | effacement du compte (mot de passe requis) |
-| `GET` | `/admin/requests` | admin | profils en attente d'examen |
-| `POST` | `/admin/requests/{id}/approve` · `/reject` | admin | décision, e-mail et audit |
+
+## Administration — routes
+
+Toutes les routes `/admin/*` requièrent un compte administrateur actif. Les périodes `days` sont
+limitées à `7`, `30`, `90` ou `365` (défaut `30`). L'inactivité est calculée à partir de la dernière
+connexion réussie : un compte dont le statut d'accès est `active` est inactif si aucune connexion
+n'a eu lieu dans les 30 derniers jours (ou si aucune connexion n'est enregistrée). Ce même seuil
+alimente les compteurs du tableau de bord, les filtres de comptes et le résumé d'activité.
+
+| Méthode | Route | Description |
+|---|---|---|
+| `GET` | `/api/admin/dashboard?days=30` | Compteurs, inscriptions, activité quotidienne et derniers événements plateforme + audit |
+| `GET` | `/api/admin/users?query=&status=&limit=50&offset=0` | Recherche paginée; statuts `active`, `inactive`, `pending`, `suspended`, `rejected` |
+| `GET` | `/api/admin/users/{uuid}` | Détail d'un compte |
+| `PATCH` | `/api/admin/users/{uuid}` | Modifie nom, profession, organisation ou quota quotidien |
+| `POST` | `/api/admin/users/{uuid}/suspend` · `/activate` | Transition de statut contrôlée |
+| `DELETE` | `/api/admin/users/{uuid}` | Effacement de compte et de son historique; conserve l'audit |
+| `GET` | `/api/admin/activity?days=30` | Événements `login`, `logout`, `question`, résumé des sessions et comptes inactifs, sans IP ni contenu |
+| `GET` | `/api/admin/analytics?days=30` | Agrégats de `UsageEvent`, sans contenu de message |
+| `GET` | `/api/admin/audit?limit=50&offset=0` | Journal paginé des actions sensibles |
+| `GET` · `PATCH` | `/api/admin/settings` | Lit ou modifie les paramètres globaux; chaque modification est auditée |
+
+Les réponses sont en camelCase. Les résumés d'activité exposent `totalEvents`, `loginCount`,
+`questionCount`, `sessionCount`, `activeUsers` et `inactiveUsers`. Les sessions correspondent aux
+connexions réussies enregistrées. `inactiveUsers` liste jusqu'à 100 comptes sans connexion depuis
+30 jours. Les réponses des routes dashboard et audit partagent la forme d'entrée d'audit
+`{ id, actorId, actorEmail, action, targetType, targetId, details, createdAt }`.
+
+| Méthode | Route | Description |
+|---|---|---|
+| `GET` | `/api/admin/requests` | Profils en attente d'examen |
+| `POST` | `/api/admin/requests/{id}/approve` · `/reject` | Décision auditée et e-mail au demandeur |
 
 Codes d'erreur propres aux comptes : `invalid_credentials`, `account_pending_email`,
 `account_pending_review`, `account_rejected`, `account_suspended`, `email_not_professional`,

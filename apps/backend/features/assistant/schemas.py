@@ -63,7 +63,7 @@ class AskQuestionResponse(CamelModel):
     conversation_id: UUID
     message:         AssistantMessageResponse
     quota_remaining: int
-    # Admins only, and only when the admin_trace_visible setting is on: never the cost to a user.
+    # Kept for wire compatibility; user-facing assistant routes never expose internal traces.
     trace:           dict[str, Any] | None = None
 
 

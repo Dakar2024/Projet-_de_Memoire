@@ -35,7 +35,7 @@ function ConversationPage() {
 
   return (
     <>
-      <main className="flex-1 overflow-y-auto">
+      <main className="min-h-0 flex-1 overflow-y-auto">
         <Thread
           messages={conversation.messages}
           pending={ask.isPending ? ask.variables?.question : undefined}
@@ -43,7 +43,7 @@ function ConversationPage() {
           onRetry={failed ? () => send(failed.question, failed.panel) : undefined}
         />
       </main>
-      <div className="mx-auto w-full max-w-[820px] px-5 pb-4">
+      <div className="mx-auto w-full max-w-[880px] shrink-0 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-5">
         <Composer key={conversationId} onSubmit={send} disabled={ask.isPending} autoFocus />
         <AssistantFooter />
       </div>

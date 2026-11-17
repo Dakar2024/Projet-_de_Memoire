@@ -48,6 +48,139 @@ export type AccessRequest = {
   createdAt: string
 }
 
+export type AdminUser = {
+  id: string
+  email: string
+  fullName: string
+  role: Role
+  status: AdminUserStatus
+  profession: Profession | null
+  organization: string | null
+  createdAt: string
+  lastLoginAt: string | null
+  loginCount: number
+  dailyQuotaOverride: number | null
+}
+
+export type AdminUserStatus = 'active' | 'inactive' | 'pending' | 'suspended' | 'rejected'
+
+export type AdminUserDetails = AdminUser & {
+  intendedUse: string | null
+  emailVerifiedAt: string | null
+  approvedAt: string | null
+  approvedBy: string | null
+  rejectionReason: string | null
+}
+
+export type AdminUsersResponse = {
+  items: AdminUser[]
+  total: number
+  limit: number
+  offset: number
+}
+
+export type AdminAuditEntry = {
+  id: string
+  actorId: string | null
+  actorEmail: string | null
+  action: string
+  targetType: string | null
+  targetId: string | null
+  details: Record<string, AdminJsonValue>
+  createdAt: string
+}
+
+export type AdminJsonValue = string | number | boolean | null | AdminJsonValue[] | { [key: string]: AdminJsonValue }
+
+export type AdminActivityEvent = {
+  id: string
+  userId: string | null
+  email: string | null
+  fullName: string | null
+  eventType: 'login' | 'logout' | 'question' | string
+  occurredAt: string
+}
+
+export type AdminActivityResponse = {
+  periodDays: number
+  summary: {
+    totalEvents: number
+    loginCount: number
+    questionCount: number
+    sessionCount: number
+    activeUsers: number
+    inactiveUsers: number
+  }
+  items: AdminActivityEvent[]
+  inactiveUsers: AdminUser[]
+}
+
+export type AdminTimeSeriesPoint = {
+  date: string
+  count: number
+}
+
+export type AdminActivityPoint = {
+  date: string
+  logins: number
+  questions: number
+}
+
+export type AdminDashboardResponse = {
+  users: {
+    total: number
+    active: number
+    inactive: number
+    pending: number
+    suspended: number
+  }
+  registrations: AdminTimeSeriesPoint[]
+  activity: AdminActivityPoint[]
+  recentActivities: AdminAuditEntry[]
+  recentPlatformActivity: AdminActivityEvent[]
+  periodDays: number
+  activeWithinDays: number
+}
+
+export type AdminAnalyticsResponse = {
+  periodDays: number
+  requests: number
+  successRate: number
+  averageLatencyMs: number | null
+  totalCostUsd: number
+  byDay: Array<{
+    date: string
+    requests: number
+    errors: number
+    costUsd: number
+    averageLatencyMs: number | null
+  }>
+  byModel: Array<{
+    model: string | null
+    requests: number
+    costUsd: number
+    averageLatencyMs: number | null
+  }>
+}
+
+export type AdminAuditResponse = {
+  items: AdminAuditEntry[]
+  total: number
+  limit: number
+  offset: number
+}
+
+export type AdminSettings = {
+  registrationMode: 'admin_review' | 'open_domains' | 'invite_only'
+  allowedEmailDomains: string[]
+  defaultDailyQuota: number
+  monthlyBudgetUsd: number
+  conversationRetentionDays: number | null
+  bannerMessage: string
+  updatedAt: string | null
+  updatedBy: string | null
+}
+
 export type SignInInput = {
   email: string
   password: string

@@ -6,6 +6,7 @@ from litestar.di import NamedDependency, Provide
 from litestar.params import JSONBody
 from litestar.status_codes import HTTP_200_OK, HTTP_202_ACCEPTED
 
+from core.exceptions import UnauthorizedError
 from core.guards import (
     COOKIE_NAME,
     active_user_guard,
@@ -32,9 +33,10 @@ from features.auth.schemas import (
     UserResponse,
 )
 from features.auth.service import AuthService
-from features.auth.status import AccountStatus
+from features.auth.status import LOGIN_STATUSES, AccountStatus
 from features.auth.tables import User
 from features.auth.tasks import HueyMailer
+from features.usage.activity import record_activity
 
 # (hits, window): per address against guessing one account, per IP against spraying many.
 LOGIN_BY_EMAIL    = Limit("login-email", 10, 15 * 60)
@@ -151,7 +153,21 @@ class AuthController(Controller):
         return Response(content=user_to_response(user), cookies=[session_cookie(token, remember=data.remember)])
 
     @delete("/logout", status_code=HTTP_200_OK)
-    async def logout(self) -> Response[MessageResponse]:
+    async def logout(self, request: Request) -> Response[MessageResponse]:
+        token = request.cookies.get(COOKIE_NAME)
+        if token:
+            try:
+                claims = decode_token(token)
+                user = await User.objects().where(User.id == claims.user_id).first()
+                if (
+                    user is not None
+                    and user.token_version == claims.token_version
+                    and AccountStatus(user.status) in LOGIN_STATUSES
+                ):
+                    await record_activity(user.id, "logout")
+            except UnauthorizedError:
+                # Logout remains idempotent even for an expired or malformed cookie.
+                pass
         return Response(content=MessageResponse(message="Déconnecté"), cookies=[cleared_cookie()])
 
     @get("/me", guards=[session_guard])

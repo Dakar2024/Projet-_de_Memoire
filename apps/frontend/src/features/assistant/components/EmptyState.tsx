@@ -1,5 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Search } from 'lucide-react'
+import { Logo } from '@/shared/components/brand/Logo'
 
 /** Opening screen of a new conversation, with questions that the current index can answer. */
 export function EmptyState({ name, onPick }: { name: string; onPick: (question: string) => void }) {
@@ -13,6 +14,9 @@ export function EmptyState({ name, onPick }: { name: string; onPick: (question: 
 
   return (
     <div className="flex flex-col items-center gap-7 text-center">
+      <div className="logo-glow">
+        <Logo size={52} />
+      </div>
       <div className="flex flex-col gap-2">
         {name && <p className="text-muted-foreground">{t`Bonjour ${name}`}</p>}
         <h1 className="text-[clamp(28px,4vw,40px)] font-semibold leading-tight tracking-[-0.025em]">

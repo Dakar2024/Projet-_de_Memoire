@@ -18,7 +18,7 @@ from core.exceptions import EXCEPTION_HANDLERS
 from core.redis import redis_client
 from core.security import check_origin, client_ip
 from core.settings import settings
-from features.admin.controller import AccessRequestController
+from features.admin.controller import AccessRequestController, AdminController
 from features.assistant.controller import AssistantController
 from features.assistant.rag_client import RagClient, build_http_client
 from features.auth.controller import AuthController, MeController
@@ -106,6 +106,7 @@ api = Router(
     route_handlers=[
         AuthController,
         MeController,
+        AdminController,
         AccessRequestController,
         AssistantController,
         UsageController,

@@ -6,7 +6,7 @@ from litestar.di import NamedDependency, Provide
 from litestar.params import FromPath, JSONBody, QueryParameter
 from litestar.status_codes import HTTP_200_OK, HTTP_204_NO_CONTENT
 
-from core.guards import active_user_guard, provide_current_user
+from core.guards import assistant_user_guard, provide_current_user
 from features.assistant.rag_client import RagClient
 from features.assistant.schemas import (
     AskQuestionRequest,
@@ -31,7 +31,7 @@ def provide_assistant(request: Request) -> AssistantService:
 class AssistantController(Controller):
     path = "/assistant"
     tags = ["Assistant"]
-    guards = [active_user_guard]
+    guards = [assistant_user_guard]
     dependencies = {
         "assistant": Provide(provide_assistant, sync_to_thread=False),
         "current_user": Provide(provide_current_user),

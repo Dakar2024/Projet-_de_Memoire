@@ -11,8 +11,17 @@
 import { Route as rootRouteImport } from './app/__root'
 import { Route as LangRouteRouteImport } from './app/$lang/route'
 import { Route as LangIndexRouteImport } from './app/$lang/index'
+import { Route as LangAdminRouteImport } from './app/$lang/admin'
 import { Route as LangAuthRouteImport } from './app/$lang/_auth'
 import { Route as LangAppRouteImport } from './app/$lang/_app'
+import { Route as LangAdminIndexRouteImport } from './app/$lang/admin/index'
+import { Route as LangAdminUsersRouteImport } from './app/$lang/admin/users'
+import { Route as LangAdminSettingsRouteImport } from './app/$lang/admin/settings'
+import { Route as LangAdminRequestsRouteImport } from './app/$lang/admin/requests'
+import { Route as LangAdminDashboardRouteImport } from './app/$lang/admin/dashboard'
+import { Route as LangAdminAuditRouteImport } from './app/$lang/admin/audit'
+import { Route as LangAdminAnalyticsRouteImport } from './app/$lang/admin/analytics'
+import { Route as LangAdminActivityRouteImport } from './app/$lang/admin/activity'
 import { Route as LangAuthVerifyEmailRouteImport } from './app/$lang/_auth/verify-email'
 import { Route as LangAuthSignUpRouteImport } from './app/$lang/_auth/sign-up'
 import { Route as LangAuthSignInRouteImport } from './app/$lang/_auth/sign-in'
@@ -22,8 +31,8 @@ import { Route as LangAuthOnboardingRouteImport } from './app/$lang/_auth/onboar
 import { Route as LangAuthForgotPasswordRouteImport } from './app/$lang/_auth/forgot-password'
 import { Route as LangAppAssistantRouteRouteImport } from './app/$lang/_app/assistant/route'
 import { Route as LangAppAssistantIndexRouteImport } from './app/$lang/_app/assistant/index'
+import { Route as LangAdminUsersUserIdRouteImport } from './app/$lang/admin/users/$userId'
 import { Route as LangAppAssistantConversationIdRouteImport } from './app/$lang/_app/assistant/$conversationId'
-import { Route as LangAppAdminRequestsRouteImport } from './app/$lang/_app/admin/requests'
 
 const LangRouteRoute = LangRouteRouteImport.update({
   id: '/$lang',
@@ -35,6 +44,11 @@ const LangIndexRoute = LangIndexRouteImport.update({
   path: '/',
   getParentRoute: () => LangRouteRoute,
 } as any)
+const LangAdminRoute = LangAdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => LangRouteRoute,
+} as any)
 const LangAuthRoute = LangAuthRouteImport.update({
   id: '/_auth',
   getParentRoute: () => LangRouteRoute,
@@ -42,6 +56,46 @@ const LangAuthRoute = LangAuthRouteImport.update({
 const LangAppRoute = LangAppRouteImport.update({
   id: '/_app',
   getParentRoute: () => LangRouteRoute,
+} as any)
+const LangAdminIndexRoute = LangAdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => LangAdminRoute,
+} as any)
+const LangAdminUsersRoute = LangAdminUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
+  getParentRoute: () => LangAdminRoute,
+} as any)
+const LangAdminSettingsRoute = LangAdminSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => LangAdminRoute,
+} as any)
+const LangAdminRequestsRoute = LangAdminRequestsRouteImport.update({
+  id: '/requests',
+  path: '/requests',
+  getParentRoute: () => LangAdminRoute,
+} as any)
+const LangAdminDashboardRoute = LangAdminDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => LangAdminRoute,
+} as any)
+const LangAdminAuditRoute = LangAdminAuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
+  getParentRoute: () => LangAdminRoute,
+} as any)
+const LangAdminAnalyticsRoute = LangAdminAnalyticsRouteImport.update({
+  id: '/analytics',
+  path: '/analytics',
+  getParentRoute: () => LangAdminRoute,
+} as any)
+const LangAdminActivityRoute = LangAdminActivityRouteImport.update({
+  id: '/activity',
+  path: '/activity',
+  getParentRoute: () => LangAdminRoute,
 } as any)
 const LangAuthVerifyEmailRoute = LangAuthVerifyEmailRouteImport.update({
   id: '/verify-email',
@@ -88,20 +142,21 @@ const LangAppAssistantIndexRoute = LangAppAssistantIndexRouteImport.update({
   path: '/',
   getParentRoute: () => LangAppAssistantRouteRoute,
 } as any)
+const LangAdminUsersUserIdRoute = LangAdminUsersUserIdRouteImport.update({
+  id: '/$userId',
+  path: '/$userId',
+  getParentRoute: () => LangAdminUsersRoute,
+} as any)
 const LangAppAssistantConversationIdRoute =
   LangAppAssistantConversationIdRouteImport.update({
     id: '/$conversationId',
     path: '/$conversationId',
     getParentRoute: () => LangAppAssistantRouteRoute,
   } as any)
-const LangAppAdminRequestsRoute = LangAppAdminRequestsRouteImport.update({
-  id: '/admin/requests',
-  path: '/admin/requests',
-  getParentRoute: () => LangAppRoute,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/$lang': typeof LangAuthRouteWithChildren
+  '/$lang/admin': typeof LangAdminRouteWithChildren
   '/$lang/': typeof LangIndexRoute
   '/$lang/assistant': typeof LangAppAssistantRouteRouteWithChildren
   '/$lang/forgot-password': typeof LangAuthForgotPasswordRoute
@@ -111,8 +166,16 @@ export interface FileRoutesByFullPath {
   '/$lang/sign-in': typeof LangAuthSignInRoute
   '/$lang/sign-up': typeof LangAuthSignUpRoute
   '/$lang/verify-email': typeof LangAuthVerifyEmailRoute
-  '/$lang/admin/requests': typeof LangAppAdminRequestsRoute
+  '/$lang/admin/activity': typeof LangAdminActivityRoute
+  '/$lang/admin/analytics': typeof LangAdminAnalyticsRoute
+  '/$lang/admin/audit': typeof LangAdminAuditRoute
+  '/$lang/admin/dashboard': typeof LangAdminDashboardRoute
+  '/$lang/admin/requests': typeof LangAdminRequestsRoute
+  '/$lang/admin/settings': typeof LangAdminSettingsRoute
+  '/$lang/admin/users': typeof LangAdminUsersRouteWithChildren
+  '/$lang/admin/': typeof LangAdminIndexRoute
   '/$lang/assistant/$conversationId': typeof LangAppAssistantConversationIdRoute
+  '/$lang/admin/users/$userId': typeof LangAdminUsersUserIdRoute
   '/$lang/assistant/': typeof LangAppAssistantIndexRoute
 }
 export interface FileRoutesByTo {
@@ -124,8 +187,16 @@ export interface FileRoutesByTo {
   '/$lang/sign-in': typeof LangAuthSignInRoute
   '/$lang/sign-up': typeof LangAuthSignUpRoute
   '/$lang/verify-email': typeof LangAuthVerifyEmailRoute
-  '/$lang/admin/requests': typeof LangAppAdminRequestsRoute
+  '/$lang/admin/activity': typeof LangAdminActivityRoute
+  '/$lang/admin/analytics': typeof LangAdminAnalyticsRoute
+  '/$lang/admin/audit': typeof LangAdminAuditRoute
+  '/$lang/admin/dashboard': typeof LangAdminDashboardRoute
+  '/$lang/admin/requests': typeof LangAdminRequestsRoute
+  '/$lang/admin/settings': typeof LangAdminSettingsRoute
+  '/$lang/admin/users': typeof LangAdminUsersRouteWithChildren
+  '/$lang/admin': typeof LangAdminIndexRoute
   '/$lang/assistant/$conversationId': typeof LangAppAssistantConversationIdRoute
+  '/$lang/admin/users/$userId': typeof LangAdminUsersUserIdRoute
   '/$lang/assistant': typeof LangAppAssistantIndexRoute
 }
 export interface FileRoutesById {
@@ -133,6 +204,7 @@ export interface FileRoutesById {
   '/$lang': typeof LangRouteRouteWithChildren
   '/$lang/_app': typeof LangAppRouteWithChildren
   '/$lang/_auth': typeof LangAuthRouteWithChildren
+  '/$lang/admin': typeof LangAdminRouteWithChildren
   '/$lang/': typeof LangIndexRoute
   '/$lang/_app/assistant': typeof LangAppAssistantRouteRouteWithChildren
   '/$lang/_auth/forgot-password': typeof LangAuthForgotPasswordRoute
@@ -142,14 +214,23 @@ export interface FileRoutesById {
   '/$lang/_auth/sign-in': typeof LangAuthSignInRoute
   '/$lang/_auth/sign-up': typeof LangAuthSignUpRoute
   '/$lang/_auth/verify-email': typeof LangAuthVerifyEmailRoute
-  '/$lang/_app/admin/requests': typeof LangAppAdminRequestsRoute
+  '/$lang/admin/activity': typeof LangAdminActivityRoute
+  '/$lang/admin/analytics': typeof LangAdminAnalyticsRoute
+  '/$lang/admin/audit': typeof LangAdminAuditRoute
+  '/$lang/admin/dashboard': typeof LangAdminDashboardRoute
+  '/$lang/admin/requests': typeof LangAdminRequestsRoute
+  '/$lang/admin/settings': typeof LangAdminSettingsRoute
+  '/$lang/admin/users': typeof LangAdminUsersRouteWithChildren
+  '/$lang/admin/': typeof LangAdminIndexRoute
   '/$lang/_app/assistant/$conversationId': typeof LangAppAssistantConversationIdRoute
+  '/$lang/admin/users/$userId': typeof LangAdminUsersUserIdRoute
   '/$lang/_app/assistant/': typeof LangAppAssistantIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/$lang'
+    | '/$lang/admin'
     | '/$lang/'
     | '/$lang/assistant'
     | '/$lang/forgot-password'
@@ -159,8 +240,16 @@ export interface FileRouteTypes {
     | '/$lang/sign-in'
     | '/$lang/sign-up'
     | '/$lang/verify-email'
+    | '/$lang/admin/activity'
+    | '/$lang/admin/analytics'
+    | '/$lang/admin/audit'
+    | '/$lang/admin/dashboard'
     | '/$lang/admin/requests'
+    | '/$lang/admin/settings'
+    | '/$lang/admin/users'
+    | '/$lang/admin/'
     | '/$lang/assistant/$conversationId'
+    | '/$lang/admin/users/$userId'
     | '/$lang/assistant/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -172,14 +261,23 @@ export interface FileRouteTypes {
     | '/$lang/sign-in'
     | '/$lang/sign-up'
     | '/$lang/verify-email'
+    | '/$lang/admin/activity'
+    | '/$lang/admin/analytics'
+    | '/$lang/admin/audit'
+    | '/$lang/admin/dashboard'
     | '/$lang/admin/requests'
+    | '/$lang/admin/settings'
+    | '/$lang/admin/users'
+    | '/$lang/admin'
     | '/$lang/assistant/$conversationId'
+    | '/$lang/admin/users/$userId'
     | '/$lang/assistant'
   id:
     | '__root__'
     | '/$lang'
     | '/$lang/_app'
     | '/$lang/_auth'
+    | '/$lang/admin'
     | '/$lang/'
     | '/$lang/_app/assistant'
     | '/$lang/_auth/forgot-password'
@@ -189,8 +287,16 @@ export interface FileRouteTypes {
     | '/$lang/_auth/sign-in'
     | '/$lang/_auth/sign-up'
     | '/$lang/_auth/verify-email'
-    | '/$lang/_app/admin/requests'
+    | '/$lang/admin/activity'
+    | '/$lang/admin/analytics'
+    | '/$lang/admin/audit'
+    | '/$lang/admin/dashboard'
+    | '/$lang/admin/requests'
+    | '/$lang/admin/settings'
+    | '/$lang/admin/users'
+    | '/$lang/admin/'
     | '/$lang/_app/assistant/$conversationId'
+    | '/$lang/admin/users/$userId'
     | '/$lang/_app/assistant/'
   fileRoutesById: FileRoutesById
 }
@@ -214,6 +320,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LangIndexRouteImport
       parentRoute: typeof LangRouteRoute
     }
+    '/$lang/admin': {
+      id: '/$lang/admin'
+      path: '/admin'
+      fullPath: '/$lang/admin'
+      preLoaderRoute: typeof LangAdminRouteImport
+      parentRoute: typeof LangRouteRoute
+    }
     '/$lang/_auth': {
       id: '/$lang/_auth'
       path: ''
@@ -227,6 +340,62 @@ declare module '@tanstack/react-router' {
       fullPath: '/$lang'
       preLoaderRoute: typeof LangAppRouteImport
       parentRoute: typeof LangRouteRoute
+    }
+    '/$lang/admin/': {
+      id: '/$lang/admin/'
+      path: '/'
+      fullPath: '/$lang/admin/'
+      preLoaderRoute: typeof LangAdminIndexRouteImport
+      parentRoute: typeof LangAdminRoute
+    }
+    '/$lang/admin/users': {
+      id: '/$lang/admin/users'
+      path: '/users'
+      fullPath: '/$lang/admin/users'
+      preLoaderRoute: typeof LangAdminUsersRouteImport
+      parentRoute: typeof LangAdminRoute
+    }
+    '/$lang/admin/settings': {
+      id: '/$lang/admin/settings'
+      path: '/settings'
+      fullPath: '/$lang/admin/settings'
+      preLoaderRoute: typeof LangAdminSettingsRouteImport
+      parentRoute: typeof LangAdminRoute
+    }
+    '/$lang/admin/requests': {
+      id: '/$lang/admin/requests'
+      path: '/requests'
+      fullPath: '/$lang/admin/requests'
+      preLoaderRoute: typeof LangAdminRequestsRouteImport
+      parentRoute: typeof LangAdminRoute
+    }
+    '/$lang/admin/dashboard': {
+      id: '/$lang/admin/dashboard'
+      path: '/dashboard'
+      fullPath: '/$lang/admin/dashboard'
+      preLoaderRoute: typeof LangAdminDashboardRouteImport
+      parentRoute: typeof LangAdminRoute
+    }
+    '/$lang/admin/audit': {
+      id: '/$lang/admin/audit'
+      path: '/audit'
+      fullPath: '/$lang/admin/audit'
+      preLoaderRoute: typeof LangAdminAuditRouteImport
+      parentRoute: typeof LangAdminRoute
+    }
+    '/$lang/admin/analytics': {
+      id: '/$lang/admin/analytics'
+      path: '/analytics'
+      fullPath: '/$lang/admin/analytics'
+      preLoaderRoute: typeof LangAdminAnalyticsRouteImport
+      parentRoute: typeof LangAdminRoute
+    }
+    '/$lang/admin/activity': {
+      id: '/$lang/admin/activity'
+      path: '/activity'
+      fullPath: '/$lang/admin/activity'
+      preLoaderRoute: typeof LangAdminActivityRouteImport
+      parentRoute: typeof LangAdminRoute
     }
     '/$lang/_auth/verify-email': {
       id: '/$lang/_auth/verify-email'
@@ -291,19 +460,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LangAppAssistantIndexRouteImport
       parentRoute: typeof LangAppAssistantRouteRoute
     }
+    '/$lang/admin/users/$userId': {
+      id: '/$lang/admin/users/$userId'
+      path: '/$userId'
+      fullPath: '/$lang/admin/users/$userId'
+      preLoaderRoute: typeof LangAdminUsersUserIdRouteImport
+      parentRoute: typeof LangAdminUsersRoute
+    }
     '/$lang/_app/assistant/$conversationId': {
       id: '/$lang/_app/assistant/$conversationId'
       path: '/$conversationId'
       fullPath: '/$lang/assistant/$conversationId'
       preLoaderRoute: typeof LangAppAssistantConversationIdRouteImport
       parentRoute: typeof LangAppAssistantRouteRoute
-    }
-    '/$lang/_app/admin/requests': {
-      id: '/$lang/_app/admin/requests'
-      path: '/admin/requests'
-      fullPath: '/$lang/admin/requests'
-      preLoaderRoute: typeof LangAppAdminRequestsRouteImport
-      parentRoute: typeof LangAppRoute
     }
   }
 }
@@ -325,12 +494,10 @@ const LangAppAssistantRouteRouteWithChildren =
 
 interface LangAppRouteChildren {
   LangAppAssistantRouteRoute: typeof LangAppAssistantRouteRouteWithChildren
-  LangAppAdminRequestsRoute: typeof LangAppAdminRequestsRoute
 }
 
 const LangAppRouteChildren: LangAppRouteChildren = {
   LangAppAssistantRouteRoute: LangAppAssistantRouteRouteWithChildren,
-  LangAppAdminRequestsRoute: LangAppAdminRequestsRoute,
 }
 
 const LangAppRouteWithChildren =
@@ -360,15 +527,55 @@ const LangAuthRouteWithChildren = LangAuthRoute._addFileChildren(
   LangAuthRouteChildren,
 )
 
+interface LangAdminUsersRouteChildren {
+  LangAdminUsersUserIdRoute: typeof LangAdminUsersUserIdRoute
+}
+
+const LangAdminUsersRouteChildren: LangAdminUsersRouteChildren = {
+  LangAdminUsersUserIdRoute: LangAdminUsersUserIdRoute,
+}
+
+const LangAdminUsersRouteWithChildren = LangAdminUsersRoute._addFileChildren(
+  LangAdminUsersRouteChildren,
+)
+
+interface LangAdminRouteChildren {
+  LangAdminActivityRoute: typeof LangAdminActivityRoute
+  LangAdminAnalyticsRoute: typeof LangAdminAnalyticsRoute
+  LangAdminAuditRoute: typeof LangAdminAuditRoute
+  LangAdminDashboardRoute: typeof LangAdminDashboardRoute
+  LangAdminRequestsRoute: typeof LangAdminRequestsRoute
+  LangAdminSettingsRoute: typeof LangAdminSettingsRoute
+  LangAdminUsersRoute: typeof LangAdminUsersRouteWithChildren
+  LangAdminIndexRoute: typeof LangAdminIndexRoute
+}
+
+const LangAdminRouteChildren: LangAdminRouteChildren = {
+  LangAdminActivityRoute: LangAdminActivityRoute,
+  LangAdminAnalyticsRoute: LangAdminAnalyticsRoute,
+  LangAdminAuditRoute: LangAdminAuditRoute,
+  LangAdminDashboardRoute: LangAdminDashboardRoute,
+  LangAdminRequestsRoute: LangAdminRequestsRoute,
+  LangAdminSettingsRoute: LangAdminSettingsRoute,
+  LangAdminUsersRoute: LangAdminUsersRouteWithChildren,
+  LangAdminIndexRoute: LangAdminIndexRoute,
+}
+
+const LangAdminRouteWithChildren = LangAdminRoute._addFileChildren(
+  LangAdminRouteChildren,
+)
+
 interface LangRouteRouteChildren {
   LangAppRoute: typeof LangAppRouteWithChildren
   LangAuthRoute: typeof LangAuthRouteWithChildren
+  LangAdminRoute: typeof LangAdminRouteWithChildren
   LangIndexRoute: typeof LangIndexRoute
 }
 
 const LangRouteRouteChildren: LangRouteRouteChildren = {
   LangAppRoute: LangAppRouteWithChildren,
   LangAuthRoute: LangAuthRouteWithChildren,
+  LangAdminRoute: LangAdminRouteWithChildren,
   LangIndexRoute: LangIndexRoute,
 }
 

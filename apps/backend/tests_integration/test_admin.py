@@ -1,0 +1,170 @@
+from uuid import UUID
+
+import pytest
+
+from tests_integration.conftest import ADMIN_EMAIL, ADMIN_PASSWORD, active_user, login, sql
+
+
+def _admin_login(client) -> UUID:
+    response = login(client, ADMIN_EMAIL, ADMIN_PASSWORD)
+    assert response.status_code == 200
+    return sql("SELECT id FROM users WHERE email = $1", ADMIN_EMAIL)[0]["id"]
+
+
+def test_admin_routes_require_active_admin(client, mailer):
+    assert client.get("/api/admin/dashboard").status_code == 401
+
+    active_user(client, mailer, "doctor@example.org")
+    response = client.get("/api/admin/dashboard")
+    assert response.status_code == 403
+
+
+def test_admin_query_and_body_validation(client):
+    _admin_login(client)
+
+    assert client.get("/api/admin/dashboard?days=14").status_code == 422
+    assert client.get("/api/admin/users?status=unknown").status_code == 422
+    assert client.get("/api/admin/users?limit=101").status_code == 422
+    user_id = sql("SELECT id FROM users WHERE email = $1", ADMIN_EMAIL)[0]["id"]
+    assert client.patch(f"/api/admin/users/{user_id}", json={"dailyQuotaOverride": -1}).status_code == 422
+    assert client.patch("/api/admin/settings", json={"defaultDailyQuota": -1}).status_code == 422
+
+
+def test_settings_edits_are_audited_without_values_or_pii(client):
+    _admin_login(client)
+
+    response = client.patch(
+        "/api/admin/settings",
+        json={"bannerMessage": "Maintenance notice", "defaultDailyQuota": 42},
+    )
+    assert response.status_code == 200
+    assert response.json()["bannerMessage"] == "Maintenance notice"
+    assert response.json()["defaultDailyQuota"] == 42
+    assert "updatedAt" in response.json()
+    assert "updatedBy" in response.json()
+
+    audit_response = client.get("/api/admin/audit")
+    entry = next(item for item in audit_response.json()["items"] if item["action"] == "settings.update")
+    assert entry["actorEmail"] == ADMIN_EMAIL
+    assert entry["details"] == {"fields": ["banner_message", "default_daily_quota"]}
+    assert "Maintenance notice" not in str(entry["details"])
+
+
+def test_analytics_aggregates_usage_events_only(client):
+    _admin_login(client)
+    sql(
+        "INSERT INTO usage_events (id, http_status, cost_usd, model, latency_ms, created_at) "
+        "VALUES (gen_random_uuid(), 200, 0.001, 'model-a', 100, NOW()), "
+        "(gen_random_uuid(), 502, 0.002, 'model-a', 300, NOW())"
+    )
+
+    response = client.get("/api/admin/analytics?days=7")
+    assert response.status_code == 200
+    result = response.json()
+    assert result["periodDays"] == 7
+    assert result["requests"] == 2
+    assert result["successRate"] == 0.5
+    assert result["averageLatencyMs"] == 200
+    assert result["totalCostUsd"] == pytest.approx(0.003)
+    assert result["byModel"] == [
+        {"model": "model-a", "requests": 2, "costUsd": 0.003, "averageLatencyMs": 200}
+    ]
+    assert "content" not in str(result).lower()
+
+
+def test_activity_counts_logins_questions_and_sessions(client):
+    admin_id = _admin_login(client)
+    sql(
+        "INSERT INTO user_activity (id, \"user\", event_type, occurred_at) "
+        "VALUES (gen_random_uuid(), $1, 'logout', NOW()), "
+        "(gen_random_uuid(), $1, 'question', NOW())",
+        admin_id,
+    )
+
+    response = client.get("/api/admin/activity?days=30")
+    assert response.status_code == 200
+    result = response.json()
+    assert set(result["summary"]) == {
+        "totalEvents",
+        "loginCount",
+        "questionCount",
+        "sessionCount",
+        "activeUsers",
+        "inactiveUsers",
+    }
+    assert result["summary"]["loginCount"] == 1
+    assert result["summary"]["questionCount"] == 1
+    assert result["summary"]["sessionCount"] == 1
+    assert {"login", "logout", "question"} <= {item["eventType"] for item in result["items"]}
+    assert result["summary"]["activeUsers"] >= 1
+    assert "inactiveUsers" in result
+
+
+def test_dashboard_and_audit_share_the_audit_entry_shape(client):
+    _admin_login(client)
+    sql(
+        "INSERT INTO audit_log (id, actor, action, target_type, target_id, details, created_at) "
+        "VALUES (gen_random_uuid(), (SELECT id FROM users WHERE email = $1), "
+        "'test.action', 'test', 'target', '{}'::jsonb, NOW())",
+        ADMIN_EMAIL,
+    )
+
+    dashboard = client.get("/api/admin/dashboard").json()
+    audit_page = client.get("/api/admin/audit").json()
+    expected = {"id", "actorId", "actorEmail", "action", "targetType", "targetId", "details", "createdAt"}
+    assert set(dashboard["recentActivities"][0]) == expected
+    assert set(audit_page["items"][0]) == expected
+    assert "recentPlatformActivity" in dashboard
+
+
+def test_inactive_accounts_are_identified_in_user_and_activity_views(client, mailer):
+    email = "inactive@example.org"
+    active_user(client, mailer, email)
+    user_id = sql("SELECT id FROM users WHERE email = $1", email)[0]["id"]
+    sql("UPDATE users SET last_login_at = NOW() - interval '31 days' WHERE id = $1", user_id)
+    _admin_login(client)
+
+    users = client.get("/api/admin/users?status=inactive").json()
+    account = next(item for item in users["items"] if item["id"] == str(user_id))
+    assert account["status"] == "inactive"
+
+    activity = client.get("/api/admin/activity?days=30").json()
+    inactive = next(item for item in activity["inactiveUsers"] if item["id"] == str(user_id))
+    assert inactive["email"] == email
+    assert inactive["status"] == "inactive"
+
+
+def test_admin_can_update_suspend_reactivate_and_delete_users(client, mailer):
+    email = "managed@example.org"
+    active_user(client, mailer, email)
+    user_id = sql("SELECT id FROM users WHERE email = $1", email)[0]["id"]
+    admin_id = _admin_login(client)
+
+    updated = client.patch(
+        f"/api/admin/users/{user_id}",
+        json={"fullName": "Managed User", "organization": "Lab", "dailyQuotaOverride": 12},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["fullName"] == "Managed User"
+    assert updated.json()["dailyQuotaOverride"] == 12
+
+    assert client.post(f"/api/admin/users/{user_id}/suspend").status_code == 200
+    assert client.post(f"/api/admin/users/{user_id}/activate").status_code == 200
+    assert client.delete(f"/api/admin/users/{user_id}").status_code == 204
+    assert sql("SELECT count(*) FROM users WHERE id = $1", user_id)[0]["count"] == 0
+    actions = {
+        row["action"]
+        for row in sql("SELECT action FROM audit_log WHERE actor = $1", admin_id)
+    }
+    assert {"user.update", "user.suspend", "user.reactivate", "user.erase"} <= actions
+
+
+def test_last_active_admin_cannot_be_suspended_or_deleted(client):
+    admin_id = _admin_login(client)
+
+    suspended = client.post(f"/api/admin/users/{admin_id}/suspend")
+    assert suspended.status_code == 409
+    deleted = client.delete(f"/api/admin/users/{admin_id}")
+    assert deleted.status_code == 409
+    row = sql("SELECT status FROM users WHERE id = $1", admin_id)[0]
+    assert row["status"] == "active"

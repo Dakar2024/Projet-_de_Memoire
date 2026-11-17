@@ -1,4 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro'
+import { Menu, X } from 'lucide-react'
+import { useState } from 'react'
 import { Logo } from '@/shared/components/brand/Logo'
 import { LocalizedLink } from '@/shared/components/LocalizedLink'
 import LanguageSwitcher from '@/shared/components/LanguageSwitcher'
@@ -15,6 +17,7 @@ const NAV = [
 
 export function SiteHeader() {
   const { t } = useLingui()
+  const [mobileOpen, setMobileOpen] = useState(false)
   const labels = {
     features: t`Fonctionnalités`,
     data: t`Données`,
@@ -23,35 +26,83 @@ export function SiteHeader() {
   }
 
   return (
-    <header className="sticky top-0 z-20 border-b border-border bg-background/80 backdrop-blur-md">
+    <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur-md">
       <nav
         aria-label={t`Navigation principale`}
-        className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-4 px-6 py-3"
+        className="mx-auto flex max-w-[1200px] flex-col px-4 sm:px-6"
       >
-        <LocalizedLink to="/" className="text-foreground" aria-label={t`Genomica, accueil`}>
-          <Logo size={34} />
-        </LocalizedLink>
-        <div className="ml-6 hidden gap-1 md:flex">
-          {NAV.map((item) => (
-            <a
-              key={item.key}
-              href={item.href}
-              className="rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        <div className="flex min-h-16 w-full items-center gap-2">
+          <LocalizedLink to="/" className="shrink-0 text-foreground" aria-label={t`Genomica, accueil`}>
+            <Logo size={34} />
+          </LocalizedLink>
+          <div className="ml-6 hidden items-center gap-1.5 xl:flex">
+            {NAV.map((item) => (
+              <a
+                key={item.key}
+                href={item.href}
+                className="rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                {labels[item.key]}
+              </a>
+            ))}
+          </div>
+          <div className="ml-auto flex items-center gap-1 sm:gap-2">
+            <LanguageSwitcher />
+            <ThemeToggle />
+            <LocalizedLink
+              to="/sign-in"
+              className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'hidden h-10 sm:inline-flex')}
             >
-              {labels[item.key]}
-            </a>
-          ))}
+              <Trans>Se connecter</Trans>
+            </LocalizedLink>
+            <LocalizedLink
+              to="/sign-up"
+              className={cn(buttonVariants({ size: 'lg' }), 'hidden h-10 xl:inline-flex')}
+            >
+              <Trans>Demander un accès</Trans>
+            </LocalizedLink>
+            <button
+              type="button"
+              className="inline-flex size-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground xl:hidden"
+              aria-label={mobileOpen ? t`Fermer le menu` : t`Ouvrir le menu`}
+              aria-expanded={mobileOpen}
+              aria-controls="site-mobile-navigation"
+              onClick={() => setMobileOpen((open) => !open)}
+            >
+              {mobileOpen ? <X className="size-5" aria-hidden="true" /> : <Menu className="size-5" aria-hidden="true" />}
+            </button>
+          </div>
         </div>
-        <div className="ml-auto flex items-center gap-2">
-          <LanguageSwitcher />
-          <ThemeToggle />
-          <LocalizedLink to="/sign-in" className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'h-11')}>
-            <Trans>Se connecter</Trans>
-          </LocalizedLink>
-          <LocalizedLink to="/sign-up" className={cn(buttonVariants({ size: 'lg' }), 'hidden h-11 md:inline-flex')}>
-            <Trans>Demander un accès</Trans>
-          </LocalizedLink>
-        </div>
+        {mobileOpen && (
+          <div id="site-mobile-navigation" className="grid gap-1 border-t border-border py-3 xl:hidden">
+            {NAV.map((item) => (
+              <a
+                key={item.key}
+                href={item.href}
+                onClick={() => setMobileOpen(false)}
+                className="flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                {labels[item.key]}
+              </a>
+            ))}
+            <div className="mt-2 grid grid-cols-2 gap-2 border-t border-border pt-3">
+              <LocalizedLink
+                to="/sign-in"
+                onClick={() => setMobileOpen(false)}
+                className={cn(buttonVariants({ variant: 'outline' }), 'min-h-10')}
+              >
+                <Trans>Se connecter</Trans>
+              </LocalizedLink>
+              <LocalizedLink
+                to="/sign-up"
+                onClick={() => setMobileOpen(false)}
+                className={cn(buttonVariants(), 'min-h-10')}
+              >
+                <Trans>Demander un accès</Trans>
+              </LocalizedLink>
+            </div>
+          </div>
+        )}
       </nav>
     </header>
   )

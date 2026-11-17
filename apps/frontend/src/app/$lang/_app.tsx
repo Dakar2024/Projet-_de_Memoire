@@ -13,6 +13,7 @@ export const Route = createFileRoute('/$lang/_app')({
     if (!user) throw redirect({ to: '/$lang/sign-in', params, search: { redirect: location.href } })
     // Signed in but profile not completed: the backend refuses every other route (403).
     if (user.status !== 'active') throw redirect({ to: '/$lang/onboarding', params })
+    if (user.role === 'admin') throw redirect({ to: '/$lang/admin/dashboard', params })
     return { user }
   },
   component: Outlet,

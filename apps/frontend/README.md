@@ -1,7 +1,7 @@
 # Genomica — frontend
 
 Interface web de Genomica : page d'accueil publique, connexion et demande d'accès, puis espace connecté
-(assistant, explorateur, administration). Construite sur le starter `react-app-starter-with-tanstack` :
+(assistant et explorateur) ou espace administrateur indépendant. Construite sur le starter `react-app-starter-with-tanstack` :
 **TanStack Start** (SSR), **Bun**, **Tailwind CSS v4**, **shadcn/ui**, **TanStack Query**, **Lingui** (FR/EN).
 
 Design de référence : canvas « Genomica — Proposition de design ». Contrat d'API :
@@ -18,6 +18,24 @@ bun dev            # http://localhost:3000/fr
 
 `node_modules` dépend du système : installer et lancer depuis le même environnement (ici Windows).
 
+### Git Bash (Windows)
+
+Après l'installation Windows de Bun, ajoutez son dossier au `PATH` de Bash une seule fois :
+
+```bash
+echo 'export PATH="$HOME/.bun/bin:$PATH"' >> ~/.bashrc
+echo '[ -f ~/.bashrc ] && . ~/.bashrc' >> ~/.bash_profile
+source ~/.bashrc
+```
+
+Dans un nouveau terminal Git Bash, depuis `apps/frontend` :
+
+```bash
+bun install
+cp .env.example .env
+bun run dev
+```
+
 Tant que le backend n'existe pas, `VITE_USE_MOCKS=true` active un faux backend en mémoire :
 
 | Compte | E-mail | Mot de passe |
@@ -27,6 +45,11 @@ Tant que le backend n'existe pas, `VITE_USE_MOCKS=true` active un faux backend e
 
 Une demande d'accès crée un compte « en attente de vérification de l'e-mail » ; la connexion à ce compte
 mène à l'écran d'attente. Le faux backend se vide à chaque redémarrage.
+
+Après connexion, les administrateurs sont dirigés vers `/fr/admin/dashboard` et les utilisateurs vers
+`/fr/assistant`. L'espace admin comprend le tableau de bord, les utilisateurs, les validations, l'activité,
+l'analytique, le journal et les paramètres. Il ne partage pas la navigation de l'assistant ; les routes et
+les appels d'administration sont réservés aux administrateurs actifs.
 
 ## Commandes
 
@@ -48,6 +71,8 @@ src/
     $lang/_auth.tsx         gabarit écran scindé ; redirige vers l'assistant si déjà connecté
     $lang/_auth/*           sign-in, sign-up, pending, forgot-password
     $lang/_app.tsx          espace connecté ; garde d'accès dans beforeLoad
+    $lang/admin.tsx        espace administrateur indépendant ; garde de rôle dans beforeLoad
+    $lang/admin/*          tableau de bord et outils de gestion réservés aux admins
   features/<domaine>/       composants, hooks, server functions et schémas d'un domaine
   shared/api/               contrat d'API (types), erreurs, accès serveur au backend
   shared/mocks/             faux backend (chiffres réels du gold au 2026-10-22)
@@ -70,5 +95,5 @@ Choix structurants :
 
 ## Traductions
 
-Le français est la langue source. Les 176 messages anglais restent à traduire dans
+Le français est la langue source. Les messages anglais restent à traduire dans
 `src/locales/en/messages.po` ; en attendant, la version anglaise affiche le texte français.

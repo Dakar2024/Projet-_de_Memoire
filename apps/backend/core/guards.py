@@ -38,13 +38,14 @@ async def _session_user(connection: ASGIConnection) -> User:
     return user
 
 
-def _require(*statuses: AccountStatus, admin: bool = False) -> Guard:
+def _require(*statuses: AccountStatus, role: str | None = None) -> Guard:
     async def guard(connection: ASGIConnection, _: BaseRouteHandler) -> None:
         user = await _session_user(connection)
         if AccountStatus(user.status) not in statuses:
             raise PermissionDeniedException("Accès refusé pour l'état actuel du compte")
-        if admin and user.role != "admin":
-            raise PermissionDeniedException("Réservé aux administrateurs")
+        if role is not None and user.role != role:
+            message = "Réservé aux administrateurs" if role == "admin" else "Réservé aux utilisateurs"
+            raise PermissionDeniedException(message)
 
     return guard
 
@@ -53,8 +54,10 @@ def _require(*statuses: AccountStatus, admin: bool = False) -> Guard:
 session_guard = _require(AccountStatus.ACTIVE, AccountStatus.ONBOARDING)
 onboarding_guard = _require(AccountStatus.ONBOARDING)
 active_user_guard = _require(AccountStatus.ACTIVE)
+regular_user_guard = _require(AccountStatus.ACTIVE, role="user")
+assistant_user_guard = regular_user_guard
 # Role read from the database, never from the token.
-admin_guard = _require(AccountStatus.ACTIVE, admin=True)
+admin_guard = _require(AccountStatus.ACTIVE, role="admin")
 
 
 async def provide_current_user(request: Request) -> User:

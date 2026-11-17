@@ -18,8 +18,8 @@ export function Hero() {
       <FloatingDna size={40} style={{ top: 46, right: '4%', animationDelay: '-6s' }} />
       <FloatingDna size={22} style={{ bottom: 40, right: '6%', animationDelay: '-2.5s' }} />
 
-      <div className="relative z-[1] mx-auto grid max-w-[1240px] grid-cols-1 items-start gap-12 px-6 pb-22 pt-10 lg:grid-cols-2">
-        <div className="flex flex-col gap-7 lg:pt-12">
+      <div className="relative z-[1] mx-auto grid max-w-[1240px] grid-cols-1 items-center gap-8 px-4 pb-16 pt-8 sm:px-6 xl:grid-cols-2 xl:gap-10 lg:pb-20 xl:pt-12">
+        <div className="flex flex-col gap-7 xl:pt-12">
           <h1 className="text-[clamp(40px,5.4vw,68px)] font-semibold leading-[1.02] tracking-[-0.035em]">
             <Trans>
               Les variants de l'ADN, expliqués <span className="text-primary">avec leurs sources.</span>
@@ -53,9 +53,8 @@ export function Hero() {
           </ul>
         </div>
 
-        <div className="relative flex min-h-[560px] items-center justify-center self-center max-md:scale-90">
-          <DnaHelix />
-          <div className="absolute left-0 top-9 flex max-w-[230px] flex-col gap-1.5 rounded-2xl border border-border bg-card px-4 py-3.5 shadow-elevated">
+        <div className="mx-auto grid w-full max-w-[900px] grid-cols-1 items-center gap-6 py-6 sm:grid-cols-[minmax(0,1fr)_240px_minmax(0,1fr)] sm:gap-5 xl:mx-0 xl:max-w-none xl:gap-6">
+          <div className="mx-auto flex w-full max-w-[350px] flex-col gap-1.5 rounded-2xl border border-border bg-card px-4 py-3.5 shadow-elevated sm:col-start-1 sm:row-start-1 sm:mx-0 sm:max-w-[230px] sm:self-start sm:justify-self-end sm:mt-9">
             <span className="font-mono text-xs uppercase tracking-[0.08em] text-muted-foreground">
               <Trans>Survolez l'hélice</Trans>
             </span>
@@ -65,10 +64,13 @@ export function Hero() {
               </Trans>
             </span>
           </div>
-          <div className="absolute bottom-7 right-0 flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3.5 shadow-elevated">
+          <div className="flex min-h-[560px] items-center justify-center sm:col-start-2 sm:row-start-1">
+            <DnaHelix />
+          </div>
+          <div className="mx-auto flex w-full max-w-[350px] items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3.5 shadow-elevated sm:col-start-3 sm:row-start-1 sm:mx-0 sm:max-w-[230px] sm:self-end sm:justify-self-start sm:mb-7">
             <span className="size-2.5 rounded-full bg-sig-p" aria-hidden="true" />
-            <div className="flex flex-col gap-1">
-              <span className="font-mono text-[13px]">HBB c.20A&gt;T · p.Glu7Val</span>
+            <div className="min-w-0 flex flex-col gap-1">
+              <span className="break-words font-mono text-[13px]">HBB c.20A&gt;T · p.Glu7Val</span>
               <span className="text-xs text-muted-foreground">
                 <Trans>Pathogène · ClinVar VCV 15333</Trans>
               </span>

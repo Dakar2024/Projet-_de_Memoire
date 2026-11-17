@@ -36,9 +36,9 @@ export function AnswerPreview({ archive }: { archive: string }) {
 
       <figure className="w-full max-w-[920px] overflow-hidden rounded-[18px] border border-border bg-card shadow-elevated">
         <div className="flex items-center gap-2 border-b border-border bg-muted px-4 py-3" aria-hidden="true">
-          <span className="size-2.5 rounded-full bg-border" />
-          <span className="size-2.5 rounded-full bg-border" />
-          <span className="size-2.5 rounded-full bg-border" />
+          <span className="size-2.5 rounded-full bg-[#ff5f57]" />
+          <span className="size-2.5 rounded-full bg-[#febc2e]" />
+          <span className="size-2.5 rounded-full bg-[#28c840]" />
           <span className="ml-3 font-mono text-xs text-faint">genomica · assistant</span>
         </div>
         <div className="flex flex-col gap-6 p-8">

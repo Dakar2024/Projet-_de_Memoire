@@ -38,6 +38,7 @@ from features.auth.schemas import (
 from features.auth.status import LOGIN_STATUSES, AccountStatus, InvalidTransitionError, plan_transition
 from features.auth.tables import EmailVerificationToken, PasswordResetToken, User
 from features.auth.tokens import hash_token, new_token
+from features.usage.activity import record_activity
 
 TokenTable = type[EmailVerificationToken] | type[PasswordResetToken]
 
@@ -85,6 +86,19 @@ class AuthService:
         """The only way to change `User.status`: checks the diagram, writes the audit entry with it."""
         plan = plan_transition(AccountStatus(user.status), target, by_admin=by_admin)
         async with User._meta.db.transaction():
+            if (
+                user.role == "admin"
+                and AccountStatus(user.status) is AccountStatus.ACTIVE
+                and target is AccountStatus.SUSPENDED
+            ):
+                await User.raw(
+                    "SELECT id FROM users WHERE role = 'admin' AND status = 'active' ORDER BY id FOR UPDATE"
+                )
+                active_admins = await User.count().where(
+                    (User.role == "admin") & (User.status == AccountStatus.ACTIVE.value)
+                ).run()
+                if active_admins <= 1:
+                    raise LastAdminError()
             # Conditional on the status read: two concurrent decisions cannot both apply.
             updated = (
                 await User.update({User.status: target.value, **(changes or {})})
@@ -179,6 +193,7 @@ class AuthService:
         if password_needs_rehash(user.hashed_password):
             changes[User.hashed_password] = await _hash(data.password)
         await User.update(changes).where(User.id == user.id).run()
+        await record_activity(user.id, "login")
         return user, create_access_token(user.id, user.token_version, remember=data.remember)
 
     # ── Profile ──────────────────────────────────────────────────────────────

@@ -20,3 +20,15 @@ export function safeRedirect(target: unknown, fallback: string): string {
     return fallback
   return url.pathname + url.search + url.hash
 }
+
+export function postSignInRedirect(target: unknown, lang: string, role: 'user' | 'admin'): string {
+  const home = role === 'admin' ? `/${lang}/admin/dashboard` : `/${lang}/assistant`
+  const destination = safeRedirect(target, home)
+  const isAdminPath = destination === `/${lang}/admin` || destination.startsWith(`/${lang}/admin/`)
+  const isAssistantPath = destination === `/${lang}/assistant` || destination.startsWith(`/${lang}/assistant/`)
+
+  if (role === 'admin' && !isAdminPath) return home
+  if (role === 'user' && isAdminPath) return home
+  if (role === 'admin' && isAssistantPath) return home
+  return destination
+}

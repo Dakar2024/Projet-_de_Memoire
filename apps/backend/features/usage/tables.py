@@ -35,3 +35,12 @@ class UsageEvent(Table, tablename="usage_events"):
     latency_ms     = Integer(null=True, default=None)
     rag_request_id = Varchar(length=64, null=True, default=None)
     created_at     = Timestamptz(auto_now_add=True, index=True)
+
+
+class UserActivity(Table, tablename="user_activity"):
+    """Privacy-minimal account events; never store IP addresses or message content."""
+
+    id         = UUID(primary_key=True)
+    user       = ForeignKey(references=User, on_delete=OnDelete.cascade, index=True)
+    event_type = Varchar(length=32, index=True)
+    occurred_at = Timestamptz(auto_now_add=True, index=True)

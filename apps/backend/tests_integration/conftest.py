@@ -28,7 +28,7 @@ ADMIN_PASSWORD = settings.ADMIN_PASSWORD
 PASSWORD = "correct-horse-battery"
 
 _TABLES = (
-    "usage_events, daily_usage, feedback, message_sources, messages, conversations, "
+    "user_activity, usage_events, daily_usage, feedback, message_sources, messages, conversations, "
     "audit_log, app_settings, email_verification_tokens, password_reset_tokens, users"
 )
 

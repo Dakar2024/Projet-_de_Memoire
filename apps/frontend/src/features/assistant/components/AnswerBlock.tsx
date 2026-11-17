@@ -1,7 +1,8 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
 import type { MessageDescriptor } from '@lingui/core'
-import { Ban, Check, CircleAlert, Copy, History, SearchX, ShieldAlert, type LucideIcon } from 'lucide-react'
+import { Ban, Check, CircleAlert, Copy, History, SearchX, ShieldAlert, Volume2, VolumeX, type LucideIcon } from 'lucide-react'
+import { Fragment } from 'react'
 import { useState } from 'react'
 import type { AnswerStatus, AssistantMessage, ScopeReason } from '@/shared/api/contracts'
 import { cn } from '@/lib/utils'
@@ -34,12 +35,22 @@ const SCOPE_LABELS: Record<ScopeReason, MessageDescriptor> = {
   gene_out_of_panel: msg`Gène hors panel`,
 }
 
-export function AnswerBlock({ message }: { message: AssistantMessage }) {
+export function AnswerBlock({
+  message,
+  speechAvailable,
+  speaking,
+  onToggleSpeech,
+}: {
+  message: AssistantMessage
+  speechAvailable: boolean
+  speaking: boolean
+  onToggleSpeech: () => void
+}) {
   const { t, i18n } = useLingui()
   const notice = NOTICES[message.status]
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4">
       {notice && (
         <div
           className={cn(
@@ -64,7 +75,7 @@ export function AnswerBlock({ message }: { message: AssistantMessage }) {
         </div>
       )}
 
-      <p className="whitespace-pre-line text-[15px] leading-[1.7]">{message.content}</p>
+      <AssistantMessageText content={message.content} />
 
       {message.history.length > 0 && (
         <ul className="flex flex-col gap-1.5 text-sm text-muted-foreground">
@@ -90,11 +101,50 @@ export function AnswerBlock({ message }: { message: AssistantMessage }) {
         </section>
       )}
 
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border/70 pt-2">
         <p className="min-w-0 flex-1 text-xs leading-normal text-faint">{message.disclaimer}</p>
+        <button
+          type="button"
+          onClick={onToggleSpeech}
+          disabled={!speechAvailable}
+          aria-label={speaking ? t`Arrêter la lecture vocale` : t`Lire la réponse à voix haute`}
+          aria-pressed={speaking}
+          title={speechAvailable ? (speaking ? t`Arrêter la lecture vocale` : t`Lire la réponse à voix haute`) : t`La lecture vocale n'est pas prise en charge par ce navigateur.`}
+          className="inline-flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          {speaking ? <VolumeX className="size-4" aria-hidden="true" /> : <Volume2 className="size-4" aria-hidden="true" />}
+        </button>
         <CopyButton text={message.content} />
       </div>
     </div>
+  )
+}
+
+export function AssistantMessageText({ content }: { content: string }) {
+  return (
+    <p className="whitespace-pre-line text-[15px] leading-[1.7]">
+      {content.split('\n').map((line, lineIndex) => (
+        <Fragment key={lineIndex}>
+          {lineIndex > 0 && <br />}
+          {line.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g).map((part, partIndex) => {
+            if (part.startsWith('**') && part.endsWith('**')) {
+              return <strong key={partIndex}>{part.slice(2, -2)}</strong>
+            }
+            if (part.startsWith('`') && part.endsWith('`')) {
+              return (
+                <code key={partIndex} className="rounded bg-muted px-1 font-mono text-[0.9em]">
+                  {part.slice(1, -1)}
+                </code>
+              )
+            }
+            if (part.startsWith('*') && part.endsWith('*')) {
+              return <em key={partIndex}>{part.slice(1, -1)}</em>
+            }
+            return part
+          })}
+        </Fragment>
+      ))}
+    </p>
   )
 }
 

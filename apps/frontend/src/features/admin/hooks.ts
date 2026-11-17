@@ -1,5 +1,22 @@
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
-import { decideAccessRequestFn, listAccessRequestsFn } from './server'
+import type { AdminSettings, AdminUserStatus } from '@/shared/api/contracts'
+import {
+  decideAccessRequestFn,
+  deleteAdminUserFn,
+  getAdminActivityFn,
+  getAdminAnalyticsFn,
+  getAdminDashboardFn,
+  getAdminSettingsFn,
+  getAdminUserFn,
+  listAccessRequestsFn,
+  listAdminAuditFn,
+  listAdminUsersFn,
+  saveAdminSettingsFn,
+  setAdminUserStatusFn,
+  updateAdminUserFn,
+} from './server'
+
+export type PeriodDays = 7 | 30 | 90 | 365
 
 export const accessRequestsQuery = queryOptions({
   queryKey: ['admin', 'access-requests'],
@@ -7,11 +24,123 @@ export const accessRequestsQuery = queryOptions({
   staleTime: 0,
 })
 
+export const dashboardQuery = (days: PeriodDays) =>
+  queryOptions({
+    queryKey: ['admin', 'dashboard', days],
+    queryFn: () => getAdminDashboardFn({ data: { days } }),
+    staleTime: 30_000,
+  })
+
+export type AdminUserFilters = {
+  query: string
+  status?: AdminUserStatus
+  limit: number
+  offset: number
+}
+
+export const adminUsersQuery = (filters: AdminUserFilters) =>
+  queryOptions({
+    queryKey: ['admin', 'users', filters],
+    queryFn: () => listAdminUsersFn({ data: filters }),
+    staleTime: 15_000,
+  })
+
+export const adminUserQuery = (id: string) =>
+  queryOptions({
+    queryKey: ['admin', 'users', id],
+    queryFn: () => getAdminUserFn({ data: { id } }),
+    staleTime: 15_000,
+  })
+
+export const adminActivityQuery = (days: PeriodDays) =>
+  queryOptions({
+    queryKey: ['admin', 'activity', days],
+    queryFn: () => getAdminActivityFn({ data: { days } }),
+    staleTime: 30_000,
+  })
+
+export const adminAnalyticsQuery = (days: PeriodDays) =>
+  queryOptions({
+    queryKey: ['admin', 'analytics', days],
+    queryFn: () => getAdminAnalyticsFn({ data: { days } }),
+    staleTime: 30_000,
+  })
+
+export const adminAuditQuery = (limit: number, offset: number) =>
+  queryOptions({
+    queryKey: ['admin', 'audit', limit, offset],
+    queryFn: () => listAdminAuditFn({ data: { limit, offset } }),
+    staleTime: 30_000,
+  })
+
+export const adminSettingsQuery = queryOptions({
+  queryKey: ['admin', 'settings'],
+  queryFn: () => getAdminSettingsFn(),
+  staleTime: 30_000,
+})
+
 export function useDecideAccessRequest() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (data: { id: string; decision: 'approve' | 'reject'; reason?: string }) =>
       decideAccessRequestFn({ data }),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: accessRequestsQuery.queryKey }),
+    onSettled: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: accessRequestsQuery.queryKey }),
+        queryClient.invalidateQueries({ queryKey: ['admin', 'dashboard'] }),
+        queryClient.invalidateQueries({ queryKey: ['admin', 'users'] }),
+        queryClient.invalidateQueries({ queryKey: ['admin', 'audit'] }),
+      ])
+    },
   })
+}
+
+export function useUpdateAdminUser() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (data: {
+      id: string
+      fullName?: string
+      profession?: 'medical_biologist' | 'clinical_geneticist' | 'bioinformatician' | 'genetic_counselor' | 'researcher' | 'other' | null
+      organization?: string | null
+      dailyQuotaOverride?: number | null
+    }) => updateAdminUserFn({ data }),
+    onSettled: () => invalidateAdminData(queryClient),
+  })
+}
+
+export function useSetAdminUserStatus() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (data: { id: string; status: 'suspend' | 'activate' }) => setAdminUserStatusFn({ data }),
+    onSettled: () => invalidateAdminData(queryClient),
+  })
+}
+
+export function useDeleteAdminUser() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => deleteAdminUserFn({ data: { id } }),
+    onSettled: () => invalidateAdminData(queryClient),
+  })
+}
+
+export function useSaveAdminSettings() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (data: AdminSettings) => {
+      const { updatedAt: _updatedAt, updatedBy: _updatedBy, ...settings } = data
+      return saveAdminSettingsFn({ data: settings })
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: adminSettingsQuery.queryKey }),
+  })
+}
+
+function invalidateAdminData(queryClient: ReturnType<typeof useQueryClient>) {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: ['admin', 'dashboard'] }),
+    queryClient.invalidateQueries({ queryKey: ['admin', 'users'] }),
+    queryClient.invalidateQueries({ queryKey: ['admin', 'activity'] }),
+    queryClient.invalidateQueries({ queryKey: ['admin', 'audit'] }),
+  ])
 }

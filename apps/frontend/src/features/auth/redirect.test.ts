@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { safeRedirect } from './redirect'
+import { postSignInRedirect, safeRedirect } from './redirect'
 
 const FALLBACK = '/fr/assistant'
 
@@ -9,6 +9,25 @@ describe('safeRedirect', () => {
     ['/en/explorer?panel=brca', '/en/explorer?panel=brca'],
   ])('keeps the in-app path %s', (target, expected) => {
     expect(safeRedirect(target, FALLBACK)).toBe(expected)
+  })
+
+  describe('postSignInRedirect', () => {
+    it('sends an administrator to the admin area by default', () => {
+      expect(postSignInRedirect(undefined, 'fr', 'admin')).toBe('/fr/admin/dashboard')
+    })
+
+    it('keeps an administrator out of the assistant, including explicit redirects', () => {
+      expect(postSignInRedirect('/fr/assistant/123', 'fr', 'admin')).toBe('/fr/admin/dashboard')
+    })
+
+    it('keeps a regular user out of the admin area', () => {
+      expect(postSignInRedirect('/fr/admin/users', 'fr', 'user')).toBe('/fr/assistant')
+    })
+
+    it('preserves same-role in-app destinations', () => {
+      expect(postSignInRedirect('/fr/admin/users', 'fr', 'admin')).toBe('/fr/admin/users')
+      expect(postSignInRedirect('/fr/assistant/123', 'fr', 'user')).toBe('/fr/assistant/123')
+    })
   })
 
   it.each([

@@ -12,6 +12,7 @@ type LocalizedLinkProps = Omit<LinkProps, 'to'> & {
   to: StripLang<keyof FileRoutesByTo & string>
   className?: string
   children?: React.ReactNode
+  onClick?: React.MouseEventHandler<HTMLAnchorElement>
 }
 
 /**

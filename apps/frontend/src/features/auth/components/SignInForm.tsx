@@ -1,12 +1,14 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useNavigate, useParams } from '@tanstack/react-router'
+import { useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { Button } from '@/shared/components/ui/button'
 import { LocalizedLink } from '@/shared/components/LocalizedLink'
 import { errorMessage, ApiError } from '@/shared/api/errors'
 import type { ApiErrorCode } from '@/shared/api/contracts'
-import { useSignIn } from '../hooks'
-import { safeRedirect } from '../redirect'
+import { sessionQuery, useSignIn } from '../hooks'
+import { getSessionFn } from '../server'
+import { postSignInRedirect } from '../redirect'
 import { signInSchema } from '../schemas'
 import { AuthHeading, AuthTabs, Field, FormAlert, PasswordInput, inputClass } from './FormBits'
 import { SsoBlock } from './SsoBlock'
@@ -20,11 +22,11 @@ const PENDING: Partial<Record<ApiErrorCode, 'pending_email' | 'pending_review'>>
 export function SignInForm({ redirectTo }: { redirectTo?: string }) {
   const { t, i18n } = useLingui()
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const { lang } = useParams({ from: '/$lang' })
   const signIn = useSignIn()
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({})
   const [formError, setFormError] = useState<string | null>(null)
-  const next = safeRedirect(redirectTo, `/${lang}/assistant`)
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -45,8 +47,18 @@ export function SignInForm({ redirectTo }: { redirectTo?: string }) {
     }
     setFieldErrors({})
     signIn.mutate(parsed.data, {
-      onSuccess: (result) => {
-        if (result.ok) return navigate({ href: next })
+      onSuccess: async (result) => {
+        if (result.ok) {
+          try {
+            const user = await getSessionFn()
+            if (!user) throw new Error('Session absente après une connexion réussie')
+            queryClient.setQueryData(sessionQuery.queryKey, user)
+            return navigate({ href: postSignInRedirect(redirectTo, lang, user.role) })
+          } catch (error) {
+            setFormError(i18n._(errorMessage(error)))
+            return
+          }
+        }
         const reason = PENDING[result.code]
         if (reason) return navigate({ to: '/$lang/pending', params: { lang }, search: { reason } })
         setFormError(i18n._(errorMessage(new ApiError(result.code, 400))))
@@ -63,7 +75,7 @@ export function SignInForm({ redirectTo }: { redirectTo?: string }) {
       />
       <AuthTabs current="sign-in" />
       <form noValidate onSubmit={onSubmit} className="flex flex-col gap-5">
-        <SsoBlock next={next} />
+        <SsoBlock next={postSignInRedirect(redirectTo, lang, 'user')} />
         {formError && <FormAlert>{formError}</FormAlert>}
         <Field label={<Trans>E-mail professionnel</Trans>} error={fieldErrors.email}>
           {(a11y) => (

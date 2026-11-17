@@ -1,6 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { Check, Inbox, X } from 'lucide-react'
+import { Check, Inbox, X, History } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import type { AccessRequest } from '@/shared/api/contracts'
@@ -9,11 +9,15 @@ import { Button } from '@/shared/components/ui/button'
 import { PROFESSION_LABELS } from '@/features/auth/professions'
 import { inputClass } from '@/features/auth/components/FormBits'
 import { cn } from '@/lib/utils'
-import { accessRequestsQuery, useDecideAccessRequest } from '../hooks'
+import { accessRequestsQuery, adminAuditQuery, useDecideAccessRequest } from '../hooks'
+import { formatDateTime } from './AdminUi'
 
 /** Completed profiles waiting for a decision, oldest first. Each decision is e-mailed and audited. */
 export function AccessRequests() {
   const { data: requests } = useSuspenseQuery(accessRequestsQuery)
+  const { data: audit } = useSuspenseQuery(adminAuditQuery(100, 0))
+  const { i18n } = useLingui()
+  const decisions = audit.items.filter((entry) => entry.action === 'user.approve' || entry.action === 'user.reject')
 
   return (
     <section className="flex flex-col gap-6">
@@ -37,6 +41,31 @@ export function AccessRequests() {
           ))}
         </ul>
       )}
+      <section className="flex flex-col gap-3 pt-2">
+        <div className="flex items-center gap-2">
+          <History className="size-4 text-muted-foreground" aria-hidden="true" />
+          <h2 className="text-lg font-semibold"><Trans>Historique des validations</Trans></h2>
+        </div>
+        {decisions.length === 0 ? (
+          <p className="rounded-xl border border-border bg-card px-4 py-6 text-sm text-muted-foreground">
+            <Trans>Aucune décision enregistrée pour le moment.</Trans>
+          </p>
+        ) : (
+          <ul className="divide-y divide-border rounded-xl border border-border bg-card">
+            {decisions.map((entry) => (
+              <li key={entry.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+                <span className="text-sm font-medium">
+                  {entry.action === 'user.approve' ? <Trans>Demande approuvée</Trans> : <Trans>Demande refusée</Trans>}
+                  <span className="ml-2 font-normal text-muted-foreground">{entry.targetId}</span>
+                </span>
+                <time dateTime={entry.createdAt} className="text-xs text-muted-foreground">
+                  {formatDateTime(entry.createdAt, i18n.locale)}
+                </time>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </section>
   )
 }
@@ -49,6 +78,7 @@ function RequestCard({ request }: { request: AccessRequest }) {
   const name = request.fullName || request.email
 
   function submit(decision: 'approve' | 'reject') {
+    if (decision === 'approve' && !window.confirm(t`Accorder l’accès à ${name} ?`)) return
     decide.mutate(
       { id: request.id, decision, reason: decision === 'reject' ? reason : undefined },
       {
