@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io
 import json
+import logging
 import re
 
 import polars as pl
@@ -12,11 +13,21 @@ from ingestion.config import BRONZE, PANEL_GENES
 from ingestion.errors import ConfigurationError, OutOfOrderMonthError, SourceSchemaError
 from ingestion.medgen import parse_medgen_conceptmeta
 from ingestion.storage import get_bytes, partition_uri, scan_parquet, storage_options
-from transformations.quality_check_silver import SilverQualityError, find_retirement_error, find_silver_errors
+from transformations.quality_check_silver import (
+    SilverQualityError,
+    find_disease_alignment_error,
+    find_retirement_error,
+    find_silver_errors,
+)
 from transformations.silver_io import silver_table_uri
+
+log = logging.getLogger(__name__)
 
 # Colonnes techniques bronze, jamais propagées en Silver.
 _BRONZE_TECHNICAL_COLUMNS = ["_source_version", "_logical_date", "_ingested_at"]
+
+# Exemples d'`alleleid` cités au journal : assez pour retrouver le cas dans ClinVar, sans noyer le log.
+_LOGGED_EXAMPLES = 5
 
 
 def _read_bronze_table(bronze_partition: str) -> pl.DataFrame:
@@ -125,6 +136,17 @@ def _build_clinvar_variant_disease(clinvar_variants: pl.DataFrame) -> pl.DataFra
         .select("alleleid", "disease_name", *_DISEASE_ID_PATTERNS)
         .unique(subset=["alleleid", "disease_name", "medgen_cui"], keep="first")
     )
+
+
+def _phenotype_group_sizes(column: str) -> pl.Expr:
+    """Nombre de sous-entrées (`;`) de chaque groupe (`|`) d'une colonne de phénotypes ClinVar."""
+    return pl.col(column).str.split("|").list.eval(pl.element().str.split(";").list.len())
+
+
+def _misaligned_disease_variants(clinvar_variants: pl.DataFrame) -> pl.Series:
+    """`alleleid` dont `_build_clinvar_variant_disease` perd des maladies ou leur nom : structures différentes."""
+    sizes_differ = _phenotype_group_sizes("phenotypelist").ne_missing(_phenotype_group_sizes("phenotypeids"))
+    return clinvar_variants.filter(sizes_differ)["alleleid"]
 
 
 # `NM_014855.3(AP5Z1):c.80_83delinsTGCTG (p.X)` → accession, version, HGVS c. et p. (optionnel).
@@ -504,9 +526,9 @@ def bronze_to_silver(logical_date: str, panel: str, lake_uri: str | None = None)
 
     clinvar_variants = _load_clinvar_variants(clinvar_partition, genes)
     variant_gene = _build_clinvar_variant_gene(clinvar_variants, genes)
-    variant_disease = _build_clinvar_variant_disease(
-        clinvar_variants.filter(pl.col("alleleid").is_in(variant_gene["alleleid"].unique().to_list()))
-    )
+    panel_variants = clinvar_variants.filter(pl.col("alleleid").is_in(variant_gene["alleleid"].unique().to_list()))
+    variant_disease = _build_clinvar_variant_disease(panel_variants)
+    misaligned = _misaligned_disease_variants(panel_variants)
     refseq_transcript = _build_refseq_transcript(refseq_partition)
     variant_rows = _build_clinvar_variant_rows(clinvar_variants, refseq_transcript, variant_gene)
 
@@ -542,6 +564,16 @@ def bronze_to_silver(logical_date: str, panel: str, lake_uri: str | None = None)
         )
         if retirement_error:
             errors.append(retirement_error)
+    # Journalisé même sous le seuil : rien ne disparaît du Silver sans laisser de trace.
+    if not misaligned.is_empty():
+        log.warning(
+            "clinvar_variant_disease : %d variant(s) sur %d ont des maladies désalignées, "
+            "écartées ou sans nom ; ex. %s",
+            misaligned.len(), panel_variants.height, misaligned.head(_LOGGED_EXAMPLES).to_list(),
+        )
+    alignment_error = find_disease_alignment_error(panel_variants.height, misaligned.len())
+    if alignment_error:
+        errors.append(alignment_error)
     if errors:
         raise SilverQualityError("Silver non publié, rien n'a été écrit : " + "; ".join(errors))
 

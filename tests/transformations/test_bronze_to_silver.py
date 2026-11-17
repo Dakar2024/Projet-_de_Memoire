@@ -20,6 +20,7 @@ from transformations.bronze_to_silver import (
     _build_refseq_transcript,
     _check_month_order,
     _load_clinvar_variants,
+    _misaligned_disease_variants,
     _read_bronze_table,
     _write_clinvar_variant,
     _write_silver_snapshot,
@@ -668,8 +669,11 @@ _CONCEPTMETA = (
 )
 
 
-def _clinvar_bronze(hbb_variants: int) -> pl.DataFrame:
-    """`hbb_variants` variants HBB (panel sickle), plus un BRCA1 pour que le panel brca ne soit pas vide."""
+def _clinvar_bronze(hbb_variants: int, misaligned: int = 0) -> pl.DataFrame:
+    """`hbb_variants` variants HBB (panel sickle), plus un BRCA1 pour que le panel brca ne soit pas vide.
+
+    Les `misaligned` premiers ont un groupe d'identifiants de maladie de plus que de groupes de noms.
+    """
     ids = [str(i) for i in range(1, hbb_variants + 1)] + ["brca-1"]
     n = len(ids)
     return pl.DataFrame({
@@ -678,12 +682,13 @@ def _clinvar_bronze(hbb_variants: int) -> pl.DataFrame:
         "lastevaluated": ["Aug 01, 2026"] * n, "rs_dbsnp": ["-1"] * n,
         "name": [f"NM_000518.5(HBB):c.{i}A>G" for i in range(1, hbb_variants + 1)]
         + ["NM_007294.4(BRCA1):c.116G>A"],
-        "phenotypelist": ["Sickle cell anemia"] * n, "phenotypeids": ["MedGen:C0002895"] * n,
+        "phenotypelist": ["Sickle cell anemia"] * n,
+        "phenotypeids": ["MedGen:C0002895|MedGen:C0000001"] * misaligned + ["MedGen:C0002895"] * (n - misaligned),
     })
 
 
-def _seed_all_bronze(tmp_path, lake, panel, hbb_variants=1):
-    _seed_bronze_parquet(tmp_path, "clinvar", None, _clinvar_bronze(hbb_variants))
+def _seed_all_bronze(tmp_path, lake, panel, hbb_variants=1, misaligned=0):
+    _seed_bronze_parquet(tmp_path, "clinvar", None, _clinvar_bronze(hbb_variants, misaligned))
     _seed_bronze_parquet(tmp_path, "hpo", None, pl.DataFrame({
         "ncbi_gene_id": ["3043"], "gene_symbol": ["HBB"],
         "hpo_id": ["HP:0001903"], "hpo_name": ["Anemia"],
@@ -810,6 +815,42 @@ def test_build_clinvar_variant_disease_keeps_identifiers_when_a_group_is_misalig
     assert result["disease_name"].to_list() == [None, None]
     assert result["medgen_cui"].to_list() == ["C1", None]
     assert result["omim_id"].to_list() == [None, "222"]
+
+
+def test_misaligned_disease_variants_names_every_variant_losing_disease_information():
+    """Groupes `|` en nombre différent : toutes les maladies du variant disparaissaient sans trace.
+    Sous-entrées `;` en nombre différent : les identifiants restent, mais sans nom."""
+    df = pl.DataFrame({
+        "alleleid": ["aligned", "groups", "entries", "missing"],
+        "phenotypelist": ["A|B", "A", "A;B", "-"],
+        "phenotypeids": ["MedGen:C1|MedGen:C2", "MedGen:C1|MedGen:C2", "MedGen:C1", "-"],
+    })
+
+    assert _misaligned_disease_variants(df).to_list() == ["groups", "entries"]
+
+
+def test_bronze_to_silver_refuses_misaligned_diseases_beyond_one_percent(tmp_path):
+    """Au-delà de 1 %, c'est un changement de format de ClinVar, pas une anomalie isolée."""
+    lake = f"file://{tmp_path}/lake"
+    _seed_all_bronze(tmp_path, lake, "sickle", hbb_variants=100, misaligned=2)
+
+    with pytest.raises(SilverQualityError, match="Silver non publié") as raised:
+        bronze_to_silver("2026-09-01", "sickle", lake_uri=lake)
+
+    assert "2 variant(s) sur 100" in str(raised.value)
+    assert not (tmp_path / "lake" / "silver").exists()
+
+
+def test_bronze_to_silver_publishes_and_logs_misaligned_diseases_up_to_one_percent(tmp_path, caplog):
+    lake = f"file://{tmp_path}/lake"
+    _seed_all_bronze(tmp_path, lake, "sickle", hbb_variants=100, misaligned=1)
+
+    with caplog.at_level("WARNING", logger="transformations.bronze_to_silver"):
+        bronze_to_silver("2026-09-01", "sickle", lake_uri=lake)
+
+    assert "1 variant(s) sur 100" in caplog.text and "['1']" in caplog.text
+    disease = pl.read_delta(f"{lake}/silver/clinvar_variant_disease")
+    assert "1" not in disease["alleleid"].to_list()
 
 
 def test_bronze_to_silver_refuses_an_older_month_before_writing_anything(tmp_path):

@@ -5,6 +5,7 @@ from ingestion.config import BREAST_CANCER_GENES, SICKLE_CELL_GENES
 from transformations.bronze_to_silver import _write_clinvar_variant, _write_silver_snapshot
 from transformations.quality_check_silver import (
     SilverQualityError,
+    find_disease_alignment_error,
     find_retirement_error,
     find_silver_errors,
     quality_check_silver,
@@ -225,6 +226,18 @@ def test_find_retirement_error_names_the_proportion_of_a_truncated_archive():
     error = find_retirement_error(100, 60)
     assert error is not None
     assert "60 variant(s) courant(s) sur 100" in error and "60%" in error
+
+
+@pytest.mark.parametrize(("panel_variants", "misaligned"), [(0, 0), (100, 0), (100, 1)])
+def test_find_disease_alignment_error_accepts_up_to_the_threshold(panel_variants, misaligned):
+    """Aucun variant, aucun désalignement, ou 1 % : anomalies isolées de ClinVar, journalisées seulement."""
+    assert find_disease_alignment_error(panel_variants, misaligned) is None
+
+
+def test_find_disease_alignment_error_names_the_proportion_beyond_the_threshold():
+    error = find_disease_alignment_error(100, 2)
+    assert error is not None
+    assert "2 variant(s) sur 100" in error and "2%" in error
 
 
 def test_find_silver_errors_reports_an_absent_table():

@@ -107,7 +107,7 @@ se vérifie ». Ils bloquent la propagation vers la couche suivante.
 |---|---|---|
 | `check_raw` | Partition complète, `_SUCCESS` présent, `record_count` > 0 | Un téléchargement tronqué |
 | `check_bronze` | Idem après conversion | Une conversion partielle |
-| `quality_check_silver` | Les 10 tables non vides, gènes du panel, unicité de l'état courant, références croisées, **plausibilité du volume (seuil 5 %)**. Mêmes contrôles **avant** l'écriture, dans `bronze_to_silver` (depuis le 26/10/2026) | Une archive ClinVar tronquée, refusée avant publication |
+| `quality_check_silver` | Les 10 tables non vides, gènes du panel, unicité de l'état courant, références croisées, **plausibilité du volume (seuil 5 %)**, **maladies désalignées journalisées, refus au-delà de 1 %** (17/11/2026). Mêmes contrôles **avant** l'écriture, dans `bronze_to_silver` (depuis le 26/10/2026) | Une archive ClinVar tronquée, refusée avant publication |
 | `quality_check_gold` | Conservation des variants, un document par variant et par gène, unicité des `doc_id`, taille des textes, clés non pendantes | Une perte entre Silver et Gold |
 
 ### Prouver qu'un garde-fou se déclenche vraiment

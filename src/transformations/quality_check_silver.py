@@ -15,6 +15,9 @@ _TABLES_ALLOWED_EMPTY = {"hpo_gene_phenotype"}
 # Au-delà de 5 % de variants courants fermés en un mois, l'archive est probablement tronquée.
 MAX_RETIRED_VARIANT_RATIO = 0.05
 
+# Fixé le 17/11/2026 avant mesure (0 cas sur 98 000) : au-delà, ClinVar a changé de format.
+MAX_MISALIGNED_DISEASE_RATIO = 0.01
+
 
 class SilverQualityError(RuntimeError):
     """Un ou plusieurs contrôles qualité Silver ont échoué."""
@@ -95,6 +98,21 @@ def find_retirement_error(previous_current: int, retired: int) -> str | None:
         f"clinvar_variant : {retired} variant(s) courant(s) sur {previous_current} absent(s) de "
         f"l'instantané du mois, soit {proportion:.0%} — au-delà du seuil de {MAX_RETIRED_VARIANT_RATIO:.0%}, "
         "cela signale une archive ClinVar tronquée ou une conversion partielle, pas des retraits ordinaires"
+    )
+
+
+def find_disease_alignment_error(panel_variants: int, misaligned: int) -> str | None:
+    """Refuse un mois où plus de 1 % des variants ont noms et identifiants de maladie désalignés."""
+    if panel_variants == 0:
+        return None
+    proportion = misaligned / panel_variants
+    if proportion <= MAX_MISALIGNED_DISEASE_RATIO:
+        return None
+    return (
+        f"clinvar_variant_disease : {misaligned} variant(s) sur {panel_variants} ont des noms et des "
+        f"identifiants de maladie désalignés, soit {proportion:.0%} — au-delà du seuil de "
+        f"{MAX_MISALIGNED_DISEASE_RATIO:.0%}, cela signale un changement de format de `phenotypelist` "
+        "ou `phenotypeids`, pas des anomalies isolées"
     )
 
 
