@@ -4,3 +4,4 @@ deltalake==1.6.3
 python-dotenv==1.2.2
 boto3==1.41.5
 prometheus_client==0.26.0
+certifi>=2026.10.18
