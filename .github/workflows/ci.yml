@@ -59,6 +59,44 @@ jobs:
           --ignore-vuln PYSEC-2026-2289 --ignore-vuln PYSEC-2026-2290
           --ignore-vuln PYSEC-2026-3929 --ignore-vuln PYSEC-2026-4174
       
+  images:
+    name: Scan des images (Trivy)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # Images construites par le dépôt ; l'image d'export n'est qu'un outil ponctuel, couvert par pip-audit.
+        # Non bloquantes (mesure du 18/11/2026) : Airflow, 19 failles critiques corrigeables dans les paquets
+        # Debian de son image de base, à corriger avec l'épinglage par empreinte (audit DevOps B1/B2) ;
+        # MinIO, sans maintenance, à remplacer (audit DevOps niveau 3). À rendre bloquantes une fois corrigées.
+        include:
+          - {image: airflow, context: ., dockerfile: docker/airflow/Dockerfile, target: "", blocking: false}
+          - {image: rag-api, context: ., dockerfile: docker/rag-api/Dockerfile, target: production, blocking: true}
+          - {image: minio, context: docker/minio, dockerfile: docker/minio/Dockerfile, target: server, blocking: false}
+          - {image: minio-mc, context: docker/minio, dockerfile: docker/minio/Dockerfile, target: mc, blocking: false}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      # Valeurs de la matrice passées par l'environnement, jamais interpolées dans le script.
+      - run: docker build ${TARGET:+--target "$TARGET"} -f "$DOCKERFILE" -t "scan/$IMAGE:ci" "$CONTEXT"
+        env:
+          IMAGE: ${{ matrix.image }}
+          CONTEXT: ${{ matrix.context }}
+          DOCKERFILE: ${{ matrix.dockerfile }}
+          TARGET: ${{ matrix.target }}
+      # v0.36.0, version immuable et signée ; épinglée par SHA depuis la compromission des étiquettes
+      # de trivy-action en mars 2026. Bloque sur une faille critique qui a un correctif.
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        continue-on-error: ${{ !matrix.blocking }}
+        with:
+          image-ref: scan/${{ matrix.image }}:ci
+          scanners: vuln
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
   lint:
     name: Lint (ruff et pyright du pipeline bloquants, pyright du RAG informatif)
     runs-on: ubuntu-24.04

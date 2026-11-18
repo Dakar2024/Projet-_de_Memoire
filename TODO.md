@@ -39,7 +39,10 @@ MinIO et l'API restent privés (tunnel SSH ou WireGuard).
 
 - [ ] **pyright du RAG** : 81 erreurs, informatif en CI. Le pipeline (`src`, `dags`, `scripts`, `docker`,
       `tests`, `tests_airflow`) est bloquant depuis le 18/11 ; `apps/` a son propre `make lint`.
-- [ ] **Scan des images Docker** dans la CI (Trivy), bloquant sur les failles critiques corrigeables.
+- [ ] **Image Airflow : 19 failles critiques corrigeables** (paquets Debian de l'image de base) : épingler une
+      image de base récente par empreinte (B1/B2 de l'audit DevOps), reconstruire, recette, puis passer
+      `airflow` en `blocking: true` dans le job `images` de la CI. Détail : `reference/scan_images.md`.
+- [ ] **Image rag-api : 4 failles hautes** dans les paquets Debian de `python:3.12-slim` : nouvelle empreinte.
 - [ ] **`transformers` 4.57.6 de l'image d'export** (`docker/embeddings/requirements-export.txt`) : 6 avis
       (PYSEC-2025-217, PYSEC-2026-2288 à 2290, 3929, 4174), acceptés dans la CI car aucun chemin n'est utilisé
       (modèles épinglés par SHA, pas de `Trainer`, torch 2.14.1). Passer en ≥ 5.10 change sans doute l'export
@@ -105,6 +108,8 @@ Références : `reference/audit_securite.md`.
 - Pipeline : reclassifications, historique RAG, P19 et typage Silver (14/11), maladies désalignées
   comptées (17/11, `29bc7dd`).
 - `ruff` bloquant depuis le 26/10.
+- Scan Trivy des images en CI (18/11) : bloquant pour `rag-api` (`certifi` corrigé), informatif pour
+  Airflow et MinIO (`reference/scan_images.md`).
 - pyright bloquant en CI sur le pipeline (18/11) : 112 erreurs → 0, sans changement de comportement hormis
   deux échecs devenus explicites (expéditeur SMTP absent, XML VCV sans `VariationID`).
 - Tableau Grafana « exécution » (18/11) : ses quatre panneaux de tâches lisaient des compteurs StatsD
