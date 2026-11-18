@@ -158,6 +158,12 @@ compromise ne peut plus modifier le code du projet ni lire `.env` en écriture. 
 besoin d'écrire dans l'arborescence du code : il se contente de ne pas y produire de fichiers
 de bytecode.
 
+**Correction du 18/11/2026** (constat S1 de `audit_devops_compose.md`) : le montage en lecture seule
+n'empêchait pas de **lire** `.env`, et donc tous les secrets de la pile. Airflow ne monte plus la racine
+du dépôt, mais `dags/`, `src/`, `scripts/`, `RAG/` et `data/` un par un ; seul le scheduler reçoit les
+secrets des tâches (S2). Vérifié sur la pile : `.env` absent des cinq conteneurs Airflow, aucun secret
+tiers hors du scheduler, alerte de bout en bout reçue (`dag_test_alerte`).
+
 ### 4.4 Clé API jamais journalisée (C1)
 
 Tous les appels aux services NCBI passent désormais par une fonction unique qui intercepte les

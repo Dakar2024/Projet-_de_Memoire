@@ -14,9 +14,9 @@ et de Prometheus.
 Tout le projet part sur un VPS. Seul le frontend sera public (création de comptes) ; Airflow, Grafana,
 MinIO et l'API restent privés (tunnel SSH ou WireGuard).
 
-- [ ] **Correctifs N1 de `reference/audit_devops_compose.md`** avant tout déploiement : `.env` retiré
-      d'Airflow et secrets des tâches au seul scheduler (S1, S2), sauvegarde hors machine avec un compte
-      en lecture seule et les modèles (D1, D2, D3).
+- [ ] **Choisir la destination de la copie hors machine** (D1) : disque externe ou hôte distant, puis
+      `COPIE_EXTERNE=… ./scripts/sauvegarde.sh` et une vérification de restauration sur cette copie.
+      Le reste du niveau 1 est appliqué (18/11, `9e3baa9`, `4b3f2cd`).
 - [ ] **`compose.prod.yaml`** : code embarqué dans les images (B4), proxy TLS devant le frontend seul,
       API jamais exposée.
 - [ ] **Durcissement du serveur** : SSH par clé seulement, pare-feu (80, 443, SSH), administration par tunnel.
@@ -108,6 +108,8 @@ Références : `reference/audit_securite.md`.
 - Pipeline : reclassifications, historique RAG, P19 et typage Silver (14/11), maladies désalignées
   comptées (17/11, `29bc7dd`).
 - `ruff` bloquant depuis le 26/10.
+- Niveau 1 de l'audit DevOps (18/11) : Airflow ne lit plus `.env`, secrets des tâches au seul scheduler,
+  sauvegarde en lecture seule avec les modèles, restauration vérifiée.
 - Scan Trivy des images en CI (18/11) : bloquant pour `rag-api` (`certifi` corrigé), informatif pour
   Airflow et MinIO (`reference/scan_images.md`).
 - pyright bloquant en CI sur le pipeline (18/11) : 112 erreurs → 0, sans changement de comportement hormis
