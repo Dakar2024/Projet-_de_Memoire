@@ -1,77 +1,97 @@
 # À faire
 
-Ce qui n'est pas encore fait. Les audits complets sont dans `reference/audit_securite.md` et
-`reference/audit_production.md` ; ce qui est livré se lit dans `CLAUDE.md` et les rapports de `reference/`.
+Ce qui n'est pas encore fait. Les audits complets sont dans `reference/audit_securite.md`,
+`reference/audit_production.md` et `reference/audit_devops_compose.md` ; ce qui est livré se lit dans
+`CLAUDE.md` et les rapports de `reference/`.
 
-**Dernière vérification :** 16 octobre 2026, chaque ligne confrontée à l'état réel du dépôt.
+**Dernière vérification :** 18 novembre 2026, chaque ligne confrontée à l'état réel du dépôt, du lac
+et de Prometheus.
 
 ---
 
-## 1. RAG — terminer les mesures (bloqué par les crédits OpenRouter)
+## 1. Migration sur un VPS (décidée le 17/11/2026)
 
-- [ ] **Acheter les crédits OpenRouter** (prévu vers le 19/10) et renseigner `OPENROUTER_API_KEY`.
-- [ ] **Mesure officielle E2a** : séries `full` des 3 profils, `evaluer`, ablation sur le profil
-      retenu, rapport `reference/mesure_recherche_e2a.md`. Fixe `llm.analysis_profile`, encore
-      provisoire (`essai-groq-gpt-oss-120b`).
-- [ ] **Lancer E3a** (`RAG/README.md` §10.2, environ 14 $, plafond 25 $) depuis le dossier principal
-      sur `rag/e3a-evaluation`, verite-terrain refaite. Fixe `llm.generation_profile`, encore provisoire.
-- [ ] **Annoter les 40 réponses** (environ 1 h 30, `annoter`) sans ouvrir `echantillon.json`.
-- [ ] **Refaire la recette E2b avec le modèle retenu**, avec une **nouvelle série de contrôle P4**
-      (l'actuelle est compromise). Dernière recette : échec P2 19/20 et P3 9/10.
-- [ ] **Commiter `reference/recette_e2b.md`** (§5, §5.1 et §8 rédigés, non commités).
-- [ ] **Décider du nettoyage des listes de phénotypes** (« Autosomal dominant inheritance »,
-      « Middle age onset » occupent des places sur dix) d'après la première mesure E3a.
+Tout le projet part sur un VPS. Seul le frontend sera public (création de comptes) ; Airflow, Grafana,
+MinIO et l'API restent privés (tunnel SSH ou WireGuard).
 
-## 2. RAG — sous-projets restants
+- [ ] **Correctifs N1 de `reference/audit_devops_compose.md`** avant tout déploiement : `.env` retiré
+      d'Airflow et secrets des tâches au seul scheduler (S1, S2), sauvegarde hors machine avec un compte
+      en lecture seule et les modèles (D1, D2, D3).
+- [ ] **`compose.prod.yaml`** : code embarqué dans les images (B4), proxy TLS devant le frontend seul,
+      API jamais exposée.
+- [ ] **Durcissement du serveur** : SSH par clé seulement, pare-feu (80, 443, SSH), administration par tunnel.
+- [ ] **Copie des volumes, pas de réingestion** : les mois passés ne se rejouent pas (archives ClinVar
+      antérieures à 2023, règle « mois en cours uniquement »). Restauration vérifiée par
+      `scripts/verifier_restauration_*.sh` avant bascule.
+- [ ] **RGPD du frontend public** : mention d'information, suppression de compte (déjà `DELETE /api/me`),
+      durée de conservation des conversations (aujourd'hui sans limite) à justifier ou à borner.
+- [ ] **MinIO sans maintenance** : risque accepté jusqu'à la soutenance tant qu'il reste sur le réseau
+      interne, à écrire dans `reference/` ; remplacement ensuite (niveau 3 de l'audit DevOps).
 
-- [ ] **E3b — reste la 7a** : cocher `reference/grille_justesse_e3b.md` (onze fiches ClinVar et
-      cinq sources annexes, ~2 h 30), puis reporter le taux dans `reference/evaluation.md` § 11 et
-      `reference/rapport_e3b.md`. Niveaux 5, 6 et 7b faits le 23–26/10 (`reference/rapport_e3b.md`).
-- [ ] **Appliquer D-E3b-4 au Gold RAG** : relancer les deux panels sur octobre (22 149 documents
-      re-vectorisés) ou attendre le run de novembre. Décision de l'utilisateur.
-- [ ] **E3c — audit général et politique de garantie** : spec, plan, implémentation.
-- [ ] **Fusion des branches** RAG → `pipeline/ingest` → `main`, à la toute fin du RAG, avec accord.
+## 2. Pipeline de données
 
-## 3. Application web (`apps/`)
+- [ ] **Les tableaux Grafana sous-comptent les tâches** (constaté le 18/11) : chaque série
+      `airflow_ti_finish` apparaît une fois à 1 puis ne bouge plus (labels par DAG, tâche et état), et
+      `increase()` ignore la première valeur d'une série. Sur 15 jours, `increase(airflow_ti_finish)`
+      donne 0 alors que 42 séries existent : le panneau « tâches en échec » afficherait 0 même après un
+      échec. À corriger dans `docker/grafana/dashboards/execution.json`, avec un test sur une série qui naît.
+- [ ] **Index RAG mélangé pendant le run** (≈ 74 min le 10/11, ≈ 10 min attendues en régime normal) :
+      choisir entre bandeau « mise à jour en cours » et bascule atomique par génération (recommandée).
+- [ ] **Nom de maladie contenant un `;`** (variant `235216`, « … t(12;21) … ») : la maladie est gardée
+      sans nom, et journalisée depuis le 17/11. Corriger le découpage seulement si les cas se multiplient.
 
-- [ ] **Backend et frontend** : `apps/backend` et `apps/Frontend` sont vides. Suivre
-      `apps/CONTEXT.template.md` (Litestar + Piccolo + asyncpg, TanStack Start), lecture du RAG et de
-      `gold/analytique` via DuckDB.
+## 3. Qualité et CI
 
-## 4. Exploitation
-
-- [x] **Relancer un run complet sur une pile restaurée** (E3b, 23/10/2026) : critère R2 du niveau 6,
-      toutes les tâches au premier essai (`reference/rapport_e3b.md`).
-- [ ] **Design des e-mails** (alerte d'échec, rappels J-2 et jour J) une fois le design de l'application
-      validé : tout est dans `dags/common/emails.py`.
-- [x] **Monitoring** (28/10) : Prometheus + Grafana sous le profil `monitoring`, quatre alertes
-      (silence 40 j, disque C:, mémoire, cible injoignable), mail de test reçu via Resend, 457 Mio au repos.
-- [ ] **Monitoring, au run du 10/11** : vérifier sur le flux réel les métriques de tâches
-      (`airflow_ti_finish`, `airflow_task_duration`, `airflow_dagrun_duration_success`) du tableau
-      « exécution », absentes tant qu'aucun run n'a tourné ; recalibrer le seuil mémoire sur le pic
-      du scheduler pendant `bronze_to_silver`.
-
-## 5. Robustesse du pipeline de données
-
-Références : `reference/audit_production.md` ; reprise : `reference/procedure_reprise.md` (23/10).
-
-- [ ] **Seconde copie hors du disque** (`DESTINATION_SAUVEGARDE` : disque externe ou dossier cloud
-      privé) : une copie sur le même SSD ne protège pas d'une panne de ce disque.
-
-## 6. Sécurité
-
-Références : `reference/audit_securite.md`. « Production » = critique seulement hors de la machine
-de développement.
-
-- [ ] **TLS sur MinIO**, endpoint en `https://` (T1) — *production*.
-- [ ] **Reverse proxy TLS avec authentification devant Airflow** (D2) — *production*.
-- [ ] **Secrets par fichiers montés** plutôt que par variables d'environnement (D5).
+- [ ] **pyright bloquant** : 318 erreurs au 17/11 (`apps` 125, `RAG` 81, `tests` 38, `dags` 34,
+      `tests_airflow` 25, `scripts` 11, `src` 2). Sortir `apps/` du pyright racine (contrôlé par son
+      `make lint`), corriger le périmètre pipeline, puis retirer `continue-on-error` sur ce périmètre.
+- [ ] **Scan des images Docker** dans la CI (Trivy), bloquant sur les failles critiques corrigeables.
 - [ ] **`transformers` 4.57.6 de l'image d'export** (`docker/embeddings/requirements-export.txt`) : 6 avis
       (PYSEC-2025-217, PYSEC-2026-2288 à 2290, 3929, 4174), acceptés dans la CI car aucun chemin n'est utilisé
       (modèles épinglés par SHA, pas de `Trainer`, torch 2.14.1). Passer en ≥ 5.10 change sans doute l'export
       ONNX, donc l'empreinte du modèle et tout l'index : à décider par mesure (canari), pas en passant.
-- [ ] **Scan des images Docker** dans la CI (G1, reste) ; et rendre `pyright` bloquant une fois l'existant
-      nettoyé (193 erreurs au 16/10/2026). `ruff` est bloquant depuis le 26/10/2026 (120 erreurs → 0).
+
+## 4. RAG — terminer les mesures
+
+OpenRouter n'est plus bloquant : les mesures passent par Groq et Gemini (décision du 20/10, code sur
+`rag/mesures-groq-gemini`, poussé). OpenRouter reste en réserve dans `llm.reserve_profiles`.
+
+- [ ] **Mesure E2a** avec les candidats Groq, départage par latence ; rapport
+      `reference/mesure_recherche_e2a.md`. Fixe `llm.analysis_profile`, encore provisoire
+      (`essai-groq-gpt-oss-120b`). Aucune sortie `e2a-groq/` à ce jour.
+- [ ] **Lancer E3a** avec le juge Gemini. Fixe `llm.generation_profile`, encore provisoire. Aucune sortie
+      `e3a-groq/` à ce jour.
+- [ ] **Annoter les 40 réponses** (environ 1 h 30, `annoter`) sans ouvrir `echantillon.json`.
+- [ ] **Refaire la recette E2b avec le modèle retenu**, avec une **nouvelle série de contrôle P4**
+      (l'actuelle est compromise). Dernière recette : échec P2 19/20 et P3 9/10.
+- [ ] **Décider du nettoyage des listes de phénotypes** (« Autosomal dominant inheritance »,
+      « Middle age onset » occupent des places sur dix) d'après la première mesure E3a.
+- [ ] **E3b — niveau 7a** : cocher `reference/grille_justesse_e3b.md` (onze fiches, aucune cochée au 18/11,
+      ~2 h 30), puis reporter le taux dans `reference/evaluation.md` § 11 et `reference/rapport_e3b.md`.
+- [ ] **E3c — audit général et politique de garantie** : spec, plan, implémentation.
+- [ ] **Fusion des branches** vers `main`, avec accord. `reference/recette_e2b.md` est sur `main`
+      (04d5973) mais pas sur `qualite/clean-code` : la fusion le ramènera.
+
+## 5. Application web (`apps/`)
+
+Livrés : comptes (inscription, vérification, connexion, administration, suppression) et assistant
+(relais RAG, quotas, historique).
+
+- [ ] **Analytique** : DuckDB sur `gold/analytique` avec un compte MinIO en lecture seule, `/api/panels` et
+      `/api/analytics/*`, puis retirer `VITE_PANELS_FIXTURE` (encore utilisé par `src/shared/api/backend.ts`).
+- [ ] Ensuite : administration complète, préférences, SSO Entra ID, filtre par panel (après évolution du
+      RAG), traductions anglaises.
+- [ ] **Design des e-mails** (alerte d'échec, rappels J-2 et jour J), une fois le design de l'application
+      validé : tout est dans `dags/common/emails.py`.
+
+## 6. Sécurité (critique dès la mise sur le VPS)
+
+Références : `reference/audit_securite.md`.
+
+- [ ] **TLS sur MinIO**, endpoint en `https://` (T1).
+- [ ] **Accès à Airflow** par tunnel seulement, ou proxy TLS avec authentification (D2) ; gestionnaire
+      d'authentification de production (S7 de l'audit DevOps).
+- [ ] **Secrets par fichiers montés** plutôt que par variables d'environnement (D5).
 
 ## 7. RAG — durcissements différés
 
@@ -82,3 +102,12 @@ de développement.
 - [ ] **Journaliser la déconnexion du client** avant la réponse (seuls `late_error` et `late_result`
       le sont).
 
+## Fait depuis la vérification du 16/10
+
+- Monitoring au run du 10/11 : les métriques de tâches existent (40 séries `airflow_task_duration`).
+  Pic du scheduler sur 15 jours : 1,96 Go sur 3 Go (65 %), sous le seuil d'alerte de 90 % : pas de
+  recalibrage nécessaire.
+- D-E3b-4 appliqué au Gold RAG par le run du 10/11 (20 824 documents BRCA re-vectorisés pour ce seul motif).
+- Pipeline : reclassifications, historique RAG, P19 et typage Silver (14/11), maladies désalignées
+  comptées (17/11, `29bc7dd`).
+- `ruff` bloquant depuis le 26/10.
