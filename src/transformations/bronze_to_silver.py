@@ -371,8 +371,9 @@ def _check_month_order(table_uri: str, panel: str, logical_date: str) -> None:
         return
     latest = (
         pl.read_delta(table_uri, columns=["panel", "valid_from"], storage_options=storage_options(table_uri))
-        .filter(pl.col("panel") == panel)["valid_from"]
-        .max()
+        .filter(pl.col("panel") == panel)
+        .select(pl.col("valid_from").max())
+        .item()
     )
     if latest is not None and logical_date < latest:
         raise OutOfOrderMonthError(

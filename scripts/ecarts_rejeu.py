@@ -77,7 +77,8 @@ def _version(uri: str) -> int:
 
 def _bronze_partitions(date: str) -> list[tuple[str, str | None]]:
     """(source, panel) des partitions bronze du mois : sources partagées, puis sources par panel."""
-    return [(s, None) for s in SHARED_SOURCES] + [(s, p) for p in sorted(PANEL_GENES) for s in PANEL_SOURCES]
+    partitions: list[tuple[str, str | None]] = [(s, None) for s in SHARED_SOURCES]
+    return partitions + [(s, p) for p in sorted(PANEL_GENES) for s in PANEL_SOURCES]
 
 
 def main() -> int:

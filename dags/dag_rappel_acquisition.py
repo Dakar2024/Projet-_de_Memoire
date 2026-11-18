@@ -18,7 +18,8 @@ from dags.common.schedule import REMINDER_DAY_OF_CRON, REMINDER_EARLY_CRON
 with DAG(
     dag_id="dag_rappel_acquisition",
     description="Rappel du run du 10 à J-2 et le jour J, avec les contrôles préalables",
-    schedule=MultipleCronTriggerTimetable(
+    # Classe concrète à l'exécution ; ses stubs héritent de méthodes abstraites (Airflow 3.3.1).
+    schedule=MultipleCronTriggerTimetable(  # pyright: ignore[reportAbstractUsage]
         REMINDER_EARLY_CRON, REMINDER_DAY_OF_CRON, timezone="UTC"
     ),
     start_date=dt.datetime(2026, 1, 1, tzinfo=dt.UTC),

@@ -6,6 +6,7 @@ from email.utils import formataddr
 from pathlib import Path
 
 from dags.common.emails import APP_NAME, LOGO_CID, Email
+from ingestion.errors import ConfigurationError
 
 # Même logo que les e-mails de l'application (apps/backend/core/assets/logo.png), copié : le pipeline
 # et l'application se déploient séparément.
@@ -24,7 +25,8 @@ def build_message(*, sender: str, to: list[str], email: Email) -> EmailMessage:
         # multipart/alternative → la partie HTML devient multipart/related avec l'image.
         # disposition="inline" : avec un simple nom de fichier, la bibliothèque standard la marque
         # « attachment » et les clients l'affichent sous le mail au lieu de l'en-tête.
-        message.get_payload()[1].add_related(
+        html_part = next(part for part in message.iter_parts() if part.get_content_type() == "text/html")
+        html_part.add_related(
             _LOGO.read_bytes(), maintype="image", subtype="png",
             cid=f"<{LOGO_CID}>", disposition="inline", filename="logo.png",
         )
@@ -36,7 +38,10 @@ def send_email(to: list[str], email: Email) -> None:
     from airflow.providers.smtp.hooks.smtp import SmtpHook
 
     with SmtpHook() as smtp:
+        if not smtp.from_email:
+            raise ConfigurationError("smtp_default n'a pas d'expéditeur : renseigner `from_email` dans son extra")
         message = build_message(sender=formataddr((APP_NAME, smtp.from_email)), to=to, email=email)
         # `send_email_smtp` n'envoie que son propre MIME (logo en pièce jointe ordinaire) : on passe
         # par le client déjà authentifié du hook. tests_airflow/test_alerting.py vérifie qu'il existe.
-        smtp._smtp_client.send_message(message)
+        # Non nul : le `with` a ouvert la connexion, ce que le type du hook ne dit pas.
+        smtp._smtp_client.send_message(message)  # pyright: ignore[reportOptionalMemberAccess]

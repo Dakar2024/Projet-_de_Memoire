@@ -3,6 +3,7 @@ import requests
 import responses
 
 from ingestion.http_client import NcbiClient, NcbiRequestError, RateLimiter
+from tests.sent_requests import sent_params, sent_url
 
 
 def test_rate_limiter_does_not_sleep_on_first_call():
@@ -72,11 +73,11 @@ def test_esearch_sends_email_and_api_key_params():
         email="test@example.com", api_key="secret", rate_limiter=_no_wait_limiter()
     )
     client.esearch(db="gene", term="HBB[gene]")
-    sent_params = responses.calls[0].request.params
-    assert sent_params["email"] == "test@example.com"
-    assert sent_params["api_key"] == "secret"
+    params = sent_params(responses.calls[0])
+    assert params["email"] == "test@example.com"
+    assert params["api_key"] == "secret"
     # NCBI attend `tool` en plus de `email` pour identifier l'appelant.
-    assert sent_params["tool"] == "rag-genomique-ingestion"
+    assert params["tool"] == "rag-genomique-ingestion"
 
 
 @responses.activate
@@ -167,7 +168,7 @@ def test_esummary_many_fetches_a_batch_in_one_call():
         "1": {"uid": "1"}, "2": {"uid": "2", "error": "x"},
     }
     assert len(responses.calls) == 1
-    assert "id=1%2C2" in responses.calls[0].request.url
+    assert "id=1%2C2" in sent_url(responses.calls[0])
 
 
 @responses.activate
@@ -183,5 +184,5 @@ def test_efetch_returns_the_raw_text_of_a_batch():
     text = client.efetch(db="clinvar", uids=["1", "2"], rettype="vcv", is_variationid="true")
 
     assert text == "<ClinVarResult-Set/>"
-    url = responses.calls[0].request.url
+    url = sent_url(responses.calls[0])
     assert "id=1%2C2" in url and "rettype=vcv" in url and "retmode=xml" in url

@@ -7,6 +7,7 @@ import responses
 
 from ingestion.storage import get_bytes, partition_is_complete, put_bytes
 from scripts.ingest_hpo_terms import ingest_hpo_terms
+from tests.sent_requests import sent_params
 
 HP_TERMS = "https://ontology.jax.org/api/hp/terms"
 
@@ -67,7 +68,7 @@ def test_ingest_hpo_terms_keeps_unresolved_terms_and_queries_only_the_panel(tmp_
         ("HBB", "HP:0009999"),
     ]
     assert records[1]["details"] == {}
-    demandes = set(responses.calls[0].request.params["filter"].split(","))
+    demandes = set(sent_params(responses.calls[0])["filter"].split(","))
     assert demandes == {"HP:0001903", "HP:0009999"}
 
 

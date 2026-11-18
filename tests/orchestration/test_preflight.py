@@ -96,6 +96,7 @@ def _utc(*args):
 def test_reminder_counts_days_from_the_actual_send_time(scheduled, now, label):
     reminder = preflight.reminder_at(scheduled, now)
 
+    assert reminder is not None
     assert reminder.run_date == dt.date(2026, 11, 10)
     assert reminder.label == label
 

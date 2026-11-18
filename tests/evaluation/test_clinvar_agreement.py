@@ -22,9 +22,15 @@ FIXTURES = Path(__file__).parent.parent / "fixtures" / "clinvar_esummary"
 RCV_CONDITIONS = parse_rcv_conditions((FIXTURES / "vcv_rcv.xml").read_text("utf-8"))
 
 
-def _summary(uid: str) -> ClinvarSummary | None:
+def _summary_or_none(uid: str) -> ClinvarSummary | None:
     record = json.loads((FIXTURES / f"{uid}.json").read_text("utf-8"))
     return ClinvarSummary.from_esummary(record, RCV_CONDITIONS.get(uid, frozenset()))
+
+
+def _summary(uid: str) -> ClinvarSummary:
+    summary = _summary_or_none(uid)
+    assert summary is not None
+    return summary
 
 
 # Valeurs du Silver d'octobre 2026 pour la variation 37392 (BRCA1 c.116G>A).
@@ -107,7 +113,7 @@ def test_diseases_are_compared_with_the_rcv_conditions_not_the_germline_traits()
 
 
 def test_summary_of_a_missing_record_is_none():
-    assert _summary("999999999") is None
+    assert _summary_or_none("999999999") is None
 
 
 def test_identical_values_agree():

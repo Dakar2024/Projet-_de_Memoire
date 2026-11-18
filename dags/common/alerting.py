@@ -24,7 +24,8 @@ class FailureNotifier(BaseNotifier):
     def notify(self, context) -> None:
         from dags.common import mailer
 
-        ti = context["ti"]
+        # Toujours présent pour un rappel d'échec de tâche ; le type du contexte le déclare facultatif.
+        ti = context["ti"]  # pyright: ignore[reportTypedDictNotRequiredAccess]
         exception = context.get("exception")
         dag = context.get("dag")
         failure = Failure(

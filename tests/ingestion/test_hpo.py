@@ -4,6 +4,7 @@ import pytest
 import responses
 
 from ingestion.hpo import ReleaseTagResolutionError, release_url_for, resolve_release_tag
+from tests.sent_requests import sent_params
 
 FIXTURE = Path(__file__).parent.parent / "fixtures" / "genes_to_phenotype_sample.txt"
 
@@ -68,7 +69,7 @@ def test_fetch_hpo_term_details_returns_details_keyed_by_id():
             "xrefs": ["UMLS:C0002878"],
         }
     }
-    assert responses.calls[0].request.params["filter"] == "HP:0001878"
+    assert sent_params(responses.calls[0])["filter"] == "HP:0001878"
 
 
 @responses.activate
@@ -80,7 +81,7 @@ def test_fetch_hpo_term_details_dedupes_ids_before_querying():
     fetch_hpo_term_details(["HP:0001878", "HP:0001878"])
 
     assert len(responses.calls) == 1
-    assert responses.calls[0].request.params["filter"] == "HP:0001878"
+    assert sent_params(responses.calls[0])["filter"] == "HP:0001878"
 
 
 @responses.activate
@@ -94,8 +95,8 @@ def test_fetch_hpo_term_details_splits_into_batches():
     fetch_hpo_term_details(ids)
 
     assert len(responses.calls) == 2
-    first_batch = responses.calls[0].request.params["filter"].split(",")
-    second_batch = responses.calls[1].request.params["filter"].split(",")
+    first_batch = sent_params(responses.calls[0])["filter"].split(",")
+    second_batch = sent_params(responses.calls[1])["filter"].split(",")
     assert len(first_batch) == HP_TERMS_BATCH_SIZE
     assert len(second_batch) == 5
 

@@ -2,10 +2,12 @@ import datetime as dt
 from types import SimpleNamespace
 
 import pytest
+from airflow.providers.standard.operators.python import ShortCircuitOperator
 from airflow.sdk.exceptions import AirflowFailException, AirflowSkipException
 
 from dags.common.panels import HEAVY_CONVERSION_POOL, SOURCES_READY
 from dags.dag_acquisition_sources import dag
+from tests_airflow.task_callables import task_callable
 
 
 def test_acquisition_dag_runs_monthly_after_the_clinvar_archive_is_published():
@@ -69,7 +71,7 @@ def test_the_asset_is_published_only_once_bronze_is_complete():
 
 def _resolve(start_date, ds=None, run_type="manual"):
     context = {"ds": ds, "dag_run": SimpleNamespace(start_date=start_date, run_type=run_type)}
-    return dag.get_task("resolve_acquisition_month").python_callable(**context)
+    return task_callable(dag, "resolve_acquisition_month")(**context)
 
 
 def test_a_catch_up_run_processes_the_month_it_starts_in():
@@ -100,7 +102,7 @@ def test_an_archive_not_yet_published_fails_without_consuming_retries(monkeypatc
     monkeypatch.setattr(dag_acquisition_sources, "ingest_clinvar", not_yet)
 
     with pytest.raises(AirflowFailException, match="pas encore publiée"):
-        dag.get_task("download_clinvar_bulk").python_callable("2026-12-01")
+        task_callable(dag, "download_clinvar_bulk")("2026-12-01")
 
 
 @pytest.mark.parametrize(
@@ -118,7 +120,7 @@ def test_a_full_disk_fails_without_consuming_retries(monkeypatch, task_id, inges
     monkeypatch.setattr(dag_acquisition_sources, ingest, full_disk)
 
     with pytest.raises(AirflowFailException, match="espace disque insuffisant"):
-        dag.get_task(task_id).python_callable("2026-10-01")
+        task_callable(dag, task_id)("2026-10-01")
 
 
 def test_a_changed_source_schema_fails_without_consuming_retries(monkeypatch):
@@ -132,7 +134,7 @@ def test_a_changed_source_schema_fails_without_consuming_retries(monkeypatch):
     monkeypatch.setattr(dag_acquisition_sources, "raw_to_bronze", schema_change)
 
     with pytest.raises(AirflowFailException, match="GeneSymbol"):
-        dag.get_task("raw_to_bronze_shared").python_callable("2026-09-10")
+        task_callable(dag, "raw_to_bronze_shared")("2026-09-10")
 
 
 UTC = dt.UTC
@@ -155,7 +157,7 @@ def _guard(*published, conf=None, run_type="manual"):
         "inlet_events": FakeInletEvents(*published),
         "dag_run": SimpleNamespace(conf=conf, run_type=run_type),
     }
-    return dag.get_task("skip_if_already_published").python_callable("2026-10-01", **context)
+    return task_callable(dag, "skip_if_already_published")("2026-10-01", **context)
 
 
 def test_the_guard_runs_before_any_download_and_reads_the_asset_history():
@@ -163,6 +165,7 @@ def test_the_guard_runs_before_any_download_and_reads_the_asset_history():
 
     assert guard.upstream_task_ids == {"resolve_acquisition_month"}
     assert SOURCES_READY in guard.inlets
+    assert isinstance(guard, ShortCircuitOperator)
     assert guard.ignore_downstream_trigger_rules is True
 
 
@@ -205,7 +208,7 @@ def clock(monkeypatch):
 def _notify(clock, now, run_type="scheduled"):
     clock["now"] = now
     context = {"logical_date": SCHEDULED, "dag_run": SimpleNamespace(run_type=run_type)}
-    dag.get_task("notify_catch_up").python_callable("2026-11-01", **context)
+    task_callable(dag, "notify_catch_up")("2026-11-01", **context)
 
 
 def test_a_late_scheduled_run_sends_a_catch_up_notice(smtp_outbox, clock):

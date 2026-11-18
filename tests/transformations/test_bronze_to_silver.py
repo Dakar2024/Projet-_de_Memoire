@@ -332,7 +332,10 @@ def test_build_clinvar_variant_rows_keeps_a_row_with_irregular_hgvs(tmp_path):
     assert row["refseq_accession_known"] is False
 
 
-def _rows(alleleid, panel, significance, review="criteria provided", evaluated="2026-08-01"):
+def _rows(
+    alleleid: str, panel: str, significance: str | None, review: str = "criteria provided",
+    evaluated: str | None = "2026-08-01",
+) -> pl.DataFrame:
     # Schéma explicite : `evaluated=None` (utilisé par les tests de transition
     # null -> valeur) inférerait autrement `lastevaluated` en type `Null`.
     return pl.DataFrame(

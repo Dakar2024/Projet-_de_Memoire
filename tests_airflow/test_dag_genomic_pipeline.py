@@ -12,6 +12,7 @@ from dags.common.panels import (
     SOURCES_READY,
 )
 from dags.dag_genomic_pipeline import build_panel_dag
+from tests_airflow.task_callables import task_callable
 
 INGESTIONS = {"ingest_ncbi_gene", "ingest_refseq", "ingest_hpo_terms", "ingest_medgen"}
 
@@ -150,7 +151,7 @@ def shared_bronze(monkeypatch):
 
 def _resolve(dag, conf):
     dag_run = SimpleNamespace(conf=conf, start_date=NOW)
-    return dag.get_task("resolve_sources_date").python_callable(dag_run=dag_run)
+    return task_callable(dag, "resolve_sources_date")(dag_run=dag_run)
 
 
 def test_a_manual_run_without_sources_date_fails_with_instructions(dag, shared_bronze):
@@ -234,7 +235,7 @@ def _notify_success(dag, clear_number=0):
     )
     dag_run = SimpleNamespace(start_date=NOW, clear_number=clear_number)
     report = {"panel": "brca", "embedded": 2, "deleted": 0, "unchanged": 10, "canary_cosine": 1.0}
-    return dag.get_task("notify_run_success").python_callable(
+    return task_callable(dag, "notify_run_success")(
         "2026-10-01", report, ti=ti, dag_run=dag_run, dag=dag,
     )
 
@@ -273,7 +274,7 @@ def test_the_index_task_returns_its_report_for_the_success_email(dag, monkeypatc
 
     monkeypatch.setattr(indexer, "run_index", lambda panel: IndexReport(panel, 1, 2, 3, 0.99))
 
-    assert dag.get_task("index_rag_documents").python_callable() == {
+    assert task_callable(dag, "index_rag_documents")() == {
         "panel": "brca", "deleted": 1, "embedded": 2, "unchanged": 3, "canary_cosine": 0.99,
     }
 
@@ -320,7 +321,7 @@ def test_permanent_rag_errors_fail_without_consuming_retries(dag, monkeypatch):
     monkeypatch.setattr(indexer, "run_index", refuser)
 
     with pytest.raises(AirflowFailException, match="modèle attendu"):
-        dag.get_task("index_rag_documents").python_callable()
+        task_callable(dag, "index_rag_documents")()
 
 
 def test_transient_rag_errors_are_left_to_the_retries(dag, monkeypatch):
@@ -333,7 +334,7 @@ def test_transient_rag_errors_are_left_to_the_retries(dag, monkeypatch):
     monkeypatch.setattr(indexer, "run_index", indisponible)
 
     with pytest.raises(EmbeddingServiceError):
-        dag.get_task("index_rag_documents").python_callable()
+        task_callable(dag, "index_rag_documents")()
 
 
 def test_panel_dag_parses_without_the_rag_dependencies():
@@ -383,7 +384,7 @@ def test_a_failed_quality_check_fails_without_consuming_retries(dag, monkeypatch
     monkeypatch.setattr(dag_genomic_pipeline, check, blocked)
 
     with pytest.raises(AirflowFailException, match="46 %"):
-        dag.get_task(task_id).python_callable("2026-10-01")
+        task_callable(dag, task_id)("2026-10-01")
 
 
 def test_an_out_of_order_month_fails_without_consuming_retries(monkeypatch):
@@ -400,7 +401,7 @@ def test_an_out_of_order_month_fails_without_consuming_retries(monkeypatch):
     dag = build_panel_dag("brca", ["BRCA1", "BRCA2"])
 
     with pytest.raises(AirflowFailException, match="2026-12-01"):
-        dag.get_task("bronze_to_silver").python_callable("2026-11-01")
+        task_callable(dag, "bronze_to_silver")("2026-11-01")
 
 
 def test_a_silver_refused_before_publication_fails_without_consuming_retries(monkeypatch):
@@ -417,7 +418,7 @@ def test_a_silver_refused_before_publication_fails_without_consuming_retries(mon
     dag = build_panel_dag("brca", ["BRCA1", "BRCA2"])
 
     with pytest.raises(AirflowFailException, match="Silver non publié"):
-        dag.get_task("bronze_to_silver").python_callable("2026-10-01")
+        task_callable(dag, "bronze_to_silver")("2026-10-01")
 
 
 @pytest.mark.parametrize(("error_name", "message"), [
@@ -438,5 +439,5 @@ def test_an_untypable_month_or_a_text_silver_fails_without_consuming_retries(mon
     dag = build_panel_dag("brca", ["BRCA1", "BRCA2"])
 
     with pytest.raises(AirflowFailException, match=re.escape(message)):
-        dag.get_task("bronze_to_silver").python_callable("2026-11-01")
+        task_callable(dag, "bronze_to_silver")("2026-11-01")
 

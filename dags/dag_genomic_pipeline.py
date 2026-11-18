@@ -1,4 +1,7 @@
 """DAG médaillon d'un panel : raw → bronze → silver → gold, puis indexation RAG."""
+# TaskFlow passe des XComArg, résolus en valeurs à l'exécution, à des fonctions typées sur ces valeurs :
+# pyright ne sait pas le modéliser. Les fonctions des tâches sont vérifiées par leurs propres tests.
+# pyright: reportArgumentType=false, reportOperatorIssue=false
 from __future__ import annotations
 
 import dataclasses

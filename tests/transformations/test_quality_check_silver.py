@@ -191,12 +191,12 @@ def test_quality_check_silver_rejects_a_current_variant_absent_from_the_month(tm
         quality_check_silver("2026-09-01", "brca", lake_uri=lake)
 
 
-def _candidate(current: int, in_snapshot: int, gene: str = "HBB") -> dict[str, pl.DataFrame]:
+def _candidate(current: int, in_snapshot: int, gene: str = "HBB") -> dict[str, pl.DataFrame | None]:
     """Tables du panel sickle telles qu'elles seraient publiées : `current` variants courants,
     un instantané du mois qui n'en couvre que `in_snapshot`."""
     snapshot_ids = [str(i) for i in range(in_snapshot)]
     one_row = pl.DataFrame({"panel": ["sickle"]})
-    tables = {table: one_row for table in ALL_TABLES}
+    tables: dict[str, pl.DataFrame | None] = {table: one_row for table in ALL_TABLES}
     tables["clinvar_variant"] = pl.DataFrame({
         "alleleid": [str(i) for i in range(current)], "is_current": [True] * current,
     })

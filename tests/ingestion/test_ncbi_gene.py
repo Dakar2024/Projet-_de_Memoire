@@ -1,6 +1,7 @@
 import responses
 
 from ingestion.http_client import NcbiClient, RateLimiter
+from tests.sent_requests import sent_params
 
 
 def _client():
@@ -60,5 +61,5 @@ def test_fetch_gene_info_uses_gene_search_term_format():
         status=200,
     )
     fetch_gene_info(_client(), "BRCA1")
-    sent_term = responses.calls[0].request.params["term"]
+    sent_term = sent_params(responses.calls[0])["term"]
     assert sent_term == "BRCA1[gene] AND human[organism] AND alive[property]"

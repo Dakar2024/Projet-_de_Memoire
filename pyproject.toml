@@ -2,7 +2,8 @@
 [tool.pyright]
 extraPaths = ["src", "."]
 pythonVersion = "3.12"
-exclude = ["venv", "data", "archive"]
+# `apps/` a ses propres dépendances et son propre pyright (`make lint` du backend).
+exclude = ["venv", "data", "archive", "apps"]
 
 [tool.ruff]
 src = ["src", "."]

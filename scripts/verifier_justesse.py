@@ -396,7 +396,7 @@ def run_grid(output: Path) -> None:
         for pattern in SENTINEL_PATTERNS
     }
     output.write_text(
-        render_grid(entries, sentinels, load_annex(), current["valid_from"].max()[:7]), encoding="utf-8"
+        render_grid(entries, sentinels, load_annex(), current.select(pl.col("valid_from").max().str.slice(0, 7)).item()), encoding="utf-8"
     )
     replaced = [entry.case.number for entry in entries if entry.replaced_from]
     print(f"grille écrite → {output} ; variants remplacés : {replaced or 'aucun'} ; sentinelles : {sentinels}")

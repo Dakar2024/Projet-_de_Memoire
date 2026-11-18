@@ -56,7 +56,7 @@ def parse_rcv_conditions(vcv_xml: str) -> dict[str, frozenset[str]]:
     `trait_set` de l'esummary ne garde que celles de la classification germinale agrégée.
     """
     return {
-        archive.get("VariationID"): _real_diseases(
+        archive.attrib["VariationID"]: _real_diseases(
             frozenset(
                 condition.text.strip()
                 for rcv in archive.iter("RCVAccession")

@@ -55,8 +55,9 @@ def main() -> int:
     parser.add_argument("--force", action="store_true", help="remplace un export existant")
     args = parser.parse_args()
     # Imports lourds ici : le module reste importable par les tests sans optimum ni transformers.
-    from optimum.exporters.onnx import main_export
-    from transformers import AutoModel, AutoTokenizer
+    # Installés seulement dans l'image d'export (requirements-export.txt), pas dans l'environnement analysé.
+    from optimum.exporters.onnx import main_export  # pyright: ignore[reportMissingImports]
+    from transformers import AutoModel, AutoTokenizer  # pyright: ignore[reportMissingImports]
 
     revision = PINNED_REVISIONS[args.model]
     name = args.model.split("/", 1)[1]

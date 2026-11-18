@@ -37,9 +37,8 @@ MinIO et l'API restent privés (tunnel SSH ou WireGuard).
 
 ## 3. Qualité et CI
 
-- [ ] **pyright bloquant** : 318 erreurs au 17/11 (`apps` 125, `RAG` 81, `tests` 38, `dags` 34,
-      `tests_airflow` 25, `scripts` 11, `src` 2). Sortir `apps/` du pyright racine (contrôlé par son
-      `make lint`), corriger le périmètre pipeline, puis retirer `continue-on-error` sur ce périmètre.
+- [ ] **pyright du RAG** : 81 erreurs, informatif en CI. Le pipeline (`src`, `dags`, `scripts`, `docker`,
+      `tests`, `tests_airflow`) est bloquant depuis le 18/11 ; `apps/` a son propre `make lint`.
 - [ ] **Scan des images Docker** dans la CI (Trivy), bloquant sur les failles critiques corrigeables.
 - [ ] **`transformers` 4.57.6 de l'image d'export** (`docker/embeddings/requirements-export.txt`) : 6 avis
       (PYSEC-2025-217, PYSEC-2026-2288 à 2290, 3929, 4174), acceptés dans la CI car aucun chemin n'est utilisé
@@ -106,6 +105,8 @@ Références : `reference/audit_securite.md`.
 - Pipeline : reclassifications, historique RAG, P19 et typage Silver (14/11), maladies désalignées
   comptées (17/11, `29bc7dd`).
 - `ruff` bloquant depuis le 26/10.
+- pyright bloquant en CI sur le pipeline (18/11) : 112 erreurs → 0, sans changement de comportement hormis
+  deux échecs devenus explicites (expéditeur SMTP absent, XML VCV sans `VariationID`).
 - Tableau Grafana « exécution » (18/11) : ses quatre panneaux de tâches lisaient des compteurs StatsD
   nés à 1, que `increase()` ignore (0, `NaN`, `+Inf`), et remis à zéro à chaque redémarrage de
   `statsd-exporter`. Ils lisent désormais le dernier run de chaque DAG dans la base d'Airflow

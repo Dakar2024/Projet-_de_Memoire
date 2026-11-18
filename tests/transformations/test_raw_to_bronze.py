@@ -321,6 +321,7 @@ def test_raw_to_bronze_manifest_traces_back_to_the_raw_partition(tmp_path):
     [bronze_partition] = raw_to_bronze("2026-09-01", ["medgen"], panel="sickle", lake_uri=lake)
 
     manifest = read_manifest(bronze_partition)
+    assert manifest is not None
     assert manifest["source_url"] == raw_partition
     assert manifest["source_version"] == "2026-09-01"
     assert manifest["record_count"] == 1
@@ -337,6 +338,7 @@ def test_raw_to_bronze_propagates_technical_columns_from_the_raw_manifest(tmp_pa
 
     [bronze_partition] = raw_to_bronze("2026-09-01", ["refseq"], panel="brca", lake_uri=lake)
     raw_manifest = read_manifest(partition_uri(RAW, "refseq", "2026-09-01", panel="brca", lake_uri=lake))
+    assert raw_manifest is not None
 
     df = _read_bronze_parquet(bronze_partition)
     assert df["_source_version"].to_list() == [raw_manifest["source_version"]]

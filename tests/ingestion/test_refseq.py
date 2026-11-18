@@ -1,6 +1,7 @@
 import responses
 
 from ingestion.http_client import NcbiClient, RateLimiter
+from tests.sent_requests import sent_params
 
 ESEARCH = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi"
 ESUMMARY = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi"
@@ -49,7 +50,7 @@ def test_fetch_transcripts_restricts_to_human_refseq_mrna():
 
     fetch_transcripts(_client(), "BRCA1")
 
-    sent = responses.calls[0].request.params
+    sent = sent_params(responses.calls[0])
     assert sent["db"] == "nuccore"
     assert sent["term"] == (
         "BRCA1[gene] AND human[orgn] AND srcdb_refseq[prop] AND biomol_mrna[prop]"

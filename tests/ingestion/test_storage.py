@@ -40,6 +40,7 @@ def test_storage_options_points_polars_and_deltalake_at_the_s3_endpoint(monkeypa
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "secret")
 
     options = storage_options("s3://silver/ncbi_gene")
+    assert options is not None
 
     assert options["aws_endpoint_url"] == "http://minio:9000"
     assert options["aws_access_key_id"] == "key"
@@ -364,7 +365,9 @@ def test_read_manifest_returns_the_written_manifest(tmp_path):
     partition = f"file://{tmp_path}/raw/hpo/dt=2026-09-01"
     _finalize(partition)
 
-    assert read_manifest(partition)["source"] == "s"
+    manifest = read_manifest(partition)
+    assert manifest is not None
+    assert manifest["source"] == "s"
 
 
 def test_read_manifest_returns_none_when_the_partition_has_none(tmp_path):
@@ -382,7 +385,9 @@ def test_read_manifest_on_s3():
     )
     finalize_partition(partition, manifest, client=client)
 
-    assert read_manifest(partition, client=client)["source_version"] == "v2026-09-01"
+    written = read_manifest(partition, client=client)
+    assert written is not None
+    assert written["source_version"] == "v2026-09-01"
 
 
 def test_delete_removes_a_local_object_and_tolerates_its_absence(tmp_path):

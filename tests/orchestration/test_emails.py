@@ -102,15 +102,18 @@ def test_catch_up_says_nothing_is_skipped_within_the_same_month():
     assert "pas rattrapé" not in html
 
 
+# Champs facultatifs de `Failure` gardés en constantes : les tests les comparent comme des `str`.
+FAILURE_DESCRIPTION = "Pipeline médaillon — Cancer du sein et de l'ovaire"
+FAILURE_LOG_URL = "http://localhost:8080/dags/dag_genomic_pipeline_brca/runs/x/tasks/bronze_to_silver"
 FAILURE = Failure(
     dag_id="dag_genomic_pipeline_brca",
-    dag_description="Pipeline médaillon — Cancer du sein et de l'ovaire",
+    dag_description=FAILURE_DESCRIPTION,
     task_id="bronze_to_silver",
     run_id="asset_triggered__2026-11-10T06:21:00",
     try_number=1,
     definitive=True,
     error="silver/clinvar_variant contient déjà le mois 2026-11 <brca>",
-    log_url="http://localhost:8080/dags/dag_genomic_pipeline_brca/runs/x/tasks/bronze_to_silver",
+    log_url=FAILURE_LOG_URL,
 )
 
 
@@ -123,8 +126,8 @@ def test_failure_subject_names_the_task_for_mail_filters():
 def test_failure_says_what_failed_in_plain_words():
     email = failure_email(FAILURE)
 
-    assert FAILURE.dag_description in email.text
-    assert str(escape(FAILURE.dag_description)) in email.html
+    assert FAILURE_DESCRIPTION in email.text
+    assert str(escape(FAILURE_DESCRIPTION)) in email.html
     for body in (email.html, email.text):
         assert "asset_triggered__2026-11-10T06:21:00" in body
 
@@ -150,7 +153,7 @@ def test_failure_shows_the_error_escaped_with_a_link_to_the_log():
     assert "contient déjà le mois 2026-11 &lt;brca&gt;" in email.html
     assert f'href="{FAILURE.log_url}"' in email.html
     assert "Ouvrir le journal" in email.html
-    assert FAILURE.log_url in email.text
+    assert FAILURE_LOG_URL in email.text
 
 
 def test_failure_points_to_the_recovery_procedure():

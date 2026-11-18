@@ -7,15 +7,17 @@ from dags.common.preflight import Status
 from dags.common.schedule import ACQUISITION_CRON
 from dags.dag_acquisition_sources import dag as acquisition_dag
 from dags.dag_rappel_acquisition import dag
+from tests_airflow.task_callables import task_callable
 
 UTC = dt.UTC
 
 
 def _next_runs(timetable, after: dt.datetime, count: int) -> list[dt.datetime]:
     from airflow.timetables.base import TimeRestriction
+    from pendulum import instance
 
     runs, last = [], None
-    restriction = TimeRestriction(earliest=after, latest=None, catchup=True)
+    restriction = TimeRestriction(earliest=instance(after), latest=None, catchup=True)
     for _ in range(count):
         info = timetable.next_dagrun_info(last_automated_data_interval=last, restriction=restriction)
         runs.append(info.run_after)
@@ -62,7 +64,7 @@ def clock(monkeypatch):
 def _run(logical_date, clock, now=None):
     clock["now"] = now or logical_date
     context = {"logical_date": logical_date, "dag_run": SimpleNamespace(run_after=logical_date)}
-    return dag.get_task("envoyer_rappel").python_callable(**context)
+    return task_callable(dag, "envoyer_rappel")(**context)
 
 
 def test_early_reminder_flags_a_missing_archive_as_a_warning(sent, clock):
@@ -82,7 +84,7 @@ def test_manual_run_without_logical_date_falls_back_to_run_after(sent, clock):
     clock["now"] = dt.datetime(2026, 11, 8, tzinfo=UTC)
     context = {"logical_date": None, "dag_run": SimpleNamespace(run_after=dt.datetime(2026, 11, 8, tzinfo=UTC))}
 
-    dag.get_task("envoyer_rappel").python_callable(**context)
+    task_callable(dag, "envoyer_rappel")(**context)
 
     assert "J-2" in sent[0]["subject"]
 

@@ -60,7 +60,7 @@ jobs:
           --ignore-vuln PYSEC-2026-3929 --ignore-vuln PYSEC-2026-4174
       
   lint:
-    name: Lint (ruff bloquant, pyright informatif)
+    name: Lint (ruff et pyright du pipeline bloquants, pyright du RAG informatif)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -71,8 +71,10 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - run: pip install -r requirements.txt -r RAG/requirements.txt $TEST_DEPS ruff==0.16.10 pyright==1.1.414
-      # ruff bloque depuis le nettoyage de l'existant (120 erreurs → 0 le 26/10/2026). pyright reste
-      # informatif tant que ses 193 erreurs (16/10/2026) ne sont pas traitées.
+      # ruff bloque depuis le nettoyage de l'existant (120 erreurs → 0 le 26/10/2026).
       - run: ruff check . --statistics
-      - run: pyright
+      # pyright bloque sur le pipeline depuis le 18/11/2026 (112 erreurs → 0). `apps/` a son propre
+      # contrôle (`make lint` du backend) ; le RAG reste informatif jusqu'au nettoyage de ses 81 erreurs.
+      - run: pyright src dags scripts docker tests tests_airflow
+      - run: pyright RAG
         continue-on-error: true
