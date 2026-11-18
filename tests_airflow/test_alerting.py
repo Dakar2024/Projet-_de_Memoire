@@ -1,14 +1,11 @@
 import re
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-import yaml
 from airflow.sdk.exceptions import AirflowFailException
 
 from dags.common.alerting import alert_args, alert_recipients
-
-ROOT = Path(__file__).resolve().parents[1]
+from tests.compose_model import load_compose_model
 
 
 def test_recipients_are_split_on_commas_and_trimmed(monkeypatch):
@@ -108,9 +105,9 @@ def test_send_email_uses_the_smtp_connection_and_its_sender(monkeypatch):
 
 @pytest.fixture
 def compose_smtp_connection(monkeypatch):
-    """Charge la connection `smtp_default` telle que docker compose l'injecte, valeurs interpolées."""
-    compose = yaml.safe_load((ROOT / "docker-compose.yml").read_text(encoding="utf-8"))
-    raw = compose["x-airflow-common"]["environment"]["AIRFLOW_CONN_SMTP_DEFAULT"]
+    """Charge la connection `smtp_default` telle que docker compose l'injecte au scheduler, valeurs interpolées."""
+    # Le scheduler, parce qu'avec LocalExecutor c'est lui qui exécute les tâches et leurs callbacks d'échec.
+    raw = load_compose_model()["services"]["airflow-scheduler"]["environment"]["AIRFLOW_CONN_SMTP_DEFAULT"]
     values = {"RESEND_API_KEY": "re_test", "ALERT_FROM": "alertes@example.test"}
     interpolated = re.sub(r"\$\{(\w+):-\}", lambda m: values[m.group(1)], raw)
     monkeypatch.setenv("AIRFLOW_CONN_SMTP_DEFAULT", interpolated)

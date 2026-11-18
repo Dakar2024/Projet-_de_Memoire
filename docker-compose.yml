@@ -22,6 +22,7 @@ x-airflow-common: &airflow-common
   security_opt:
     - no-new-privileges:true
   logging: *default-logging
+  # Configuration sans secret tiers : l'apiserver, le dag-processor et le triggerer s'en contentent.
   environment: &airflow-env
     AIRFLOW__CORE__EXECUTOR: LocalExecutor
     AIRFLOW__CORE__LOAD_EXAMPLES: "false"
@@ -33,22 +34,16 @@ x-airflow-common: &airflow-common
     AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_JWT_SECRET:?AIRFLOW_JWT_SECRET obligatoire, à renseigner}
     # Format `utilisateur:rôle` ; le mot de passe vient de AIRFLOW_ADMIN_PASSWORD (écrit par airflow-init).
     AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: admin:admin,monitoring:viewer
-    AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:?AIRFLOW_ADMIN_PASSWORD obligatoire, à renseigner}
     # Dans le volume des journaux, déjà inscriptible par l'UID du conteneur.
     AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_PASSWORDS_FILE: /opt/airflow/logs/simple_auth_manager_passwords.json.generated
     PYTHONPATH: /opt/projet:/opt/projet/src
+    # Gardé partout : sans LAKE_URI, le code bascule en silence sur un lac local (src/ingestion/config.py).
     LAKE_URI: "s3://"
     AWS_ENDPOINT_URL: "http://minio:9000"
-    # Compte de service limité aux quatre buckets du médaillon, jamais les identifiants root.
-    AWS_ACCESS_KEY_ID: ${MINIO_AIRFLOW_USER:?MINIO_AIRFLOW_USER obligatoire, à renseigner}
-    AWS_SECRET_ACCESS_KEY: ${MINIO_AIRFLOW_PASSWORD:?MINIO_AIRFLOW_PASSWORD obligatoire, à renseigner}
     AWS_REGION: us-east-1
-    NCBI_EMAIL: ${NCBI_EMAIL}
-    NCBI_API_KEY: ${NCBI_API_KEY:-}
-    # Alertes e-mail : SmtpNotifier lit la connection `smtp_default`, pas la section [smtp].
-    # Resend en 465 (SSL implicite) : `disable_tls` évite un STARTTLS sur une session déjà chiffrée.
+    NCBI_EMAIL: ${NCBI_EMAIL:?NCBI_EMAIL obligatoire, à renseigner}
+    # Lu à l'analyse des DAG (alert_args) : absent du dag-processor, les DAG perdraient leurs callbacks.
     # Sans ALERT_EMAIL, aucun envoi n'est tenté (dags/common/alerting.py).
-    AIRFLOW_CONN_SMTP_DEFAULT: '{"conn_type": "smtp", "host": "smtp.resend.com", "port": 465, "login": "resend", "password": "${RESEND_API_KEY:-}", "extra": {"from_email": "${ALERT_FROM:-}", "disable_tls": true, "timeout": 30, "retry_limit": 3}}'
     ALERT_EMAIL: ${ALERT_EMAIL:-}
     # Métriques en UDP vers statsd-exporter, toujours démarré : sans lui, le nom ne se résout pas et
     # Airflow passe pour toute la vie du processus à NoStatsLogger (_shared/observability/metrics/stats.py).
@@ -60,8 +55,12 @@ x-airflow-common: &airflow-common
     # noms anciens, qui portent l'étiquette dans le nom et doublent chaque métrique d'une version sans étiquette.
     AIRFLOW__METRICS__STATSD_INFLUXDB_ENABLED: "True"
     AIRFLOW__METRICS__LEGACY_NAMES_ON: "False"
+  # Dossier par dossier : la racine du dépôt contient le .env, donc tous les secrets de la pile.
   volumes:
-    - .:/opt/projet:ro
+    - ./dags:/opt/projet/dags:ro
+    - ./src:/opt/projet/src:ro
+    - ./scripts:/opt/projet/scripts:ro
+    - ./RAG:/opt/projet/RAG:ro
     - ./data:/opt/projet/data
     - ./data/models:/opt/projet/data/models:ro
     - airflow-logs:/opt/airflow/logs
@@ -84,6 +83,17 @@ x-airflow-after-init: &airflow-after-init
     condition: service_completed_successfully
   airflow-init:
     condition: service_completed_successfully
+
+# Secrets des tâches : avec LocalExecutor, elles s'exécutent dans le scheduler, seul à les recevoir.
+x-airflow-task-env: &airflow-task-env
+  # Compte de service limité aux quatre buckets du médaillon, jamais les identifiants root.
+  AWS_ACCESS_KEY_ID: ${MINIO_AIRFLOW_USER:?MINIO_AIRFLOW_USER obligatoire, à renseigner}
+  AWS_SECRET_ACCESS_KEY: ${MINIO_AIRFLOW_PASSWORD:?MINIO_AIRFLOW_PASSWORD obligatoire, à renseigner}
+  NCBI_API_KEY: ${NCBI_API_KEY:-}
+  # Alertes e-mail : les callbacks d'échec (default_args) tournent dans le processus de la tâche.
+  # SmtpNotifier lit la connection `smtp_default`, pas la section [smtp].
+  # Resend en 465 (SSL implicite) : `disable_tls` évite un STARTTLS sur une session déjà chiffrée.
+  AIRFLOW_CONN_SMTP_DEFAULT: '{"conn_type": "smtp", "host": "smtp.resend.com", "port": 465, "login": "resend", "password": "${RESEND_API_KEY:-}", "extra": {"from_email": "${ALERT_FROM:-}", "disable_tls": true, "timeout": 30, "retry_limit": 3}}'
 
 # Secrets du RAG réservés au scheduler, seul service Airflow qui exécute index_rag_documents.
 x-rag-indexer-env: &rag-indexer-env
@@ -285,6 +295,8 @@ services:
     restart: "no"
     environment:
       <<: *airflow-env
+      # Seul service à connaître les mots de passe : il les écrit dans le fichier du gestionnaire.
+      AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:?AIRFLOW_ADMIN_PASSWORD obligatoire, à renseigner}
       AIRFLOW_MONITORING_PASSWORD: ${AIRFLOW_MONITORING_PASSWORD:?AIRFLOW_MONITORING_PASSWORD obligatoire, à renseigner}
     command:
       - bash
@@ -333,7 +345,7 @@ services:
     depends_on: *airflow-after-init
     command: scheduler
     environment:
-      <<: [*airflow-env, *rag-indexer-env]
+      <<: [*airflow-env, *airflow-task-env, *rag-indexer-env]
     networks:
       - genomique-network
       - rag-network
