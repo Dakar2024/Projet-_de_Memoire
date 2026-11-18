@@ -30,11 +30,6 @@ MinIO et l'API restent privés (tunnel SSH ou WireGuard).
 
 ## 2. Pipeline de données
 
-- [ ] **Les tableaux Grafana sous-comptent les tâches** (constaté le 18/11) : chaque série
-      `airflow_ti_finish` apparaît une fois à 1 puis ne bouge plus (labels par DAG, tâche et état), et
-      `increase()` ignore la première valeur d'une série. Sur 15 jours, `increase(airflow_ti_finish)`
-      donne 0 alors que 42 séries existent : le panneau « tâches en échec » afficherait 0 même après un
-      échec. À corriger dans `docker/grafana/dashboards/execution.json`, avec un test sur une série qui naît.
 - [ ] **Index RAG mélangé pendant le run** (≈ 74 min le 10/11, ≈ 10 min attendues en régime normal) :
       choisir entre bandeau « mise à jour en cours » et bascule atomique par génération (recommandée).
 - [ ] **Nom de maladie contenant un `;`** (variant `235216`, « … t(12;21) … ») : la maladie est gardée
@@ -111,3 +106,7 @@ Références : `reference/audit_securite.md`.
 - Pipeline : reclassifications, historique RAG, P19 et typage Silver (14/11), maladies désalignées
   comptées (17/11, `29bc7dd`).
 - `ruff` bloquant depuis le 26/10.
+- Tableau Grafana « exécution » (18/11) : ses quatre panneaux de tâches lisaient des compteurs StatsD
+  nés à 1, que `increase()` ignore (0, `NaN`, `+Inf`), et remis à zéro à chaque redémarrage de
+  `statsd-exporter`. Ils lisent désormais le dernier run de chaque DAG dans la base d'Airflow
+  (`genomics_last_run_*`, `monitoring-exporter`).

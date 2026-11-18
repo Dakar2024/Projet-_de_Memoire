@@ -1,4 +1,4 @@
-"""Exportateur Prometheus : volumes, fraîcheur et espace disque du lac, derniers runs Airflow réussis.
+"""Exportateur Prometheus : volumes, fraîcheur et espace disque du lac, derniers runs Airflow.
 
 La collecte est faite de fonctions pures sur le lac ; `CachedCollector` sert les dernières valeurs
 connues, si bien qu'un lac injoignable ne transforme pas une panne en angle mort.
@@ -11,10 +11,11 @@ import os
 import shutil
 import threading
 import time
+from collections import Counter
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 import polars as pl
 import requests
@@ -32,6 +33,15 @@ log = logging.getLogger(__name__)
 # DAG mensuels surveillés par la règle de silence ; dag_acquisition_sources est manuel.
 PIPELINE_DAG_IDS = tuple(f"dag_genomic_pipeline_{panel}" for panel in PANEL_GENES)
 
+# Dernier run détaillé aussi pour l'acquisition : c'est elle qui échoue quand ClinVar tarde à publier.
+RUN_REPORT_DAG_IDS = ("dag_acquisition_sources", *PIPELINE_DAG_IDS)
+
+# Bien au-delà des 16 tâches d'un DAG de panel : une seule page de l'API suffit.
+_TASK_PAGE_SIZE = 100
+
+# Dernier run d'un DAG (None s'il n'a jamais tourné) et ses instances de tâches, tels que l'API les renvoie.
+LastRun = tuple[dict[str, Any] | None, list[dict[str, Any]]]
+
 _HELP = {
     "genomics_current_variants": "Variants ClinVar courants (is_current) du Silver, par panel",
     "genomics_rag_documents": "Documents RAG du Gold, par panel et type",
@@ -40,6 +50,9 @@ _HELP = {
     "genomics_free_space_bytes": "Espace libre du système de fichiers monté",
     "genomics_total_space_bytes": "Taille du système de fichiers monté",
     "genomics_last_successful_run_timestamp": "Fin du dernier run réussi (secondes Unix, 0 = jamais)",
+    "genomics_last_run_tasks": "Tâches du dernier run, par état (base d'Airflow)",
+    "genomics_last_run_duration_seconds": "Durée du dernier run terminé ; après un rejeu, celle du rejeu",
+    "genomics_last_run_task_duration_seconds": "Durée de chaque tâche terminée du dernier run",
 }
 
 
@@ -137,6 +150,30 @@ def last_successful_runs(last_success: Callable[[str], float], dag_ids: Sequence
     ]
 
 
+def last_run_report(dag_id: str, run: dict[str, Any] | None, task_instances: list[dict[str, Any]]) -> list[Sample]:
+    """Tâches par état et durées du dernier run ; sans durée de run tant qu'il tourne."""
+    if run is None:
+        return []
+    # Une tâche pas encore planifiée a l'état null dans l'API : « none », comme dans l'interface d'Airflow.
+    states = Counter(task["state"] or "none" for task in task_instances)
+    samples = [
+        Sample("genomics_last_run_tasks", {"dag": dag_id, "state": state}, n) for state, n in states.items()
+    ]
+    if run["duration"] is not None:
+        samples.append(Sample("genomics_last_run_duration_seconds", {"dag": dag_id}, run["duration"]))
+    samples += [
+        Sample("genomics_last_run_task_duration_seconds", {"dag": dag_id, "task": task["task_id"]}, task["duration"])
+        for task in task_instances
+        if task["duration"] is not None
+    ]
+    return samples
+
+
+def last_runs(last_run: Callable[[str], LastRun], dag_ids: Sequence[str]) -> list[Sample]:
+    """Rapport du dernier run de chaque DAG ; un DAG jamais lancé ne produit aucune série."""
+    return [sample for dag_id in dag_ids for sample in last_run_report(dag_id, *last_run(dag_id))]
+
+
 class AirflowClient:
     """API REST d'Airflow, avec un compte `viewer` : l'exportateur ne peut rien déclencher."""
 
@@ -154,9 +191,9 @@ class AirflowClient:
         response.raise_for_status()
         return response.json()["access_token"]
 
-    def last_success(self, dag_id: str) -> float:
-        url = f"{self._base_url}/api/v2/dags/{dag_id}/dagRuns"
-        params = {"state": "success", "order_by": "-end_date", "limit": 1}
+    def _get(self, path: str, params: dict[str, Any]) -> dict[str, Any]:
+        """GET authentifié sur l'API v2 ; renouvelle le jeton une fois s'il a expiré."""
+        url = f"{self._base_url}/api/v2/{path}"
         # Un jeton expiré répond 401 : on en redemande un, une seule fois.
         for attempt in range(2):
             if self._token is None:
@@ -168,8 +205,21 @@ class AirflowClient:
                 self._token = None
                 continue
             response.raise_for_status()
-            return parse_last_success(response.json())
+            return response.json()
         raise AssertionError("unreachable")
+
+    def last_success(self, dag_id: str) -> float:
+        payload = self._get(f"dags/{dag_id}/dagRuns", {"state": "success", "order_by": "-end_date", "limit": 1})
+        return parse_last_success(payload)
+
+    def last_run(self, dag_id: str) -> LastRun:
+        """Dernier run quel que soit son état ; trié sur `run_after`, qu'un rejeu manuel ne réécrit pas."""
+        runs = self._get(f"dags/{dag_id}/dagRuns", {"order_by": "-run_after", "limit": 1})["dag_runs"]
+        if not runs:
+            return None, []
+        run = runs[0]
+        tasks = self._get(f"dags/{dag_id}/dagRuns/{run['dag_run_id']}/taskInstances", {"limit": _TASK_PAGE_SIZE})
+        return run, tasks["task_instances"]
 
 
 def collect_metrics(
@@ -177,7 +227,9 @@ def collect_metrics(
     data_paths: Mapping[str, Path],
     today: dt.date,
     last_success: Callable[[str], float],
+    last_run: Callable[[str], LastRun],
     dag_ids: Sequence[str] = PIPELINE_DAG_IDS,
+    report_dag_ids: Sequence[str] = RUN_REPORT_DAG_IDS,
 ) -> Collection:
     """Collecte chaque groupe isolément : une table absente n'empêche pas les autres d'être servis."""
     groups: dict[str, Callable[[], list[Sample]]] = {
@@ -187,6 +239,7 @@ def collect_metrics(
         "partition_ages": lambda: partition_ages(lake_uri, today),
         "disk_space": lambda: disk_space(data_paths),
         "last_successful_runs": lambda: last_successful_runs(last_success, dag_ids),
+        "last_runs": lambda: last_runs(last_run, report_dag_ids),
     }
     collection = Collection()
     for group, collect in groups.items():
@@ -249,6 +302,7 @@ def serve(port: int = 9102, interval_seconds: int = 600) -> None:
     data_paths = {"data": Path(os.environ.get("EXPORTER_DATA_PATH", "/opt/projet/data"))}
     collector = CachedCollector(lambda: collect_metrics(
         os.environ.get("LAKE_URI"), data_paths, dt.datetime.now(dt.UTC).date(), airflow.last_success,
+        airflow.last_run,
     ))
     REGISTRY.register(collector)
     start_http_server(port)

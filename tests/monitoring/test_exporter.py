@@ -13,6 +13,7 @@ from monitoring.exporter import (
     collect_metrics,
     current_variants,
     disk_space,
+    last_run_report,
     last_successful_runs,
     month_reclassifications,
     parse_last_success,
@@ -131,13 +132,53 @@ def test_last_successful_runs_labels_each_dag():
     }
 
 
+def _task(task_id: str, state: str | None, duration: float | None) -> dict:
+    return {"task_id": task_id, "state": state, "duration": duration}
+
+
+def test_last_run_report_counts_tasks_per_state_and_reports_durations():
+    """Lu dans la base d'Airflow : exact, et insensible aux redémarrages de statsd-exporter."""
+    run = {"state": "failed", "duration": 4824.9}
+    tasks = [
+        _task("bronze_to_silver", "success", 11.8),
+        _task("quality_check_silver", "failed", 3.4),
+        _task("silver_to_gold_rag", "upstream_failed", None),
+        _task("notify_run_success", None, None),
+    ]
+
+    samples = _by_labels(last_run_report("dag_genomic_pipeline_brca", run, tasks))
+
+    dag = ("dag", "dag_genomic_pipeline_brca")
+    assert samples[("genomics_last_run_tasks", (dag, ("state", "failed")))] == 1
+    assert samples[("genomics_last_run_tasks", (dag, ("state", "upstream_failed")))] == 1
+    assert samples[("genomics_last_run_tasks", (dag, ("state", "success")))] == 1
+    assert samples[("genomics_last_run_tasks", (dag, ("state", "none")))] == 1
+    assert samples[("genomics_last_run_duration_seconds", (dag,))] == 4824.9
+    assert samples[("genomics_last_run_task_duration_seconds", (dag, ("task", "bronze_to_silver")))] == 11.8
+    assert ("genomics_last_run_task_duration_seconds", (dag, ("task", "silver_to_gold_rag"))) not in samples
+
+
+def test_last_run_report_omits_the_duration_of_a_run_still_running():
+    run = {"state": "running", "duration": None}
+
+    samples = _by_labels(last_run_report("d", run, [_task("t", "running", None)]))
+
+    assert samples == {("genomics_last_run_tasks", (("dag", "d"), ("state", "running"))): 1}
+
+
+def test_last_run_report_is_empty_for_a_dag_that_never_ran():
+    assert last_run_report("d", None, []) == []
+
+
 def test_collect_metrics_records_a_missing_table_without_raising(tmp_path):
     lake = _seed_lake(tmp_path)
     for entry in (tmp_path / "lake" / "gold" / "rag" / "documents").rglob("*"):
         if entry.is_file():
             entry.unlink()
 
-    collection = collect_metrics(lake, {"data": tmp_path}, TODAY, lambda dag_id: 0.0, dag_ids=["d"])
+    collection = collect_metrics(
+        lake, {"data": tmp_path}, TODAY, lambda dag_id: 0.0, lambda dag_id: (None, []), dag_ids=["d"]
+    )
 
     assert set(collection.errors) == {"rag_documents"}
     assert "current_variants" in collection.samples
@@ -223,7 +264,9 @@ class _FakeSession:
         self.calls.append((url, params))
         if headers["Authorization"] == "Bearer t1":
             return _FakeResponse(401, {})
-        return _FakeResponse(200, {"dag_runs": [{"end_date": "2026-10-21T12:00:00Z"}]})
+        if url.endswith("/taskInstances"):
+            return _FakeResponse(200, {"task_instances": [_task("t", "success", 1.0)], "total_entries": 1})
+        return _FakeResponse(200, {"dag_runs": [{"dag_run_id": "r1", "end_date": "2026-10-21T12:00:00Z"}]})
 
 
 def test_airflow_client_queries_the_last_success_and_renews_an_expired_token():
@@ -237,3 +280,17 @@ def test_airflow_client_queries_the_last_success_and_renews_an_expired_token():
     url, params = session.calls[-1]
     assert url == "http://airflow-apiserver:8080/api/v2/dags/dag_genomic_pipeline_brca/dagRuns"
     assert params == {"state": "success", "order_by": "-end_date", "limit": 1}
+
+
+def test_airflow_client_reads_the_latest_run_whatever_its_state_then_its_tasks():
+    """Trié sur `run_after` : un rejeu manuel réécrit les dates de début, pas l'échéance du run."""
+    session = _FakeSession()
+    client = AirflowClient("http://airflow-apiserver:8080", "monitoring", "secret", session=session)
+
+    run, tasks = client.last_run("dag_genomic_pipeline_brca")
+
+    assert run == {"dag_run_id": "r1", "end_date": "2026-10-21T12:00:00Z"}
+    assert tasks == [_task("t", "success", 1.0)]
+    base = "http://airflow-apiserver:8080/api/v2/dags/dag_genomic_pipeline_brca/dagRuns"
+    assert session.calls[-2] == (base, {"order_by": "-run_after", "limit": 1})
+    assert session.calls[-1] == (f"{base}/r1/taskInstances", {"limit": 100})

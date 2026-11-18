@@ -218,8 +218,8 @@
     {
       "id": 26,
       "type": "stat",
-      "title": "Tâches en échec (période)",
-      "description": "",
+      "title": "Tâches en échec (dernier run)",
+      "description": "Lu dans la base d'Airflow par monitoring-exporter (toutes les 10 min) : exact, et insensible aux redémarrages de statsd-exporter. Somme sur les DAG ; une tâche bloquée par un échec en amont compte aussi.",
       "gridPos": {
         "x": 18,
         "y": 0,
@@ -236,7 +236,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(increase(airflow_ti_finish{state=\"failed\"}[$__range])) or vector(0)",
+          "expr": "sum(genomics_last_run_tasks{state=~\"failed|upstream_failed\"}) or vector(0)",
           "legendFormat": "échecs",
           "instant": true,
           "range": false,
@@ -286,8 +286,8 @@
     {
       "id": 28,
       "type": "table",
-      "title": "Durée moyenne des runs réussis (période)",
-      "description": "",
+      "title": "Durée du dernier run",
+      "description": "Lu dans la base d'Airflow par monitoring-exporter (toutes les 10 min) : exact, et insensible aux redémarrages de statsd-exporter. Absente tant que le run tourne. Après un rejeu manuel (clear), les durées sont celles du rejeu.",
       "gridPos": {
         "x": 0,
         "y": 4,
@@ -304,7 +304,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "increase(airflow_dagrun_duration_success_sum[$__range]) / increase(airflow_dagrun_duration_success_count[$__range])",
+          "expr": "genomics_last_run_duration_seconds",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -321,11 +321,14 @@
           "id": "organize",
           "options": {
             "excludeByName": {
-              "Time": true
+              "Time": true,
+              "__name__": true,
+              "job": true,
+              "instance": true
             },
             "renameByName": {
-              "dag_id": "DAG",
-              "Value": "durée moyenne"
+              "dag": "DAG",
+              "Value": "durée"
             }
           }
         }
@@ -340,7 +343,7 @@
         "showHeader": true,
         "sortBy": [
           {
-            "displayName": "durée moyenne",
+            "displayName": "durée",
             "desc": true
           }
         ]
@@ -349,8 +352,8 @@
     {
       "id": 30,
       "type": "table",
-      "title": "Issue des tâches (période)",
-      "description": "",
+      "title": "Issue des tâches (dernier run)",
+      "description": "Lu dans la base d'Airflow par monitoring-exporter (toutes les 10 min) : exact, et insensible aux redémarrages de statsd-exporter. ",
       "gridPos": {
         "x": 12,
         "y": 4,
@@ -367,7 +370,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (dag_id, state) (increase(airflow_ti_finish[$__range])) > 0",
+          "expr": "genomics_last_run_tasks",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -384,10 +387,13 @@
           "id": "organize",
           "options": {
             "excludeByName": {
-              "Time": true
+              "Time": true,
+              "__name__": true,
+              "job": true,
+              "instance": true
             },
             "renameByName": {
-              "dag_id": "DAG",
+              "dag": "DAG",
               "state": "état",
               "Value": "tâches"
             }
@@ -413,8 +419,8 @@
     {
       "id": 32,
       "type": "table",
-      "title": "Durée moyenne par tâche (période)",
-      "description": "Les conversions lourdes passent une à une par le pool conversion_lourde.",
+      "title": "Durée par tâche (dernier run)",
+      "description": "Lu dans la base d'Airflow par monitoring-exporter (toutes les 10 min) : exact, et insensible aux redémarrages de statsd-exporter. Les conversions lourdes passent une à une par le pool conversion_lourde. Après un rejeu manuel (clear), les durées sont celles du rejeu.",
       "gridPos": {
         "x": 0,
         "y": 11,
@@ -431,7 +437,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "increase(airflow_task_duration_sum[$__range]) / increase(airflow_task_duration_count[$__range])",
+          "expr": "genomics_last_run_task_duration_seconds",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -448,12 +454,15 @@
           "id": "organize",
           "options": {
             "excludeByName": {
-              "Time": true
+              "Time": true,
+              "__name__": true,
+              "job": true,
+              "instance": true
             },
             "renameByName": {
-              "dag_id": "DAG",
-              "task_id": "tâche",
-              "Value": "durée moyenne"
+              "dag": "DAG",
+              "task": "tâche",
+              "Value": "durée"
             }
           }
         }
@@ -468,7 +477,7 @@
         "showHeader": true,
         "sortBy": [
           {
-            "displayName": "durée moyenne",
+            "displayName": "durée",
             "desc": true
           }
         ]
