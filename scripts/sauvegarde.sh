@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Sauvegarde le lac MinIO, la base Airflow et la base vectorielle du RAG ; chaque dump est relu.
+# Sauvegarde le lac MinIO, la base Airflow, la base vectorielle du RAG et les modèles ; chaque dump est relu.
 # Usage (racine du dépôt, stack démarrée) : ./scripts/sauvegarde.sh
+# Copie hors machine : COPIE_EXTERNE=/mnt/e/sauvegardes ou COPIE_EXTERNE=utilisateur@hote:/chemin (rsync).
 # Cron hebdomadaire : 0 3 * * 0 cd /chemin/du/depot && ./scripts/sauvegarde.sh >> ~/sauvegarde.log 2>&1
 set -euo pipefail
 umask 077  # copies lisibles par le seul propriétaire
@@ -42,11 +43,23 @@ docker run --rm \
   --user "$(id -u):$(id -g)" \
   --security-opt no-new-privileges:true \
   --entrypoint sh \
-  -e MC_HOST_lac="http://${MINIO_ROOT_USER}:${MINIO_ROOT_PASSWORD}@minio:9000" \
+  -e MC_HOST_lac="http://${MINIO_BACKUP_USER}:${MINIO_BACKUP_PASSWORD}@minio:9000" \
   -v "${CIBLE}:/sauvegarde" \
   genomique/minio-mc:RELEASE.2025-08-13T08-35-41Z \
   -c 'for b in raw bronze silver gold; do mc --config-dir /tmp/mc mirror --quiet --overwrite "lac/$b" "/sauvegarde/$b" > /dev/null || exit 1; done'
+
+echo "== modèles d'embedding (sans eux, l'index existant est inutilisable)"
+cp -a data/models "${CIBLE}/models"
 echo "   $(du -sh "${CIBLE}" | cut -f1) au total"
+
+# C: et D: sont deux partitions du même SSD : seule une copie sur un autre support survit à sa panne.
+if [ -n "${COPIE_EXTERNE:-}" ]; then
+  echo "== copie hors machine vers ${COPIE_EXTERNE}"
+  # Sans --delete : une copie locale corrompue ou effacée ne se propage pas ; rotation gérée à part.
+  rsync -a "${CIBLE}" "${COPIE_EXTERNE}/"
+else
+  echo "   attention : aucune copie hors machine (COPIE_EXTERNE vide)" >&2
+fi
 
 echo "== rotation : on garde les ${COPIES_CONSERVEES} dernières"
 ls -1d "${DESTINATION}"/*/ 2>/dev/null | sort -r | tail -n "+$((COPIES_CONSERVEES + 1))" | while read -r ancienne; do

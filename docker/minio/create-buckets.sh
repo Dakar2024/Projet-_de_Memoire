@@ -92,3 +92,9 @@ mc admin policy create local monitoring-lake-read /tmp/monitoring-lake-read.json
 mc admin user add local "$MINIO_EXPORTER_USER" "$MINIO_EXPORTER_PASSWORD"
 mc admin policy attach local monitoring-lake-read --user "$MINIO_EXPORTER_USER" || true
 echo "compte de service ${MINIO_EXPORTER_USER} pret (politique monitoring-lake-read)"
+
+# Sauvegarde : même politique de lecture, compte distinct ; une rotation de l'un ne casse pas l'autre,
+# et le journal d'accès dit qui a lu.
+mc admin user add local "$MINIO_BACKUP_USER" "$MINIO_BACKUP_PASSWORD"
+mc admin policy attach local monitoring-lake-read --user "$MINIO_BACKUP_USER" || true
+echo "compte de service ${MINIO_BACKUP_USER} pret (politique monitoring-lake-read)"

@@ -280,6 +280,8 @@ services:
       MINIO_AIRFLOW_PASSWORD: ${MINIO_AIRFLOW_PASSWORD:?MINIO_AIRFLOW_PASSWORD obligatoire, à renseigner}
       MINIO_EXPORTER_USER: ${MINIO_EXPORTER_USER:?MINIO_EXPORTER_USER obligatoire, à renseigner}
       MINIO_EXPORTER_PASSWORD: ${MINIO_EXPORTER_PASSWORD:?MINIO_EXPORTER_PASSWORD obligatoire, à renseigner}
+      MINIO_BACKUP_USER: ${MINIO_BACKUP_USER:?MINIO_BACKUP_USER obligatoire, à renseigner}
+      MINIO_BACKUP_PASSWORD: ${MINIO_BACKUP_PASSWORD:?MINIO_BACKUP_PASSWORD obligatoire, à renseigner}
     entrypoint: ["/bin/sh", "/scripts/create-buckets.sh"]
     volumes:
       - ./docker/minio/create-buckets.sh:/scripts/create-buckets.sh:ro
