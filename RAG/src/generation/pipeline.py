@@ -156,7 +156,7 @@ class QuestionPipeline:
         status = {"database": False, "embeddings": False, "index": False}
         try:
             with psycopg.connect(services.pg_conninfo, connect_timeout=5) as conn:
-                row = conn.execute("SELECT EXISTS (SELECT 1 FROM rag_documents WHERE panel = ANY(%s::text[]))",
+                row = conn.execute("SELECT EXISTS (SELECT 1 FROM rag_documents_live WHERE panel = ANY(%s::text[]))",
                                    (list(PANELS),)).fetchone()
             status["database"] = True
             status["index"] = bool(row and row[0])

@@ -275,7 +275,7 @@ def test_the_index_task_returns_its_report_for_the_success_email(dag, monkeypatc
     monkeypatch.setattr(indexer, "run_index", lambda panel: IndexReport(panel, 1, 2, 3, 0.99))
 
     assert task_callable(dag, "index_rag_documents")() == {
-        "panel": "brca", "deleted": 1, "embedded": 2, "unchanged": 3, "canary_cosine": 0.99,
+        "panel": "brca", "deleted": 1, "embedded": 2, "unchanged": 3, "canary_cosine": 0.99, "generation": None,
     }
 
 

@@ -1,4 +1,4 @@
-"""Indexation d'un panel, `gold/rag/documents` → `rag_documents` : tous les refus avant la première écriture."""
+"""Indexation d'un panel, `gold/rag/documents` → `rag_documents` : nouvelle génération publiée d'un bloc, refus avant écriture."""
 from __future__ import annotations
 
 import logging
@@ -36,6 +36,8 @@ class IndexReport:
     embedded: int
     unchanged: int
     canary_cosine: float
+    # Génération publiée par ce run ; None si l'index servi était déjà égal au Gold.
+    generation: int | None = None
 
 
 def index_documents(
@@ -82,11 +84,13 @@ def _synchronise(
     canary: Canary,
     force_deletions: bool,
 ) -> IndexReport:
-    """Aligne l'index du panel sur le Gold, verrou déjà pris, et vérifie l'égalité finale."""
+    """Construit la génération suivante à côté de celle servie, vérifie son égalité au Gold, puis la publie."""
     fingerprint = config.embedding.fingerprint
     cosine = verify_canary(client, canary, fingerprint, config.embedding.canary_min_cosine)
     gold = dict(zip(documents["doc_id"].to_list(), documents["chunk_id"].to_list(), strict=True))
-    indexed = store.indexed_state(panel)
+    # Les lignes d'une tentative échouée restent dans la génération en cours : la relance ne refait que le reste.
+    generation = store.published_generation(panel) + 1
+    indexed = store.indexed_state(panel, generation)
     plan = plan_sync(gold, indexed, fingerprint)
     check_deletion_guard(plan, len(gold), len(indexed), config.index.max_delete_ratio, force_deletions)
 
@@ -98,15 +102,15 @@ def _synchronise(
     log.info("panel %s : %d à vectoriser, %d à supprimer, %d inchangés (canari %.6f)",
              panel, len(plan.to_embed), len(plan.to_delete), plan.unchanged, cosine)
 
-    store.delete(panel, plan.to_delete)
+    store.retire(panel, [*plan.to_delete, *plan.to_embed], generation)
     batches = todo.iter_slices(config.embedding.batch_size)
     for number, batch in enumerate(batches, start=1):
-        store.upsert(panel, batch.to_dicts(), client.embed(batch["text"].to_list()), fingerprint)
+        store.insert(panel, batch.to_dicts(), client.embed(batch["text"].to_list()), fingerprint, generation)
         if number % _PROGRESS_EVERY == 0:
             log.info("panel %s : %d documents vectorisés", panel, min(number * config.embedding.batch_size, todo.height))
 
     expected = {doc_id: (chunk, fingerprint) for doc_id, chunk in gold.items()}
-    actual = store.indexed_state(panel)
+    actual = store.indexed_state(panel, generation)
     if actual != expected:
         missing = sorted(set(expected) - set(actual))
         extra = sorted(set(actual) - set(expected))
@@ -115,7 +119,11 @@ def _synchronise(
             f"index ≠ Gold pour {panel} : {len(missing)} manquants {missing[:5]}, "
             f"{len(extra)} en trop {extra[:5]}, {len(stale)} périmés {stale[:5]}"
         )
-    return IndexReport(panel, len(plan.to_delete), len(plan.to_embed), plan.unchanged, cosine)
+    published = generation if store.has_pending(panel, generation) else None
+    if published is not None:
+        store.publish(panel, published)
+        log.info("panel %s : génération %d publiée", panel, published)
+    return IndexReport(panel, len(plan.to_delete), len(plan.to_embed), plan.unchanged, cosine, published)
 
 
 def run_index(panel: str, lake_uri: str | None = None, force_deletions: bool = False) -> IndexReport:

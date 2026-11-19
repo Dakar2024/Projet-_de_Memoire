@@ -16,23 +16,26 @@ empreintes_airflow() {  # date de création du dump (« ; Archive created at » 
   )
 }
 
-# Base vectorielle : contenu, vecteurs, index, droits et un vrai calcul de voisinage.
+# Base vectorielle : contenu de toutes les générations, pointeurs publiés, index, droits et un vrai calcul de voisinage.
+# Tri par (doc_id, generation_from) : un document a plusieurs versions pendant et après une indexation.
 empreintes_rag() {
   NOMS=(
     "documents et modèles d'embedding"
-    "empreinte des identifiants (doc_id, chunk_id)"
+    "empreinte des identifiants (doc_id, chunk_id, générations)"
     "empreinte des vecteurs"
+    "générations publiées"
     "index"
     "droits de rag_reader et rag_indexer"
-    "10 plus proches voisins (recherche exacte)"
+    "10 plus proches voisins servis (recherche exacte)"
   )
   SQL=(
     "SELECT count(*) || ' documents, ' || count(DISTINCT embedding_model) || ' modèle(s) : ' || string_agg(DISTINCT embedding_model, ', ') FROM rag_documents"
-    "SELECT md5(string_agg(doc_id || ':' || chunk_id, ',' ORDER BY doc_id)) FROM rag_documents"
-    "SELECT md5(string_agg(md5(embedding::text), '' ORDER BY doc_id)) FROM rag_documents"
+    "SELECT md5(string_agg(doc_id || ':' || chunk_id || ':' || generation_from || ':' || coalesce(generation_to::text, '-'), ',' ORDER BY doc_id, generation_from)) FROM rag_documents"
+    "SELECT md5(string_agg(md5(embedding::text), '' ORDER BY doc_id, generation_from)) FROM rag_documents"
+    "SELECT string_agg(panel || '=' || published, ', ' ORDER BY panel) FROM rag_index_generation"
     "SELECT string_agg(indexname, ', ' ORDER BY indexname) FROM pg_indexes WHERE tablename = 'rag_documents'"
-    "SELECT 'lecteur lit=' || has_table_privilege('rag_reader', 'rag_documents', 'SELECT') || ' écrit=' || has_table_privilege('rag_reader', 'rag_documents', 'INSERT') || ' ; indexeur écrit=' || has_table_privilege('rag_indexer', 'rag_documents', 'INSERT')"
-    "SET enable_indexscan = off; SELECT string_agg(doc_id, ',') FROM (SELECT doc_id FROM rag_documents ORDER BY embedding <=> (SELECT embedding FROM rag_documents ORDER BY doc_id LIMIT 1), doc_id LIMIT 10) t"
+    "SELECT 'lecteur lit vue=' || has_table_privilege('rag_reader', 'rag_documents_live', 'SELECT') || ' table=' || has_table_privilege('rag_reader', 'rag_documents', 'SELECT') || ' écrit=' || has_table_privilege('rag_reader', 'rag_documents', 'INSERT') || ' ; indexeur écrit=' || has_table_privilege('rag_indexer', 'rag_documents', 'INSERT') || ' publie=' || has_table_privilege('rag_indexer', 'rag_index_generation', 'UPDATE')"
+    "SET enable_indexscan = off; SELECT string_agg(doc_id, ',') FROM (SELECT doc_id FROM rag_documents_live ORDER BY embedding <=> (SELECT embedding FROM rag_documents_live ORDER BY doc_id LIMIT 1), doc_id LIMIT 10) t"
   )
 }
 

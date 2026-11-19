@@ -278,7 +278,7 @@ class PgSearchStore:
         """Renvoie les libellés de signification présents dans l'index (mis en cache)."""
         if self._known is None:
             rows = self._timed(
-                "SELECT DISTINCT clinical_significance FROM rag_documents "
+                "SELECT DISTINCT clinical_significance FROM rag_documents_live "
                 "WHERE clinical_significance IS NOT NULL AND panel = ANY(%s::text[])", (list(PANELS),)
             )
             self._known = tuple(sorted(row[0] for row in rows))
@@ -286,20 +286,20 @@ class PgSearchStore:
 
     def index_models(self) -> tuple[str, ...]:
         """Renvoie les modèles d'embedding présents dans l'index."""
-        rows = self._timed("SELECT DISTINCT embedding_model FROM rag_documents "
+        rows = self._timed("SELECT DISTINCT embedding_model FROM rag_documents_live "
                            "WHERE panel = ANY(%s::text[])", (list(PANELS),))
         return tuple(sorted(row[0] for row in rows))
 
     def doc_ids_sha256(self) -> str:
         """Calcule l'empreinte des documents indexés des panels (panel de test exclu)."""
-        rows = self._timed("SELECT doc_id FROM rag_documents WHERE panel = ANY(%s::text[])", (list(PANELS),))
+        rows = self._timed("SELECT doc_id FROM rag_documents_live WHERE panel = ANY(%s::text[])", (list(PANELS),))
         return doc_ids_sha256(row[0] for row in rows)
 
     def exact_matches(self, *, rs, hgvs_c, hgvs_p, genes, query_vector, limit):
         """Cherche les variants par rs ou HGVS exacts, filtrés par gène."""
         sql = f"""
             SELECT {', '.join(_COLUMNS)}, 1 - (embedding <=> %(q)s) AS similarity
-            FROM rag_documents
+            FROM rag_documents_live
             WHERE panel = ANY(%(panels)s::text[]) AND doc_type = 'variant'
               AND (rs_dbsnp = ANY(%(rs)s::bigint[]) OR hgvs_c = ANY(%(c)s::text[]) OR hgvs_p = ANY(%(p)s::text[]))
               AND (cardinality(%(genes)s::text[]) = 0 OR gene_symbol = ANY(%(genes)s::text[]))
@@ -312,7 +312,7 @@ class PgSearchStore:
         """Cherche les documents les plus proches, filtrés par gène et signification."""
         sql = f"""
             SELECT {', '.join(_COLUMNS)}, 1 - (embedding <=> %(q)s) AS similarity
-            FROM rag_documents
+            FROM rag_documents_live
             WHERE panel = ANY(%(panels)s::text[])
               AND (cardinality(%(genes)s::text[]) = 0 OR gene_symbol = ANY(%(genes)s::text[]))
               AND (cardinality(%(sig)s::text[]) = 0 OR clinical_significance = ANY(%(sig)s::text[]))

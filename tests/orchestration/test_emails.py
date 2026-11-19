@@ -1,3 +1,4 @@
+import dataclasses
 import datetime as dt
 
 from markupsafe import escape
@@ -175,7 +176,7 @@ SUCCESS = RunSuccess(
     ended=dt.datetime(2026, 11, 10, 6, 29, 9, tzinfo=dt.UTC),
     critical_path=489.0,
     clear_number=0,
-    index={"embedded": 12, "deleted": 3, "unchanged": 93612},
+    index={"embedded": 12, "deleted": 3, "unchanged": 93612, "generation": 4},
     longest=[("ingest_medgen", 260.4), ("bronze_to_silver", 8.2)],
     run_url="http://localhost:8080/dags/dag_genomic_pipeline_brca/runs/asset_triggered__2026-11-10T06%3A21%3A00",
 )
@@ -198,6 +199,7 @@ def test_success_reports_the_rag_index_and_the_longest_tasks():
     text = success_email(SUCCESS).text
 
     assert "12 vectorisés, 3 supprimés, 93 612 inchangés" in text
+    assert "génération 4 publiée" in text
     assert "ingest_medgen" in text and "4 min 20 s" in text
 
 
@@ -263,3 +265,17 @@ def test_success_hides_a_wait_shorter_than_a_minute():
     run = RunSuccess(**{**SUCCESS.__dict__, "critical_path": 489.0 - 59})
 
     assert "d'attente d'un créneau libre" not in success_email(run).text
+
+
+def test_success_says_when_the_served_index_did_not_change():
+    """Rejeu sans écart avec le Gold : aucune génération, l'index servi reste celui d'avant."""
+    index = {"embedded": 0, "deleted": 0, "unchanged": 93615, "generation": None}
+
+    assert "index servi inchangé" in success_email(dataclasses.replace(SUCCESS, index=index)).text
+
+
+def test_success_accepts_a_report_written_before_generations():
+    """Relance d'un run antérieur au 19/11/2026 : son bilan XCom n'a pas de clé `generation`."""
+    index = {"embedded": 1, "deleted": 0, "unchanged": 2}
+
+    assert "1 vectorisés, 0 supprimés, 2 inchangés." in success_email(dataclasses.replace(SUCCESS, index=index)).text

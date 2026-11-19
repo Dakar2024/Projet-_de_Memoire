@@ -55,8 +55,10 @@ def test_indexer_keeps_its_write_rights_after_hardening(indexer):
     vector = "[" + ",".join(["0"] * 767 + ["1"]) + "]"
     with indexer.transaction(force_rollback=True):
         indexer.execute(
-            "INSERT INTO rag_documents (panel, doc_id, chunk_id, doc_type, text, embedding, embedding_model) "
-            "VALUES (%s, 'd1', 'c1', 'variant', 't', %s::vector, 'm')", (TEST_PANEL, vector))
+            "INSERT INTO rag_documents (panel, doc_id, chunk_id, doc_type, text, embedding, embedding_model, "
+            "generation_from) VALUES (%s, 'd1', 'c1', 'variant', 't', %s::vector, 'm', 1)", (TEST_PANEL, vector))
+        indexer.execute("INSERT INTO rag_index_generation (panel, published) VALUES (%s, 1)", (TEST_PANEL,))
+        indexer.execute("UPDATE rag_index_generation SET published = 2 WHERE panel = %s", (TEST_PANEL,))
         indexer.execute("UPDATE rag_documents SET text = 'u' WHERE panel = %s", (TEST_PANEL,))
         assert indexer.execute("SELECT text FROM rag_documents WHERE panel = %s", (TEST_PANEL,)).fetchone() == ("u",)
         assert indexer.execute("DELETE FROM rag_documents WHERE panel = %s", (TEST_PANEL,)).rowcount == 1

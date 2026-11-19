@@ -24,8 +24,11 @@ gold/rag/documents (MinIO, Delta)
         ▼
 RAG/src/ingestion/indexer.py ── canari ──► rag-embeddings (TEI, /embed, /tokenize)
         │
-        ▼  une transaction par lot de 32
+        ▼  génération suivante construite à côté (une transaction par lot de 32), puis publiée d'un bloc
 rag-postgres : table rag_documents (vector(768), index HNSW cosinus)
+        │  vue rag_documents_live : la génération publiée de chaque panel, seule lue par l'API
+        ▼
+rag-search / rag-api (rag_reader)
 ```
 
 | Service | Rôle | Exposition |
@@ -43,8 +46,8 @@ Comptes PostgreSQL :
 | Compte | Utilisé par | Droits |
 |---|---|---|
 | `rag_owner` | `rag-postgres-init` | superutilisateur d'amorçage créé par l'image PostgreSQL, propriétaire du schéma |
-| `rag_indexer` | Airflow | lecture et écriture de `rag_documents` uniquement |
-| `rag_reader` | API de E2 | lecture seule |
+| `rag_indexer` | Airflow | lecture et écriture de `rag_documents`, publication dans `rag_index_generation` |
+| `rag_reader` | API de E2 | lecture seule de la vue `rag_documents_live`, pas de la table |
 
 **Le Gold est la source de vérité.** La base vectorielle se reconstruit entièrement depuis
 lui : environ 9 minutes sur GPU, environ 4 heures sur CPU (§6).
@@ -144,12 +147,45 @@ CPU.
 | Un document dépasse 512 tokens | échec définitif, avec la liste des `doc_id` |
 | Gold vide pour le panel | refus d'écrire, même forcé |
 | Plus de 5 % de l'index à supprimer | refus d'écrire (voir ci-dessous) |
-| Index différent du Gold après écriture | échec, avec le détail de l'écart |
+| Index différent du Gold après écriture | échec, avec le détail de l'écart ; rien n'est publié |
 | Service d'embedding injoignable | relances Airflow ; la reprise ne refait que le reste |
+
+Dans tous ces cas, l'API continue de servir la génération précédente, entière.
 
 **Retrait massif légitime.** Si un mois retire réellement plus de 5 % des variants d'un panel,
 vérifier d'abord le Gold, puis relancer à la main avec
 `run_index(panel, force_deletions=True)`.
+
+### Générations : bascule atomique et retour arrière
+
+Décision, règles fixées avant la mesure et résultats (dont la régression de latence trouvée et corrigée) :
+`reference/bascule_index_rag.md`. Déployée le 19/11/2026.
+
+Chaque ligne de `rag_documents` vaut de la génération `generation_from` à `generation_to` exclue
+(`NULL` : toujours valide). `rag_index_generation` donne la génération publiée de chaque panel, et
+l'API ne lit que la vue `rag_documents_live`. Une indexation construit la génération suivante à côté
+de celle servie : elle retire les documents supprimés ou modifiés (`generation_to`), insère les
+nouvelles versions, vérifie l'égalité au Gold, puis publie en une transaction. Avant cette bascule,
+l'API ne voit rien de la nouvelle génération, même après un échec.
+
+- **Reprise** : les lignes d'une tentative échouée restent dans la génération en cours ; la relance
+  ne refait que le reste.
+- **Rejeu sans écart** : aucune génération n'est créée ; l'e-mail de succès dit « index servi inchangé ».
+- **Purge** : à chaque publication, seules la génération servie et la précédente sont gardées.
+- **Changement de modèle** : l'ancien modèle reste servi jusqu'à la bascule ; la table contient les
+  deux jeux de vecteurs le temps de la réindexation.
+
+**Revenir à la génération précédente** (après une publication fautive, avant le run suivant), avec
+le compte propriétaire :
+
+```bash
+docker compose --env-file .env exec rag-postgres psql -U rag_owner -d rag -c \
+  "UPDATE rag_index_generation SET published = published - 1 WHERE panel = 'brca' AND published > 1"
+```
+
+L'API lit l'ancienne génération dès la requête suivante. Un seul pas en arrière est possible :
+les générations plus anciennes sont purgées. Le run suivant repart de là : il traite
+les lignes de la génération écartée comme une tentative inachevée et les aligne sur le Gold du mois.
 
 ## 5. Changer de modèle
 
@@ -158,7 +194,7 @@ vérifier d'abord le Gold, puis relancer à la main avec
    `RAG/config.yaml`.
 3. Redémarrer `rag-embeddings`, puis régénérer `RAG/canari.json`.
 4. Indexer. Tous les documents sont recalculés automatiquement, puisque l'empreinte a changé :
-   des vecteurs issus de deux modèles ne cohabitent jamais dans l'index.
+   des vecteurs issus de deux modèles ne cohabitent jamais dans la génération servie.
 
 ## 6. Mesures de référence (4 octobre 2026, i9-10885H, Quadro RTX 3000)
 
@@ -180,7 +216,8 @@ pytest tests_airflow -q   # structure des DAGs, dont la tâche index_rag_documen
 ```
 
 Tests d'intégration contre le vrai `rag-postgres` : schéma, droits de chaque compte, écriture
-tout-ou-rien, verrou. Ils se lancent depuis un conteneur du réseau interne, et seulement sur ce
+tout-ou-rien, verrou, générations (dont une indexation réelle interrompue : l'API lit l'index
+précédent jusqu'à la bascule). Ils se lancent depuis un conteneur du réseau interne, et seulement sur ce
 fichier : les autres tests du RAG demandent `responses`, une dépendance de développement
 absente de l'image Airflow. `-e RAG_READER_PASSWORD`, sans valeur, reprend la variable
 exportée dans le shell : le secret n'apparaît pas dans les arguments du processus de l'hôte.

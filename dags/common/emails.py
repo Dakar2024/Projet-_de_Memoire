@@ -210,6 +210,15 @@ def _thousands(number: int) -> str:
     return f"{number:,}".replace(",", " ")
 
 
+def _generation_sentence(index: dict) -> str:
+    """Dit quelle génération de l'index est servie ; rien pour un bilan antérieur aux générations (sans la clé)."""
+    if "generation" not in index:
+        return ""
+    if index["generation"] is None:
+        return " Aucun écart avec le Gold : index servi inchangé."
+    return f" Bascule faite : génération {index['generation']} publiée."
+
+
 def success_email(success: RunSuccess) -> Email:
     """Succès d'un run de panel : mois traité, durée, relance éventuelle, index RAG et tâches longues."""
     month = f"{success.month[5:7]}/{success.month[:4]}"
@@ -231,7 +240,7 @@ def success_email(success: RunSuccess) -> Email:
         paragraphs.append(
             f"Index RAG : {_thousands(success.index['embedded'])} vectorisés, "
             f"{_thousands(success.index['deleted'])} supprimés, "
-            f"{_thousands(success.index['unchanged'])} inchangés."
+            f"{_thousands(success.index['unchanged'])} inchangés.{_generation_sentence(success.index)}"
         )
     rows = [
         _Row(task_id, "OK", _duration(seconds), _STATUS_COLOR[Status.OK])

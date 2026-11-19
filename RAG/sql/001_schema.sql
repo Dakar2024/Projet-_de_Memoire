@@ -58,8 +58,53 @@ CREATE TABLE IF NOT EXISTS rag_documents (
     embedding             vector(768) NOT NULL,
     embedding_model       text        NOT NULL,
     indexed_at            timestamptz NOT NULL DEFAULT now(),
-    PRIMARY KEY (panel, doc_id)
+    generation_from       integer     NOT NULL,
+    generation_to         integer,
+    PRIMARY KEY (panel, doc_id, generation_from),
+    CONSTRAINT rag_documents_generation_order CHECK (generation_to IS NULL OR generation_to > generation_from)
 );
+
+-- Migration des bases antérieures aux générations (19/11/2026) : les lignes existantes forment la génération 1,
+-- publiée telle quelle. Le pointeur n'est amorcé qu'à la création de sa table : amorcé à chaque démarrage, il
+-- publierait la génération incomplète d'un premier run échoué.
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                   WHERE table_name = 'rag_documents' AND column_name = 'generation_from') THEN
+        ALTER TABLE rag_documents ADD COLUMN generation_from integer NOT NULL DEFAULT 1;
+        ALTER TABLE rag_documents ALTER COLUMN generation_from DROP DEFAULT;
+        ALTER TABLE rag_documents ADD COLUMN generation_to integer;
+        ALTER TABLE rag_documents
+            DROP CONSTRAINT rag_documents_pkey,
+            ADD PRIMARY KEY (panel, doc_id, generation_from),
+            ADD CONSTRAINT rag_documents_generation_order
+                CHECK (generation_to IS NULL OR generation_to > generation_from);
+    END IF;
+    IF to_regclass('rag_index_generation') IS NULL THEN
+        CREATE TABLE rag_index_generation (
+            panel     text    PRIMARY KEY,
+            published integer NOT NULL CHECK (published > 0)
+        );
+        INSERT INTO rag_index_generation (panel, published) SELECT DISTINCT panel, 1 FROM rag_documents;
+    END IF;
+END
+$$;
+
+-- Au plus une version courante par document : un retrait oublié avant insertion échoue au lieu de dupliquer.
+CREATE UNIQUE INDEX IF NOT EXISTS rag_documents_current
+    ON rag_documents (panel, doc_id) WHERE generation_to IS NULL;
+
+-- Seule lecture de l'API : la génération publiée de chaque panel, jamais celle en construction.
+-- Pointeurs lus par une sous-requête non corrélée, évaluée une fois : une jointure (ou un CTE) rend le parcours
+-- exact non parallèle, 2,0 s au lieu de 0,83 s mesurés le 19/11/2026 ; un panel sans pointeur reste invisible.
+CREATE OR REPLACE VIEW rag_documents_live AS
+SELECT d.panel, d.doc_id, d.chunk_id, d.doc_type, d.text, d.gene_symbol, d.clinical_significance,
+       d.review_status, d.rs_dbsnp, d.hgvs_c, d.hgvs_p, d.clinvar_variation_id, d.clinvar_url,
+       d.source_version, d.collected_at, d.embedding, d.embedding_model, d.indexed_at
+FROM rag_documents d
+WHERE d.generation_from <= ((SELECT jsonb_object_agg(panel, published) FROM rag_index_generation) ->> d.panel)::integer
+  AND (d.generation_to IS NULL
+       OR d.generation_to > ((SELECT jsonb_object_agg(panel, published) FROM rag_index_generation) ->> d.panel)::integer);
 
 CREATE INDEX IF NOT EXISTS rag_documents_embedding_hnsw
     ON rag_documents USING hnsw (embedding vector_cosine_ops);
@@ -71,7 +116,9 @@ CREATE INDEX IF NOT EXISTS rag_documents_hgvs_p ON rag_documents (hgvs_p);
 
 -- Une seule transaction : les droits ne disparaissent jamais pendant un redémarrage.
 BEGIN;
-REVOKE ALL ON rag_documents FROM PUBLIC, rag_indexer, rag_reader;
+REVOKE ALL ON rag_documents, rag_index_generation, rag_documents_live FROM PUBLIC, rag_indexer, rag_reader;
 GRANT SELECT, INSERT, UPDATE, DELETE ON rag_documents TO rag_indexer;
-GRANT SELECT ON rag_documents TO rag_reader;
+GRANT SELECT, INSERT, UPDATE ON rag_index_generation TO rag_indexer;
+-- rag_reader ne lit que la vue : une génération non publiée lui reste invisible.
+GRANT SELECT ON rag_documents_live TO rag_reader;
 COMMIT;
