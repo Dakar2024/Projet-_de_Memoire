@@ -4,7 +4,7 @@ Ce qui n'est pas encore fait. Les audits complets sont dans `reference/audit_sec
 `reference/audit_production.md` et `reference/audit_devops_compose.md` ; ce qui est livré se lit dans
 `CLAUDE.md` et les rapports de `reference/`.
 
-**Dernière vérification :** 18 novembre 2026, chaque ligne confrontée à l'état réel du dépôt, du lac
+**Dernière vérification :** 19 novembre 2026, chaque ligne confrontée à l'état réel du dépôt, du lac
 et de Prometheus.
 
 ---
@@ -30,15 +30,17 @@ MinIO et l'API restent privés (tunnel SSH ou WireGuard).
 
 ## 2. Pipeline de données
 
-- [ ] **Index RAG mélangé pendant le run** (≈ 74 min le 10/11, ≈ 10 min attendues en régime normal) :
-      choisir entre bandeau « mise à jour en cours » et bascule atomique par génération (recommandée).
+- [ ] **Bascule atomique de l'index RAG : preuve au run du 10/12** (déployée le 19/11, R1 à R4 tenues,
+      `reference/bascule_index_rag.md`) : vérifier dans l'e-mail de succès « génération 2 publiée » pour
+      chaque panel, et que l'API a répondu pendant l'indexation.
 - [ ] **Nom de maladie contenant un `;`** (variant `235216`, « … t(12;21) … ») : la maladie est gardée
       sans nom, et journalisée depuis le 17/11. Corriger le découpage seulement si les cas se multiplient.
+      Cas voisin, compté dans la même statistique : si le nombre de groupes `|` diffère entre noms et
+      identifiants, le variant perd **toutes** ses maladies (filtre de `_build_clinvar_variant_disease`) ;
+      0 cas en novembre.
 
 ## 3. Qualité et CI
 
-- [ ] **pyright du RAG** : 81 erreurs, informatif en CI. Le pipeline (`src`, `dags`, `scripts`, `docker`,
-      `tests`, `tests_airflow`) est bloquant depuis le 18/11 ; `apps/` a son propre `make lint`.
 - [ ] **Image Airflow : 19 failles critiques corrigeables** (paquets Debian de l'image de base) : épingler une
       image de base récente par empreinte (B1/B2 de l'audit DevOps), reconstruire, recette, puis passer
       `airflow` en `blocking: true` dans le job `images` de la CI. Détail : `reference/scan_images.md`.
@@ -100,6 +102,13 @@ Références : `reference/audit_securite.md`.
       le sont).
 
 ## Fait depuis la vérification du 16/10
+
+- Bascule atomique de l'index RAG déployée (19/11) : sauvegarde, migration (2,4 s), R3 89/89 questions
+  identiques, R4 p95 +2,3 % après correction d'une régression de +126 % (vue non parallélisée), 31 tests
+  d'intégration verts sur la pile, restauration conforme. Détail : `reference/bascule_index_rag.md`.
+- pyright bloquant en CI sur le RAG aussi (19/11) : 78 erreurs → 0, sans changement de comportement.
+- `explode` de Polars avec `empty_as_null=True` explicite (19/11) : comportement actuel figé avant Polars 2.0,
+  qui changera la valeur par défaut.
 
 - Monitoring au run du 10/11 : les métriques de tâches existent (40 séries `airflow_task_duration`).
   Pic du scheduler sur 15 jours : 1,96 Go sur 3 Go (65 %), sous le seuil d'alerte de 90 % : pas de
