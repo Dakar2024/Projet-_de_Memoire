@@ -112,8 +112,8 @@ class OpenRouterClient:
             raise LlmProviderMismatchError(
                 f"servi par « {served} » au lieu de « {profile.provider_name} » ({profile.name})"
             )
-        if not is_cost(cost):
-            raise LlmUnavailableError(f"coût réel absent ou invalide dans la réponse pour {profile.name}")
-        return LlmCall(content=content, generation_id=reply.generation_id, provider_name=served,
-                       cost_usd=float(cost), prompt_tokens=reply.prompt_tokens,
-                       completion_tokens=reply.completion_tokens)
+        if is_cost(cost):
+            return LlmCall(content=content, generation_id=reply.generation_id, provider_name=served,
+                           cost_usd=float(cost), prompt_tokens=reply.prompt_tokens,
+                           completion_tokens=reply.completion_tokens)
+        raise LlmUnavailableError(f"coût réel absent ou invalide dans la réponse pour {profile.name}")

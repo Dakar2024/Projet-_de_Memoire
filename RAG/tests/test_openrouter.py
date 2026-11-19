@@ -28,7 +28,7 @@ def _call(client, profile=CLAUDE):
     return client.complete_json(profile, system="sys", user="usr", schema_name="s", schema=SCHEMA, max_tokens=2000)
 
 
-def _chat_ok(content='{"a": 1}', finish_reason="stop", usage=None, provider="Google", cost=0.0021):
+def _chat_ok(content: str | None = '{"a": 1}', finish_reason="stop", usage=None, provider="Google", cost=0.0021):
     """Réponse de chat telle qu'observée le 05/10/2026 : `provider` au premier niveau
     (hors schéma documenté) et `usage.cost` en dollars. `_ABSENT` retire le champ."""
     if usage is None:
@@ -249,7 +249,8 @@ def test_rejections_never_echo_the_key_or_the_question(provider, cost):
 
 def test_the_client_no_longer_accepts_a_generation_retry_schedule():
     with pytest.raises(TypeError):
-        OpenRouterClient("sk-or-secret", generation_attempts=8)
+        # Appel invalide voulu : le test vérifie justement que le paramètre n'existe plus.
+        OpenRouterClient("sk-or-secret", generation_attempts=8)  # pyright: ignore[reportCallIssue]
 
 
 @responses.activate
@@ -278,7 +279,7 @@ def test_connection_error_is_not_retried():
 def test_close_closes_the_session():
     closed = []
 
-    class Session:
+    class Session(requests.Session):
         def close(self):
             closed.append(1)
 

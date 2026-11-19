@@ -97,7 +97,7 @@ class PgVectorStore:
     def try_lock(self, panel: str) -> bool:
         """Prend le verrou du panel sans attendre ; renvoie False s'il est déjà pris."""
         row = self._db.execute("SELECT pg_try_advisory_lock(hashtext(%s))", (_lock_key(panel),)).fetchone()
-        return bool(row[0])
+        return bool(row and row[0])
 
     def unlock(self, panel: str) -> None:
         """Libère le verrou du panel."""

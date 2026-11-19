@@ -1,6 +1,10 @@
+from typing import cast
+
 import numpy as np
 import pytest
 
+from RAG.src.embeddings.embedder import EmbeddingClient
+from RAG.src.llm.groq import GroqClient
 from RAG.src.retrieval.analysis import QueryAnalysis
 from RAG.src.retrieval.retriever import (
     PgSearchStore,
@@ -451,7 +455,9 @@ def test_searcher_close_closes_the_embedder_and_the_llm_client():
             closed.append(self.name)
 
     searcher = Searcher.__new__(Searcher)
-    searcher._embedder, searcher._llm = Closable("embedder"), Closable("llm")
+    # Faux clients : seule `close` est appelée par `Searcher.close`.
+    searcher._embedder = cast(EmbeddingClient, Closable("embedder"))
+    searcher._llm = cast(GroqClient, Closable("llm"))
     searcher.close()
 
     assert closed == ["embedder", "llm"]

@@ -6,7 +6,7 @@ import time
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Protocol, Self
+from typing import LiteralString, Protocol, Self
 
 import numpy as np
 import psycopg
@@ -191,12 +191,12 @@ def search(question: str, *, settings: SearchSettings, analyze: Callable[[str], 
     return SearchResult(question=text, documents=tuple(documents), trace=trace)
 
 
-def _resorted(sql: str) -> str:
+def _resorted(sql: LiteralString) -> LiteralString:
     """Retrie le résultat par similarité puis `doc_id`, pour un ordre stable d'un rejeu à l'autre."""
     return f"WITH r AS MATERIALIZED ({sql}) SELECT * FROM r ORDER BY similarity DESC, doc_id"
 
 
-def _inner_order(exact: bool) -> str:
+def _inner_order(exact: bool) -> LiteralString:
     """Renvoie le tri interne ; `doc_id` départage en exact (en approché, il empêcherait l'usage de HNSW)."""
     return "ORDER BY embedding <=> %(q)s, doc_id" if exact else "ORDER BY embedding <=> %(q)s"
 
@@ -247,7 +247,7 @@ class PgSearchStore:
             raise RuntimeError("PgSearchStore s'utilise dans un bloc `with`")
         return self._conn
 
-    def _rows(self, sql: str, params: dict, *, exact: bool, limit: int) -> list[tuple]:
+    def _rows(self, sql: LiteralString, params: dict, *, exact: bool, limit: int) -> list[tuple]:
         """Exécute une recherche vectorielle exacte ou approchée, avec délai borné."""
         with self._db.transaction():
             self._db.execute("SELECT set_config('statement_timeout', '30s', true)")
@@ -262,7 +262,7 @@ class PgSearchStore:
         """Vérifie que la base répond."""
         self._timed("SELECT 1", ())
 
-    def _timed(self, sql: str, params: tuple) -> list[tuple]:
+    def _timed(self, sql: LiteralString, params: tuple) -> list[tuple]:
         """Exécute une lecture simple avec le délai de 30 s."""
         with self._db.transaction():
             self._db.execute("SELECT set_config('statement_timeout', '30s', true)")

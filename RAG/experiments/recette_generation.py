@@ -287,6 +287,8 @@ def cmd_lancer(args) -> None:
     truth_manifest = json.loads(TRUTH_PATH.read_text(encoding="utf-8"))["manifest"]
     with QuestionPipeline(1, analysis_cache_path=ANALYSIS_CACHE) as pipeline:
         slot = pipeline.acquire()
+        if slot is None:
+            raise SystemExit("aucun emplacement libre dans un pipeline neuf à un emplacement : bug")
         if slot.searcher.index_doc_ids_sha256() != truth_manifest["gold_doc_ids_sha256"]:
             pipeline.release(slot)
             raise SystemExit("l'index ne contient pas les documents de la vérité terrain E2a : "
@@ -580,7 +582,7 @@ def cmd_diagnostiquer(args) -> None:
 
 def main(argv: list[str] | None = None) -> None:
     """Point d'entrée en ligne de commande."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description=(__doc__ or "").partition("\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("lancer").set_defaults(func=cmd_lancer)
     sub.add_parser("rejouer").set_defaults(func=cmd_rejouer)

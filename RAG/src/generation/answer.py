@@ -167,7 +167,8 @@ def generate_answer(question: str, result: SearchResult, *, client, profile: Llm
 
     meta = {"provider_name": call.provider_name, "model": profile.model, "cost_usd": call.cost_usd,
                 "latency_ms": latency, "from_llm": True, "disclaimer": messages.disclaimer(_archive(documents))}
-    if status == "out_of_scope":
+    # `validate_generation` garantit qu'un motif est présent si et seulement si le statut est out_of_scope.
+    if reason is not None:
         return Answer(status=status, answer=messages.OUT_OF_SCOPE[reason], sources=(), scope_reason=reason,
                       rejected=None, **meta)
     if status == "not_in_sources":

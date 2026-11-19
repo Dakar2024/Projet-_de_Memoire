@@ -42,7 +42,7 @@ def test_history_is_exposed_next_to_the_answer():
 
 class _FakeSearcher:
     opened, closed, sessions_closed = 0, 0, 0
-    fail_enter_on = None
+    fail_enter_on: int | None = None
     fail_exit = False
 
     def __init__(self, **kwargs):
@@ -159,6 +159,7 @@ def test_a_slot_cannot_be_released_twice(monkeypatch):
     pipeline = _wire(monkeypatch)
     with pipeline.QuestionPipeline(2) as qp:
         slot = qp.acquire()
+        assert slot is not None
         qp.release(slot)
         with pytest.raises(RuntimeError):
             qp.release(slot)
@@ -169,9 +170,12 @@ def test_ask_uses_the_slot_generator_and_the_configured_max_tokens(monkeypatch):
     pipeline = _wire(monkeypatch)
     with pipeline.QuestionPipeline(2) as qp:
         mine, other = qp.acquire(), qp.acquire()
+        assert mine is not None and other is not None
         out = qp.ask(mine, "Que sait-on de rs80357906 ?")
 
     assert out.answer.status == "answered"
+    assert isinstance(mine.searcher, _FakeSearcher) and isinstance(other.searcher, _FakeSearcher)
+    assert isinstance(mine.generator, _FakeClient) and isinstance(other.generator, _FakeClient)
     assert mine.searcher.questions == ["Que sait-on de rs80357906 ?"] and other.searcher.questions == []
     assert [c["max_tokens"] for c in mine.generator.calls] == [3000] and other.generator.calls == []
 

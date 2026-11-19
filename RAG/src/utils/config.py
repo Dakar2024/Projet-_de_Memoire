@@ -208,8 +208,9 @@ def check_served_model(config_fingerprint: str, served: str) -> None:
 
 def _profile(name: str, raw: Mapping) -> LlmProfile:
     """Valide et construit un profil LLM."""
-    fields = {key: raw.get(key) for key in ("model", "provider_tag", "provider_name")}
-    if not all(isinstance(value, str) and value.strip() for value in fields.values()):
+    keys = ("model", "provider_tag", "provider_name")
+    fields = {key: value.strip() for key in keys if isinstance(value := raw.get(key), str) and value.strip()}
+    if len(fields) != len(keys):
         raise RagConfigurationError(f"profil LLM « {name} » incomplet : model, provider_tag, provider_name")
     quantization = raw.get("quantization")
     if quantization is not None and not (isinstance(quantization, str) and quantization.strip()):
@@ -219,7 +220,7 @@ def _profile(name: str, raw: Mapping) -> LlmProfile:
         raise RagConfigurationError(f"profil LLM « {name} » : backend {backend!r} inconnu, "
                                     f"attendu {' ou '.join(LLM_BACKENDS)}")
     return LlmProfile(name=name, quantization=quantization, backend=backend,
-                      **{k: v.strip() for k, v in fields.items()})
+                      **fields)
 
 
 def load_search_config(path: Path = DEFAULT_CONFIG_PATH, profile: str | None = None) -> SearchConfig:

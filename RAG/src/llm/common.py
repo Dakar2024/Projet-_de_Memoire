@@ -5,6 +5,7 @@ import json
 import math
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import TypeGuard
 
 import requests
 
@@ -62,7 +63,7 @@ def error_code(response: requests.Response) -> str:
     return ""
 
 
-def is_cost(value: object) -> bool:
+def is_cost(value: object) -> TypeGuard[int | float]:
     """Indique un coût valide : nombre fini et positif."""
     return (isinstance(value, (int, float)) and not isinstance(value, bool)
             and math.isfinite(value) and value >= 0)
@@ -100,9 +101,11 @@ def read_chat_reply(response: requests.Response, service: str) -> ChatReply:
 
 def json_object(raw_content: object, service: str) -> dict:
     """Décode le contenu de la réponse en objet JSON, sinon erreur transitoire."""
+    if not isinstance(raw_content, str):
+        raise LlmUnavailableError(f"réponse {service} non JSON ou incomplète : {type(raw_content).__name__}")
     try:
         content = json.loads(raw_content)
-    except (ValueError, TypeError) as exc:
+    except ValueError as exc:
         raise LlmUnavailableError(f"réponse {service} non JSON ou incomplète : {type(exc).__name__}") from exc
     if not isinstance(content, dict):
         raise LlmUnavailableError(f"réponse {service} : le JSON attendu est un objet")

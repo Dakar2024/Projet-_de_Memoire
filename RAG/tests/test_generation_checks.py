@@ -460,7 +460,8 @@ def test_explain_rejection_matches_the_check_chain():
     assert explain_rejection("Le variant est pathogène.", [d], ["clinvar:32716"], "answered") is None
     assert explain_rejection("Le variant rs12345 est pathogène.", [d], ["clinvar:32716"], "answered") == {
         "reason": "identifier_not_in_sources", "detail": ["rs12345"]}
-    assert explain_rejection("Aucun document.", [d], [], "answered")["reason"] == "no_citation"
+    no_citation = explain_rejection("Aucun document.", [d], [], "answered")
+    assert no_citation is not None and no_citation["reason"] == "no_citation"
     # not_in_sources : texte libre contrôlé contre aucun document, sans exigence de citation.
     assert explain_rejection("Voir rs80357906.", [d], [], "not_in_sources") == {
         "reason": "identifier_not_in_sources", "detail": ["rs80357906"]}

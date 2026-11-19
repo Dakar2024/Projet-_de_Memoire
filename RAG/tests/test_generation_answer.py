@@ -31,7 +31,7 @@ def result(docs=None, question="Que sait-on de rs80357906 ?", flags=None, not_fo
 
 
 class StubClient:
-    def __init__(self, content=None, error=None):
+    def __init__(self, content: dict | None = None, error=None):
         self.content, self.error, self.calls, self.user = content, error, 0, None
 
     def complete_json(self, profile, **kwargs):
@@ -39,6 +39,7 @@ class StubClient:
         self.user = kwargs.get("user")
         if self.error:
             raise self.error
+        assert self.content is not None, "faux client sans contenu ni erreur"
         return LlmCall(self.content, "gen-1", "Groq", 0.0, 900, 200)
 
 
@@ -307,6 +308,7 @@ def test_labels_map_to_the_real_documents_in_transmission_order():
 def test_the_llm_receives_neutral_labels_only():
     client = StubClient(ok())
     _generate(client)
+    assert client.user is not None
     assert 'id="D1"' in client.user and "clinvar:32716" not in client.user
 
 

@@ -288,6 +288,16 @@ def test_output_dir_separates_trial_and_official_runs(tmp_path, monkeypatch):
     assert m.output_dir(load_search_config(profile="gpt-oss-120b")) == tmp_path / "e2a"
 
 
+class _FakeResult:
+    """Résultat de recherche minimal : seul `as_dict` est lu par la mesure."""
+
+    def __init__(self, data: dict) -> None:
+        self._data = data
+
+    def as_dict(self) -> dict:
+        return self._data
+
+
 class _FakeSearcher:
     instances: ClassVar[list] = []
 
@@ -307,13 +317,10 @@ class _FakeSearcher:
     def index_doc_ids_sha256(self):
         return "h"
 
-    def search(self, question, mode, force_exact):
-        class Result:
-            def as_dict(self):
-                return {"documents": [{"doc_id": "d", "stage": "similarity"}],
-                        "trace": {"flags": [], "identifiers": {}, "timings_ms": {},
-                                  "analysis": {"available": True, "error": None}}}
-        return Result()
+    def search(self, question, mode, force_exact) -> _FakeResult:
+        return _FakeResult({"documents": [{"doc_id": "d", "stage": "similarity"}],
+                            "trace": {"flags": [], "identifiers": {}, "timings_ms": {},
+                                      "analysis": {"available": True, "error": None}}})
 
 
 @pytest.mark.parametrize("profile, folder", [(TRIAL_PROFILE, "e2a-essai"), ("gpt-oss-120b", "e2a")])
@@ -538,15 +545,11 @@ def test_mesurer_stops_at_the_first_exhausted_quota(tmp_path, monkeypatch):
     class QuotaSearcher(_FakeSearcher):
         searched = 0
 
-        def search(self, question, mode, force_exact):
+        def search(self, question, mode, force_exact) -> _FakeResult:
             QuotaSearcher.searched += 1
-
-            class Result:
-                def as_dict(self):
-                    return {"documents": [], "trace": {"flags": [], "identifiers": {}, "timings_ms": {},
-                            "analysis": {"available": False,
-                                         "error": "LlmQuotaExhaustedError: quota Groq épuisé (429)"}}}
-            return Result()
+            return _FakeResult({"documents": [], "trace": {"flags": [], "identifiers": {}, "timings_ms": {},
+                                "analysis": {"available": False,
+                                             "error": "LlmQuotaExhaustedError: quota Groq épuisé (429)"}}})
 
     m = _dirs(tmp_path, monkeypatch)
     monkeypatch.setattr(retriever, "Searcher", QuotaSearcher)

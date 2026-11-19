@@ -83,6 +83,7 @@ def test_successful_call_is_served_by_groq_at_no_cost():
     request = responses.calls[0].request
     assert request.headers["Authorization"] == "Bearer gsk_secret"
     assert request.url == CHAT and len(responses.calls) == 1
+    assert isinstance(request.body, (bytes, str))
     assert json.loads(request.body)["reasoning_effort"] == "low"
 
 
@@ -286,7 +287,7 @@ def test_connection_error_is_not_retried():
 def test_close_closes_the_session():
     closed = []
 
-    class Session:
+    class Session(requests.Session):
         def close(self):
             closed.append(1)
 

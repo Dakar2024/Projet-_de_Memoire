@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
@@ -51,7 +52,7 @@ def test_part4_needs_the_expected_reason():
 
 
 def test_summary_reports_thresholds_rejections_and_latency():
-    records = [dict(rec(total=t), part=2, ok=True) for t in (1000.0, 2000.0, 3000.0, 4000.0)]
+    records: list[dict] = [dict(rec(total=t), part=2, ok=True) for t in (1000.0, 2000.0, 3000.0, 4000.0)]
     records.append(dict(rec(status="unverifiable", rejected="identifier_not_in_sources"), part=1, ok=None))
     s = summarize(records)
     assert s["part2"] == (4, 4) and s["rejections"] == {"identifier_not_in_sources": 1}
@@ -500,7 +501,7 @@ def test_replay_keeps_the_original_record_when_the_analysis_is_not_cached():
 
     def degraded(question):
         r = res_for(question)
-        r.trace.analysis = SimpleNamespace(available=False)
+        r.trace.analysis = replace(r.trace.analysis, available=False)
         return r
     v2 = rg.replay_records(questions[:1], v1, search=degraded, generate=generate)
     assert (v2[0]["status"], v2[0]["replay"]) == ("answered", "analysis_not_cached")

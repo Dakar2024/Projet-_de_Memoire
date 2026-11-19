@@ -24,6 +24,7 @@ _HGVS_C = re.compile(
 )
 _HGVS_P3 = re.compile(r"\bp\.\(?([A-Z][a-z]{2}\d+(?:[A-Z][a-z]{2}(?:fs[\w*]*|\w*)|fs[\w*]*|=|\*|X))\)?" + _END)
 _HGVS_P1 = re.compile(r"\bp\.\(?([ARNDCQEGHILKMFPSTWYV])(\d+)([ARNDCQEGHILKMFPSTWYV*X])\)?" + _END)
+_C_POSITION = re.compile(r"(c\.[0-9_+\-*]+)(.*)", re.IGNORECASE)
 _TOKEN = re.compile(r"\b[A-Za-z][A-Za-z0-9]{1,9}\b")
 _AFTER_GENE_WORD = re.compile(r"\b[gG][eèEÈ]nes?\s+([A-Za-z][A-Za-z0-9]{1,9})\b")
 _GENE_LIKE = re.compile(r"^[A-Z][A-Z0-9]{1,9}$")
@@ -59,7 +60,11 @@ def _unique(values) -> tuple:
 
 def _normalize_c(raw: str) -> str:
     """Normalise un HGVS codant comme ClinVar (séquence retirée après del/dup)."""
-    position, change = re.match(r"(c\.[0-9_+\-*]+)(.*)", "c." + raw[2:], re.IGNORECASE).groups()
+    match = _C_POSITION.match("c." + raw[2:])
+    if match is None:
+        # Impossible si `raw` vient du groupe 2 de `_HGVS_C` ; garde explicite plutôt qu'un AttributeError.
+        raise ValueError(f"HGVS codant sans position : {raw!r}")
+    position, change = match.groups()
     upper = change.upper()
     if upper.startswith("DELINS"):
         return f"{position}delins{upper[6:]}"

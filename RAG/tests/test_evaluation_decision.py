@@ -18,10 +18,10 @@ T = Thresholds(faithfulness_min=0.90, rejection_max=0.25, wrong_abstention_max=0
 QIDS = [f"q{i:02d}" for i in range(40)]
 
 
-def cand(name, faith, rel=1.0, *, rejection=0.1, abstention=0.0, cost=0.01, latency=1000.0,
+def cand(name, faith: float | dict[str, float], rel: float | dict[str, float] = 1.0, *, rejection=0.1, abstention=0.0, cost=0.01, latency=1000.0,
          repeat=None, repeat_rel=None):
-    faithfulness = faith if isinstance(faith, dict) else {q: faith for q in QIDS}
-    relevance = rel if isinstance(rel, dict) else {q: rel for q in QIDS}
+    faithfulness: dict[str, float] = faith if isinstance(faith, dict) else {q: faith for q in QIDS}
+    relevance: dict[str, float] = rel if isinstance(rel, dict) else {q: rel for q in QIDS}
     return CandidateResult(name=name, faithfulness=faithfulness, relevance=relevance, rejection_rate=rejection,
                            wrong_abstention_rate=abstention, mean_cost=cost, median_latency_ms=latency,
                            repeat_faithfulness=repeat or {}, repeat_relevance=repeat_rel or {})

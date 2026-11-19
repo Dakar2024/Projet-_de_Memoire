@@ -7,10 +7,11 @@ import threading
 import uuid
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import asynccontextmanager
+from contextlib import AbstractContextManager, asynccontextmanager
 
 import psycopg
 from litestar import Litestar, Request, Response, get, post
+from litestar.app import DEFAULT_OPENAPI_CONFIG
 from litestar.datastructures import State
 from litestar.exceptions import ClientException, HTTPException, NotAuthorizedException, ValidationException
 
@@ -162,7 +163,7 @@ async def ask_question(data: QuestionIn, state: State, request: Request) -> dict
     return {**body, "request_id": request_id}
 
 
-def create_app(pipeline_factory: Callable[[], object] | None = None, *, api_config: ApiConfig | None = None,
+def create_app(pipeline_factory: Callable[[], AbstractContextManager] | None = None, *, api_config: ApiConfig | None = None,
                api_key: str | None = None) -> Litestar:
     """Crée l'application ; le pipeline est ouvert au démarrage et fermé après les fils actifs."""
     config = api_config or load_api_config()
@@ -171,14 +172,17 @@ def create_app(pipeline_factory: Callable[[], object] | None = None, *, api_conf
     if pipeline_factory is None:
         from RAG.src.generation.pipeline import QuestionPipeline
 
-        def pipeline_factory():
+        def real_pipeline() -> QuestionPipeline:
             """Crée le pipeline réel."""
             return QuestionPipeline(config.max_concurrency)
+
+        pipeline_factory = real_pipeline
+    open_pipeline = pipeline_factory
 
     @asynccontextmanager
     async def lifespan(app: Litestar):
         # Modèle, canari et index vérifiés à l'ouverture : un échec empêche le démarrage (index vide admis).
-        pipeline = await asyncio.get_running_loop().run_in_executor(None, lambda: pipeline_factory().__enter__())
+        pipeline = await asyncio.get_running_loop().run_in_executor(None, lambda: open_pipeline().__enter__())
         app.state.pipeline = pipeline
         app.state.closing = threading.Event()
         # Un fil par emplacement : une question n'attend jamais un fil libre.
@@ -203,7 +207,7 @@ def create_app(pipeline_factory: Callable[[], object] | None = None, *, api_conf
         lifespan=[lifespan],
         state=State({"api_key": key, "api_config": config, "pipeline": None, "closing": None, "executor": None}),
         # OpenAPI désactivé sauf configuration contraire.
-        **({} if config.openapi else {"openapi_config": None}),
+        openapi_config=DEFAULT_OPENAPI_CONFIG if config.openapi else None,
         logging_config=None,
         request_max_body_size=config.max_body_bytes,
         exception_handlers={Exception: _error_response},

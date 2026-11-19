@@ -9,14 +9,15 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Self
+from typing import Protocol, Self
 
 import psycopg
 import requests
 
 from RAG.src.generation.answer import Answer, generate_answer
+from RAG.src.llm.common import LlmCall
 from RAG.src.retrieval.retriever import PANELS, Searcher, SearchResult, build_llm_client
-from RAG.src.utils.config import DEFAULT_CONFIG_PATH, load_generation_config, load_service_settings
+from RAG.src.utils.config import DEFAULT_CONFIG_PATH, LlmProfile, load_generation_config, load_service_settings
 
 
 def _quietly(close: Callable[[], object]) -> None:
@@ -62,12 +63,20 @@ def answer_question(question: str, *, search: Callable[[str], SearchResult],
         "generation": answer.latency_ms, "total": (end - start) * 1000})
 
 
+class GenerationClient(Protocol):
+    """Client de génération : OpenRouter, Groq, ou une enveloppe (cache de la recette) qui les imite."""
+
+    def complete_json(self, profile: LlmProfile, *, system: str, user: str, schema_name: str,
+                      schema: dict, max_tokens: int) -> LlmCall: ...
+    def close(self) -> None: ...
+
+
 @dataclass
 class Slot:
     """Emplacement : un `Searcher` (une connexion PostgreSQL) et un client de génération."""
 
     searcher: Searcher
-    generator: object
+    generator: GenerationClient
 
 
 class QuestionPipeline:

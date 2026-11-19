@@ -708,12 +708,13 @@ def completeness_problems(candidates: tuple[str, ...], generations: dict[tuple[s
         for passage in range(1, passes + 1):
             expected = llm_ids if passage == 1 else repeat_ids
             data = generations.get((profile, passage))
-            got = set(data["records"]) if data else set()
+            records = data["records"] if data else {}
+            got = set(records)
             missing = sorted(set(expected) - got)
             if missing:
                 problems.append(f"{profile} passage {passage} : {len(missing)} génération(s) manquante(s)")
             for qid in sorted(got & set(expected)):
-                if judgeable(data["records"][qid]) and judge_key(profile, passage, qid) not in judgements:
+                if judgeable(records[qid]) and judge_key(profile, passage, qid) not in judgements:
                     problems.append(f"{profile} passage {passage} : jugement manquant pour {qid}")
     return problems
 
@@ -1129,7 +1130,7 @@ def cmd_evaluer(args) -> None:
                                   for s in sorted({r["fixed_status"] for r in searches.values() if r["fixed_status"]})}}
     _write_json_atomic(EVALUATION, json.loads(json.dumps(report, allow_nan=False)))
     print(json.dumps({k: report[k] for k in ("recherche", "candidats", "accord")}, ensure_ascii=False, indent=1))
-    if not judge_valid:
+    if decision is None:
         print(f"\nkappa de fidélité {kappa_f} < {t.kappa_min} : scores du juge INDICATIFS, règle non appliquée. "
               "Décision à prendre sur la fidélité humaine ci-dessus (accord.fidelite_humaine).")
     else:

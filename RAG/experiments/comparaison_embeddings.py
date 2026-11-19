@@ -234,10 +234,12 @@ def cmd_evaluer(args) -> None:
         manifests["biobert"], manifests["neuml"], documents["doc_id"].to_list(),
         chunk_hash(documents["chunk_id"].to_list()), _sha256(questions_bytes),
     )
+    # `check_manifests` a refusé un manifeste absent : il n'en reste que des présents.
+    checked: dict[str, dict] = {label: m for label, m in manifests.items() if m is not None}
     questions = yaml.safe_load(questions_bytes)
     vectors = {}
     for label in LABELS:
-        m = manifests[label]
+        m = checked[label]
         docs, qvecs = np.load(out / f"{label}_docs.npy"), np.load(out / f"{label}_questions.npy")
         if list(docs.shape) != m["docs_shape"] or list(qvecs.shape) != m["questions_shape"] \
                 or len(questions) != m["n_questions"] or qvecs.shape[0] != len(questions):

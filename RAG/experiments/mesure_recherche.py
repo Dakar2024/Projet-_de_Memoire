@@ -167,8 +167,9 @@ def check_analysis_failure(question_id: str, analysis: dict, profile_name: str) 
 
 def permanent_error_exit(exc: Exception) -> SystemExit:
     """Sort sur une erreur permanente avec un message court, sans trace."""
+    from RAG.src.utils.errors import LlmTruncatedError
     message = f"mesure interrompue, erreur permanente : {type(exc).__name__}: {exc}"
-    if hasattr(exc, "cost_usd"):
+    if isinstance(exc, LlmTruncatedError):
         cost = exc.cost_usd
         message += f"\ncoût de la réponse inexploitable : {'inconnu' if cost is None else f'{cost} $'}"
     return SystemExit(message)
@@ -416,7 +417,8 @@ def cmd_evaluer(args) -> None:
     if _print_part2(full, scored, questions):
         raise SystemExit("critère partie 2 non atteint : bug à corriger avant toute décision")
 
-    costs = {p: sum(r["results"][q["id"]]["analysis"]["cost_usd"] for q in questions) for p, r in full.items()}
+    costs = {p: sum((r["results"][q["id"]]["analysis"]["cost_usd"] for q in questions), 0.0)
+             for p, r in full.items()}
     per_q = {p: [scored[f"{p}__full"][q["id"]] for q in questions] for p in full}
     choice, details = choose_model(per_q, costs)
     print("\n## Choix du modèle d'analyse (règle fixée d'avance)\n")

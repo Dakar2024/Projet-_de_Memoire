@@ -100,7 +100,9 @@ def test_uvicorn_access_log_is_disabled():
 
 def _nginx_size(value: str) -> int:
     """Taille nginx (« 8k », « 1m », « 8192 ») en octets."""
-    number, unit = re.fullmatch(r"(\d+)([kKmM]?)", value).groups()
+    match = re.fullmatch(r"(\d+)([kKmM]?)", value)
+    assert match is not None, f"taille nginx illisible : {value!r}"
+    number, unit = match.groups()
     return int(number) * {"": 1, "k": 1024, "m": 1024 * 1024}[unit.lower()]
 
 

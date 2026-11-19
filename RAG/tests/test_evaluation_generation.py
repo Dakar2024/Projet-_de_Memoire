@@ -1,6 +1,7 @@
 """Outil de l'évaluation E3a : tirage, contrôles du jeu, vérité terrain (sans réseau ni base)."""
 
 import json
+from collections.abc import Iterable
 from typing import ClassVar
 
 import polars as pl
@@ -38,7 +39,7 @@ def _diseases():
     return pl.DataFrame(rows)
 
 
-def _draw(seed=7, excluded=frozenset()):
+def _draw(seed=7, excluded: Iterable[str] = ()):
     return ev.draw_questions(_gold(), _diseases(), strata=STRATA, seed=seed, excluded_doc_ids=set(excluded))
 
 
@@ -191,13 +192,14 @@ DOC_TEXT = "Variant c.5266dup, gene BRCA1. dbSNP rs80357906. Clinical significan
 
 
 class FakeLlm:
-    def __init__(self, content=None, cost=0.02, error=None):
+    def __init__(self, content: dict | None = None, cost=0.02, error=None):
         self.content, self.cost, self.error, self.calls, self.closed = content, cost, error, 0, False
 
     def complete_json(self, profile, **kwargs):
         self.calls += 1
         if self.error:
             raise self.error
+        assert self.content is not None, "faux client sans contenu ni erreur"
         return LlmCall(self.content, "g", "Mistral", self.cost, 10, 5)
 
     def close(self):
@@ -367,7 +369,7 @@ def _gen(profile, passage, records):
     return {"manifest": {"profile": profile, "passage": passage}, "records": records}
 
 
-def _rec(strate="I", llm_status="answered", text="Réponse."):
+def _rec(strate="I", llm_status: str | None = "answered", text: str | None = "Réponse."):
     return {"strate": strate, "llm_status": llm_status, "llm_text": text}
 
 
@@ -494,15 +496,17 @@ class JudgeLlm:
     """Faux OpenRouter du juge : sortie incohérente au premier appel de verdicts si `broken`."""
 
     instances: ClassVar[list] = []
+    broken: ClassVar[bool] = False
 
-    def __init__(self, *args, broken=False, **kwargs):
-        self.broken, self.calls = JudgeLlm.broken, 0
+    def __init__(self, *args, **kwargs):
+        # Lu à la création : chaque client garde le réglage du passage qui l'a construit.
+        self.incoherent, self.calls = JudgeLlm.broken, 0
         JudgeLlm.instances.append(self)
 
     def complete_json(self, profile, *, system, user, schema_name, schema, max_tokens):
         self.calls += 1
         content = {"affirmations": {"affirmations": ["a"]},
-                   "verdicts": {"verdicts": [] if self.broken else
+                   "verdicts": {"verdicts": [] if self.incoherent else
                                 [{"numero": 1, "justification": "D1", "verdict": "soutenue"}]},
                    "pertinence": {"justification": "ok", "note": 2}}[schema_name]
         return LlmCall(content, "g", "Google", 0.001, 1, 1)
@@ -559,7 +563,7 @@ def test_retrieval_metrics_by_stratum():
     assert m["I"]["premier_pertinent"] == 0.0
 
 
-def _g(status="answered", llm_status="answered", cost=0.01, latency=1000.0, from_cache=False, strate="I"):
+def _g(status="answered", llm_status: str | None = "answered", cost=0.01, latency=1000.0, from_cache=False, strate="I"):
     return {"status": status, "llm_status": llm_status, "llm_text": "R" if llm_status else None,
             "cost_usd": cost, "latency_ms": latency, "from_cache": from_cache, "strate": strate}
 
