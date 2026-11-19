@@ -75,7 +75,7 @@ def _build_clinvar_variant_gene(clinvar_variants: pl.DataFrame, genes: list[str]
     exploded = (
         clinvar_variants.select(["alleleid", "genesymbol"])
         .with_columns(pl.col("genesymbol").str.split(";").alias("gene_symbol"))
-        .explode("gene_symbol")
+        .explode("gene_symbol", empty_as_null=True)
         .drop("genesymbol")
     )
     return exploded.filter(pl.col("gene_symbol").is_in(genes))
@@ -102,17 +102,17 @@ def _build_clinvar_variant_disease(clinvar_variants: pl.DataFrame) -> pl.DataFra
             pl.col("phenotypeids").str.split("|").alias("group_ids"),
         )
         .filter(pl.col("group_names").list.len() == pl.col("group_ids").list.len())
-        .explode("group_names", "group_ids")
+        .explode("group_names", "group_ids", empty_as_null=True)
         .with_columns(
             pl.col("group_names").str.split(";").alias("names"),
             pl.col("group_ids").str.split(";").alias("ids"),
         )
     )
     same_length = pl.col("names").list.len() == pl.col("ids").list.len()
-    aligned = groups.filter(same_length).explode("names", "ids")
+    aligned = groups.filter(same_length).explode("names", "ids", empty_as_null=True)
     misaligned = (
         groups.filter(~same_length)
-        .explode("ids")
+        .explode("ids", empty_as_null=True)
         .with_columns(pl.lit(None, dtype=pl.Utf8).alias("names"))
     )
 
