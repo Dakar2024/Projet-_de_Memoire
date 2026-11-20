@@ -28,8 +28,9 @@ def test_repository_generation_profile_is_the_provisional_groq_trial():
     assert config.max_tokens >= 1024 and config.timeout_s > 0
 
 
-def test_repository_analysis_profile_is_provisional_too():
-    assert load_search_config(DEFAULT_CONFIG_PATH).analysis_profile.name == "essai-groq-gpt-oss-120b"
+def test_repository_analysis_profile_is_the_one_chosen_by_e2a():
+    # Décision de la mesure officielle du 20/11/2026 (reference/mesure_recherche_e2a.md).
+    assert load_search_config(DEFAULT_CONFIG_PATH).analysis_profile.name == "groq-gpt-oss-20b"
 
 
 def test_api_settings():

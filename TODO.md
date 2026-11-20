@@ -56,9 +56,6 @@ Les mesures passent par Groq (candidats) et Gemini (juge) : décision du 20/10, 
 branche le 20/11. OpenRouter est retiré le 20/11 (`reference/fournisseurs_llm.md`). Avant E2a : clés Groq
 et Gemini régénérées ; dossiers `e2a-groq` et `e3a-groq` créés sur l'hôte le 20/11.
 
-- [ ] **Mesure E2a** avec les candidats Groq, départage par latence ; rapport
-      `reference/mesure_recherche_e2a.md`. Fixe `llm.analysis_profile`, encore provisoire
-      (`essai-groq-gpt-oss-120b`). Aucune sortie `e2a-groq/` à ce jour.
 - [ ] **Lancer E3a** avec le juge Gemini. Fixe `llm.generation_profile`, encore provisoire. Aucune sortie
       `e3a-groq/` à ce jour.
 - [ ] **Annoter les 40 réponses** (environ 1 h 30, `annoter`) sans ouvrir `echantillon.json`.
@@ -104,6 +101,8 @@ Références : `reference/audit_securite.md`.
 
 ## Fait depuis la vérification du 16/10
 
+- **Mesure E2a** (20/11/2026) : `groq-gpt-oss-20b` retenu comme modèle d'analyse
+  (`reference/mesure_recherche_e2a.md`).
 - Bascule atomique de l'index RAG déployée (19/11) : sauvegarde, migration (2,4 s), R3 89/89 questions
   identiques, R4 p95 +2,3 % après correction d'une régression de +126 % (vue non parallélisée), 31 tests
   d'intégration verts sur la pile, restauration conforme. Détail : `reference/bascule_index_rag.md`.

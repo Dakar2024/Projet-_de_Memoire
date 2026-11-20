@@ -338,8 +338,11 @@ Répétition générale du 5 octobre 2026 (essai Groq, gpt-oss-120b, recherche e
 
 Signification extraite juste dans 94 % des cas ; latence médiane : analyse 2,2 s, vectorisation
 0,14 s, base 0,17 s (maximum 1,1 s). Rappel de l'index HNSW (`ef_search` 40) par rapport à la
-recherche exacte : 0,515 — d'où la recherche toujours exacte. La mesure officielle (choix du modèle
-d'analyse) sera consignée dans `reference/mesure_recherche_e2a.md`.
+recherche exacte : 0,515 — d'où la recherche toujours exacte.
+
+**Mesure officielle du 20/11/2026** (`reference/mesure_recherche_e2a.md`) : les trois candidats sont
+indistinguables (score moyen 0,815 à 0,833, partie 2 à 20/20) ; le départage par la latence médiane
+d'analyse retient `groq-gpt-oss-20b` (1,6 s).
 
 ### 8.6 Tests d'intégration de la recherche
 
@@ -540,9 +543,9 @@ sous le nom `generation_unavailable`.
 
 `RAG/config.yaml`, section `llm` :
 
-- `analysis_profile` et `generation_profile` valent `essai-groq-gpt-oss-120b` (API Groq, offre
-  gratuite, zéro rétention à activer dans *Data Controls*). **Provisoires** : le profil d'analyse
-  sera désigné par la mesure officielle de E2a (candidats Groq), celui de génération par E3a.
+- `analysis_profile` vaut `groq-gpt-oss-20b`, choisi par la mesure officielle de E2a le 20/11/2026.
+  `generation_profile` vaut encore `essai-groq-gpt-oss-120b`, **provisoire** jusqu'à E3a. API Groq,
+  offre gratuite, zéro rétention à activer dans *Data Controls*.
 - Chaque réponse porte le modèle, le fournisseur et le coût réellement observés.
 - Le quota gratuit de Groq est quotidien : la recette (§9.10) est reprenable sur plusieurs jours.
 
