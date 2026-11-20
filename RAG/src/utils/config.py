@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -225,6 +226,12 @@ def _profile(name: str, raw: Mapping) -> LlmProfile:
                       **fields)
 
 
+def _section_profiles(llm: Mapping, section: str) -> dict[str, LlmProfile]:
+    """Lit une section de profils de `llm` ; seule `profiles` est obligatoire, les autres peuvent manquer."""
+    raw = llm["profiles"] if section == "profiles" else llm.get(section) or {}
+    return {name: _profile(name, value) for name, value in raw.items()}
+
+
 def _refuse_gemini(path: Path, *sections: Mapping[str, LlmProfile]) -> None:
     """Refuse Gemini dans config.yaml : son offre gratuite réutilise les données, elle ne sert qu'au juge de E3a."""
     names = sorted(name for section in sections for name, p in section.items() if p.backend == "gemini")
@@ -238,9 +245,9 @@ def load_search_config(path: Path = DEFAULT_CONFIG_PATH, profile: str | None = N
     try:
         raw = yaml.safe_load(path.read_text(encoding="utf-8"))
         search, llm = raw["search"], raw["llm"]
-        profiles = {name: _profile(name, value) for name, value in llm["profiles"].items()}
-        trials = {name: _profile(name, value) for name, value in (llm.get("trial_profiles") or {}).items()}
-        reserve = {name: _profile(name, value) for name, value in (llm.get("reserve_profiles") or {}).items()}
+        profiles = _section_profiles(llm, "profiles")
+        trials = _section_profiles(llm, "trial_profiles")
+        reserve = _section_profiles(llm, "reserve_profiles")
         k = int(search["k"])
         min_filtered = int(search["min_filtered"])
         max_chars = int(search["max_question_chars"])
@@ -253,9 +260,9 @@ def load_search_config(path: Path = DEFAULT_CONFIG_PATH, profile: str | None = N
         raise RagConfigurationError(f"{path} : aucun profil LLM")
     # Les profils officiels concourent à la règle de choix : Groq depuis le 20/10/2026 (spec E2a §10).
     _refuse_gemini(path, profiles, trials, reserve)
-    both = sorted((set(profiles) & set(trials)) | (set(reserve) & (set(profiles) | set(trials))))
-    if both:
-        raise RagConfigurationError(f"{path} : profils présents dans plusieurs sections {both}")
+    duplicates = sorted(name for name, count in Counter([*profiles, *trials, *reserve]).items() if count > 1)
+    if duplicates:
+        raise RagConfigurationError(f"{path} : profils présents dans plusieurs sections {duplicates}")
     if chosen not in profiles and chosen not in trials:
         raise RagConfigurationError(
             f"{path} : profil d'analyse « {chosen} » absent de llm.profiles et de llm.trial_profiles")
@@ -274,31 +281,27 @@ def load_search_config(path: Path = DEFAULT_CONFIG_PATH, profile: str | None = N
     )
 
 
-def load_openrouter_key(env: Mapping[str, str] | None = None) -> str:
-    """Lit la clé OpenRouter ; l'erreur nomme la variable, jamais sa valeur."""
-    env = os.environ if env is None else env
-    key = (env.get("OPENROUTER_API_KEY") or "").strip()
+def _required_secret(variable: str, env: Mapping[str, str] | None) -> str:
+    """Lit une clé obligatoire de l'environnement ; l'erreur nomme la variable, jamais sa valeur."""
+    key = ((os.environ if env is None else env).get(variable) or "").strip()
     if not key:
-        raise RagConfigurationError("OPENROUTER_API_KEY absente ou vide (.env)")
+        raise RagConfigurationError(f"{variable} absente ou vide (.env)")
     return key
+
+
+def load_openrouter_key(env: Mapping[str, str] | None = None) -> str:
+    """Lit la clé OpenRouter (profils en réserve)."""
+    return _required_secret("OPENROUTER_API_KEY", env)
 
 
 def load_groq_key(env: Mapping[str, str] | None = None) -> str:
-    """Lit la clé Groq ; l'erreur nomme la variable, jamais sa valeur."""
-    env = os.environ if env is None else env
-    key = (env.get("GROQ_API_KEY") or "").strip()
-    if not key:
-        raise RagConfigurationError("GROQ_API_KEY absente ou vide (.env)")
-    return key
+    """Lit la clé Groq (candidats et essai)."""
+    return _required_secret("GROQ_API_KEY", env)
 
 
 def load_gemini_key(env: Mapping[str, str] | None = None) -> str:
-    """Lit la clé Gemini (juge de E3a) ; l'erreur nomme la variable, jamais sa valeur."""
-    env = os.environ if env is None else env
-    key = (env.get("GEMINI_API_KEY") or "").strip()
-    if not key:
-        raise RagConfigurationError("GEMINI_API_KEY absente ou vide (.env)")
-    return key
+    """Lit la clé Gemini (juge de E3a)."""
+    return _required_secret("GEMINI_API_KEY", env)
 
 
 def load_generation_config(path: Path = DEFAULT_CONFIG_PATH) -> GenerationConfig:
@@ -306,8 +309,8 @@ def load_generation_config(path: Path = DEFAULT_CONFIG_PATH) -> GenerationConfig
     try:
         raw = yaml.safe_load(path.read_text(encoding="utf-8"))
         llm = raw["llm"]
-        profiles = {name: _profile(name, value) for name, value in llm["profiles"].items()}
-        trials = {name: _profile(name, value) for name, value in (llm.get("trial_profiles") or {}).items()}
+        profiles = _section_profiles(llm, "profiles")
+        trials = _section_profiles(llm, "trial_profiles")
         chosen = str(llm["generation_profile"])
         max_tokens = int(llm["generation_max_tokens"])
         timeout = float(llm["request_timeout_s"])

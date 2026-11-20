@@ -149,6 +149,13 @@ def test_a_name_in_both_sections_is_refused(tmp_path):
         load_search_config(_write(tmp_path, TRIAL.replace("essai-groq:", "gpt-oss-120b:")))
 
 
+def test_a_reserve_profile_named_like_an_official_one_is_refused(tmp_path):
+    reserve = ("  reserve_profiles:\n    gpt-oss-120b: {model: openai/gpt-oss-120b, provider_tag: deepinfra/bf16, "
+               "provider_name: DeepInfra, quantization: bf16}\n")
+    with pytest.raises(RagConfigurationError, match=r"plusieurs sections \['gpt-oss-120b'\]"):
+        load_search_config(_write(tmp_path, VALID + reserve))
+
+
 def test_groq_key_is_required_and_never_echoed():
     from RAG.src.utils.config import load_groq_key
 
