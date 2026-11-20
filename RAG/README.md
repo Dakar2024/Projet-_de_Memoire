@@ -284,11 +284,9 @@ Dans le `.env` de la racine, facultatives pour le pipeline :
   requêtes et réponses de l'offre gratuite, et des personnes peuvent les relire
   ([conditions](https://ai.google.dev/gemini-api/terms)) : seules des questions de test et des
   fiches ClinVar publiques y partent. `config.yaml` refuse tout profil Gemini.
-- `OPENROUTER_API_KEY` : **en réserve** (crédits non achetés). Les profils `llm.reserve_profiles`
-  sont figés chacun sur un point d'accès OpenRouter sans basculement, en zéro rétention, sortie
-  JSON stricte ; le fournisseur servi (`provider`) et le coût (`usage.cost`) sont contrôlés. Pour
-  les réactiver, les remettre dans `llm.profiles` : l'empreinte des séries change, donc tout est
-  remesuré.
+
+OpenRouter est retiré depuis le 20/11/2026 (client, profils, clé et sortie du proxy) : budget nul,
+toutes les mesures passent par les offres gratuites (`reference/fournisseurs_llm.md`).
 
 ### 8.4 Essayer une question
 
@@ -325,7 +323,7 @@ modèle d'embedding, fournisseur), si un candidat manque, ou si les questions à
 pas réussies à 100 %.
 
 Campagne (spec E2a §10, 20/10/2026) : candidats Groq, séries dans `data/experiments/e2a-groq/` ;
-`e2a/` garde la vérité terrain et reste réservé à une campagne OpenRouter future. Le dossier suit le
+`e2a/` ne garde que la vérité terrain, commune aux campagnes. Le dossier suit le
 fournisseur des profils officiels (`backend`, consigné dans chaque manifeste). Les coûts valent tous
 0 $ : parmi les modèles indistinguables du meilleur, la **latence médiane d'analyse** départage.
 
@@ -367,7 +365,7 @@ n'est montré que s'il passe des contrôles faits par le code. Le modèle de gé
 hôte (127.0.0.1:8090)
   └─ rag-gateway (nginx, sans secret) ── rag-gateway-net ──► rag-api (Litestar, uvicorn)
                                                                ├─ rag-network ─► rag-postgres (rag_reader), rag-embeddings
-                                                               └─ rag-proxy-net ─► rag-proxy (Squid) ─ rag-egress ─► OpenRouter / Groq
+                                                               └─ rag-proxy-net ─► rag-proxy (Squid) ─ rag-egress ─► Groq
 
 question ─► analyse (E2a) ─► recherche (E2a, 10 documents) ─► génération (LLM, JSON strict)
          ─► contrôles du code ─► réponse + sources + avertissement
@@ -377,7 +375,7 @@ question ─► analyse (E2a) ─► recherche (E2a, 10 documents) ─► géné
 |---|---|---|
 | `rag-gateway` | seul point d'entrée : relaie `GET /health`, `GET /ready`, `POST /v1/questions` | `127.0.0.1:8090` ; nginx non privilégié, racine en lecture seule, aucun secret |
 | `rag-api` | API Litestar : analyse, recherche, génération, contrôles | aucun port publié (réseaux internes seulement) ; compte `rag_reader` |
-| `rag-proxy` | Squid : seule sortie Internet du RAG | `CONNECT` vers `openrouter.ai:443` et `api.groq.com:443` seulement |
+| `rag-proxy` | Squid : seule sortie Internet du RAG | `CONNECT` vers `api.groq.com:443` seulement |
 | `rag-search`, `rag-api-test` | outils à la demande (profil `outils`) : mesures, tests | même image que `rag-api` |
 
 Pourquoi une passerelle : Docker ne publie aucun port pour un conteneur relié seulement à des
@@ -614,7 +612,7 @@ pourraient citer un extrait de la requête).
 ### 9.7 Architecture de sécurité
 
 - **Proxy sortant** (`docker/rag-proxy/squid.conf`) : seuls clients admis, ceux du sous-réseau de
-  `rag-proxy-net` ; seule méthode `CONNECT`, port 443, vers `openrouter.ai` et `api.groq.com`. L'option
+  `rag-proxy-net` ; seule méthode `CONNECT`, port 443, vers `api.groq.com` seulement. L'option
   `-n` compare au nom demandé seul (pas de résolution inverse), et toute destination en IP littérale
   est refusée. Aucun cache, aucune inspection du contenu. **Le sous-réseau fixe `172.31.250.0/24` est
   écrit dans `squid.conf` ET dans `docker-compose.yml` (réseau `rag-proxy-net`) : les deux doivent
@@ -633,7 +631,7 @@ pourraient citer un extrait de la requête).
   4. remplacer l'empreinte (et la version vérifiée dans le commentaire) dans `docker-compose.yml`,
      puis `docker compose --env-file .env up -d rag-proxy` ;
   5. relancer les tests d'intégration du proxy (§9.9, `test_hardening_integration.py`) : domaine hors
-     liste, autre port, HTTP clair et IP littérale toujours refusés, Groq et OpenRouter joignables.
+     liste (dont OpenRouter), autre port, HTTP clair et IP littérale toujours refusés, Groq joignable.
 - **Passerelle sans secret, mais sur un pont non interne** (`rag-api-ingress`, nécessaire à la
   publication du port) : elle voit donc la clé et les questions en transit, **et elle a une sortie
   Internet** (ce pont n'est pas interne ; nginx n'y ouvre aucune connexion de lui-même). Risque
@@ -726,7 +724,7 @@ obtenue dans la chaîne actuelle, **sans aucun appel au LLM**, et écrit `record
 
 ```bash
 docker compose --env-file .env --profile outils run --rm --no-deps \
-  -e GROQ_API_KEY= -e OPENROUTER_API_KEY= -e HTTPS_PROXY=http://127.0.0.1:9 -e HTTP_PROXY=http://127.0.0.1:9 \
+  -e GROQ_API_KEY= -e HTTPS_PROXY=http://127.0.0.1:9 -e HTTP_PROXY=http://127.0.0.1:9 \
   rag-search -m RAG.experiments.recette_generation rejouer
 venv/bin/python -m RAG.experiments.recette_generation evaluer --fichier records_v2.json
 ```
@@ -814,7 +812,7 @@ documents** (recherche faite une fois, puis refaite et comparée avant chaque g�
 | Abstention à tort | `not_in_sources` / `out_of_scope` du modèle alors qu'un document pertinent est transmis |
 | Recherche | précision, rappel@k par strate, contre la vérité terrain par règles (sans LLM) |
 
-Candidats (spec E3a §16, décidé le 20/10/2026 faute de crédits OpenRouter) : `groq-gpt-oss-120b`,
+Candidats (spec E3a §16, décidé le 20/10/2026, budget nul) : `groq-gpt-oss-120b`,
 `groq-qwen3.8-27b`, `groq-gpt-oss-20b`, tous servis par Groq (coût nul, départage par la latence).
 Sorties dans `data/experiments/e3a-groq/`.
 Juge : `gemini-3.8-flash` en appel direct (offre gratuite de l'API Gemini, interface compatible
@@ -832,7 +830,7 @@ latence.
 
 À lancer **après** la mesure officielle de E2a (qui fixe `llm.analysis_profile`) et **après** la fin
 de la recette E2b. Les offres gratuites coûtent 0 $ ; le plafond de 25 $ (`depenses.json`) reste
-actif pour le jour où des profils OpenRouter reviendront. Les commandes ne peuvent pas tourner en
+actif comme garde-fou contre tout appel facturé. Les commandes ne peuvent pas tourner en
 même temps. Les quotas gratuits sont quotidiens (Groq ; Gemini : remise à zéro à minuit, heure du
 Pacifique) : un quota épuisé arrête la commande, qui reprend le lendemain là où elle s'est arrêtée.
 Gemini répond souvent « 503, forte demande » : la question est retentée au `juger` suivant.
@@ -879,8 +877,6 @@ fichier existant.
 - L'aveugle de l'annotation est procédural (`echantillon.json` contient la correspondance).
 - La fidélité dépend du découpage en affirmations par le juge ; les découpages fautifs signalés par
   l'annotateur sont comptés, pas corrigés.
-- Un appel rejeté par le client après facturation (fournisseur inattendu, coût absent) n'a pas de
-  coût lisible : la réserve par appel (0,25 $) le couvre (profils OpenRouter seulement).
 - Offres gratuites : Groq ne permet pas de figer la quantification ; le juge Gemini n'est pas en zéro
   rétention ; les trois candidats sont des modèles ouverts de taille moyenne, sans modèle de pointe
   fermé (écart au protocole d'origine, imposé par le budget).

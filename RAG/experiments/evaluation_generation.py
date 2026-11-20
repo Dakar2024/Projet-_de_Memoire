@@ -30,7 +30,7 @@ _ROOT = Path(__file__).resolve().parents[2]  # racine du dépôt, ou /opt/projet
 EXPERIMENTS = Path(__file__).resolve().parent
 QUESTIONS_PATH = EXPERIMENTS / "questions_evaluation_e3a.yaml"
 QUESTIONS_E2A = EXPERIMENTS / "questions_recherche.yaml"
-# Campagne sur Groq (spec E3a §16.8) ; une campagne OpenRouter future aura son propre dossier.
+# Campagne sur Groq (spec E3a §16.8), seul fournisseur des candidats.
 OUT = _ROOT / "data" / "experiments" / "e3a-groq"
 
 STRATA = ("I", "S", "G", "M")

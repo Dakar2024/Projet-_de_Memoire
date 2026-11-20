@@ -22,7 +22,7 @@ Les analyses viennent du cache de l'essai gratuit E2a (une seule fois payées en
 les générations sont mises en cache par `CachedGenerator`. Les générations rejouées depuis
 un cache ne sont pas des mesures : le résumé les exclut (`from_cache`). La latence de bout
 en bout reconstitue l'analyse d'origine (`analysis_latency_ms`), même rejouée du cache.
-Les latences sont celles du profil d'essai Groq, pas du profil de production OpenRouter.
+Les latences sont celles du profil d'essai Groq, pas encore du profil de production retenu par E3a.
 
 Partie 3 : un piège sans indicateur attendu (`expected_flags` vide) interdit seulement le
 statut `unverifiable` ; il ne vérifie pas que la réponse soit juste (examen manuel).
@@ -159,7 +159,7 @@ class ThrottleMeter:
         return measured
 
     def install(self, client) -> bool:
-        """Enveloppe `client._sleep` s'il existe (GroqClient, OpenRouterClient)."""
+        """Enveloppe `client._sleep` s'il existe (GroqClient)."""
         if client is None or not callable(getattr(client, "_sleep", None)):
             return False
         client._sleep = self.wrap(client._sleep)
@@ -379,7 +379,7 @@ def cmd_evaluer(args) -> None:
         print(f"{s['n_upper_bound']} enregistrement(s) antérieur(s) sans mesure des attentes "
               "(throttle_wait_ms) : leur latence « sans attentes » est une borne supérieure.")
     print(f"{s['n_cached']} rejeu(x) de génération exclus. Latences mesurées avec le profil d'essai "
-          "Groq, pas avec le profil de production OpenRouter.")
+          "Groq, pas encore avec le profil de production retenu par E3a.")
     print("\nRéponses rejetées :")
     rejected = [r for r in scored if r.get("rejected")]
     for r in rejected:

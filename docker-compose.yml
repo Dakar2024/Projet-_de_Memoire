@@ -517,7 +517,7 @@ services:
               capabilities: [gpu]
 
 #===================== RAG — proxy sortant =====================#
-# Squid : seule sortie Internet du RAG (OpenRouter, Groq)
+# Squid : seule sortie Internet du RAG, vers Groq uniquement
 #===============================================================#
   rag-proxy:
     # Empreinte à rafraîchir à chaque avis de sécurité Squid (RAG/README.md §9.7).
@@ -564,7 +564,6 @@ services:
     environment:
       <<: *rag-app-env
       # `:-` : une clé absente ne bloque pas Compose ; le code refuse lui-même de s'en passer.
-      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       RAG_API_KEY: ${RAG_API_KEY:-}
     volumes:
@@ -671,7 +670,6 @@ services:
     profiles: ["outils"]
     environment:
       <<: *rag-app-env
-      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       GROQ_API_KEY: ${GROQ_API_KEY:-}
     volumes:
       - ./RAG:/opt/projet/RAG:ro

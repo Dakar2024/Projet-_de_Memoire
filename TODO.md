@@ -52,10 +52,9 @@ MinIO et l'API restent privés (tunnel SSH ou WireGuard).
 
 ## 4. RAG — terminer les mesures
 
-OpenRouter n'est plus bloquant : les mesures passent par Groq et Gemini (décision du 20/10). Le code de la
-campagne, écrit sur `rag/mesures-groq-gemini`, est reporté sur cette branche le 20/11 ; OpenRouter reste en
-réserve dans `llm.reserve_profiles`. Avant E2a : clés Groq et Gemini régénérées, dossiers `e2a-groq` et
-`e3a-groq` créés sur l'hôte (`RAG/README.md`).
+Les mesures passent par Groq (candidats) et Gemini (juge) : décision du 20/10, code reporté sur cette
+branche le 20/11. OpenRouter est retiré le 20/11 (`reference/fournisseurs_llm.md`). Avant E2a : clés Groq
+et Gemini régénérées ; dossiers `e2a-groq` et `e3a-groq` créés sur l'hôte le 20/11.
 
 - [ ] **Mesure E2a** avec les candidats Groq, départage par latence ; rapport
       `reference/mesure_recherche_e2a.md`. Fixe `llm.analysis_profile`, encore provisoire

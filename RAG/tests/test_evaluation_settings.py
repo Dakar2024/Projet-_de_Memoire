@@ -37,26 +37,29 @@ def test_the_versioned_settings_load():
     assert (s.budget_usd, s.reserve_per_call_usd) == (25.0, 0.25)
 
 
-@pytest.mark.parametrize("changes", [
-    {"judge__model": "openai/gpt-oss-safeguard-20b", "judge__backend": "openrouter"},
-    {"judge__model": "qwen/qwen3-max", "judge__backend": "openrouter"},
-])
-def test_a_judge_of_a_candidate_family_is_refused(tmp_path, changes):
+def test_a_judge_of_a_candidate_family_is_refused(tmp_path):
+    from RAG.src.utils.config import DEFAULT_CONFIG_PATH
+
+    config = yaml.safe_load(DEFAULT_CONFIG_PATH.read_text(encoding="utf-8"))
+    config["llm"]["profiles"]["groq-gemma"] = {"model": "google/gemma-3-27b", "backend": "groq",
+                                               "provider_tag": "groq", "provider_name": "Groq", "quantization": None}
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(yaml.safe_dump(config), encoding="utf-8")
     with pytest.raises(RagConfigurationError, match="famille"):
-        load_settings(_write(tmp_path, **changes))
+        load_settings(_write(tmp_path, candidates=["groq-gpt-oss-120b", "groq-gemma"]), config_path)
 
 
 def test_a_gemini_judge_belongs_to_the_google_family():
     from RAG.src.evaluation.settings import model_family
     from RAG.src.utils.config import LlmProfile
 
-    direct = LlmProfile("j", "gemini-3.8-flash", "gemini-api", "Google", None, backend="gemini")
-    routed = LlmProfile("j", "google/gemini-3.8-flash", "google-vertex/global", "Google", None)
-    assert model_family(direct) == model_family(routed) == "google"
+    judge = LlmProfile("j", "gemini-3.8-flash", "gemini-api", "Google", None, backend="gemini")
+    candidate = LlmProfile("c", "openai/gpt-oss-120b", "groq", "Groq", None, backend="groq")
+    assert (model_family(judge), model_family(candidate)) == ("google", "openai")
 
 
 def test_a_groq_judge_is_refused(tmp_path):
-    with pytest.raises(RagConfigurationError, match="Gemini ou OpenRouter"):
+    with pytest.raises(RagConfigurationError, match="servi par Gemini"):
         load_settings(_write(tmp_path, judge__backend="groq", judge__provider_name="Groq"))
 
 

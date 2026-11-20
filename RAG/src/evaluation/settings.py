@@ -82,8 +82,8 @@ def load_settings(path: Path = DEFAULT_SETTINGS_PATH, config_path: Path = DEFAUL
     except RagConfigurationError as exc:
         raise RagConfigurationError(f"{path} : profil du juge invalide ({exc})") from exc
     settings = EvaluationSettings(judge=judge, **values)
-    if not judge.name or judge.backend not in ("gemini", "openrouter"):
-        raise RagConfigurationError(f"{path} : le juge doit être nommé et servi par Gemini ou OpenRouter")
+    if not judge.name or judge.backend != "gemini":
+        raise RagConfigurationError(f"{path} : le juge doit être nommé et servi par Gemini")
     official = load_search_config(config_path).profiles
     unknown = sorted(set(settings.candidates) - set(official))
     if unknown or not settings.candidates:

@@ -47,11 +47,11 @@ class QuestionRejectedError(RagPermanentError):
 
 
 class LlmPermanentError(RagPermanentError):
-    """OpenRouter refuse la requête (clé, crédit, aucun point d'accès conforme)."""
+    """Le fournisseur LLM refuse la requête (clé, modèle, requête) : relancer n'y changerait rien."""
 
 
 class LlmUnavailableError(Exception):
-    """OpenRouter injoignable, saturé ou réponse inexploitable : transitoire."""
+    """Fournisseur LLM injoignable, saturé ou réponse inexploitable : transitoire."""
 
 
 class LlmQuotaExhaustedError(LlmUnavailableError):

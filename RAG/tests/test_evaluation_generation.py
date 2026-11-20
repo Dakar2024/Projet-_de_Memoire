@@ -187,7 +187,7 @@ from RAG.src.retrieval.retriever import RetrievedDocument, SearchResult, SearchT
 from RAG.src.utils.config import LlmProfile
 from RAG.src.utils.errors import LlmTruncatedError, LlmUnavailableError
 
-PROFILE = LlmProfile("mistral-medium", "mistralai/mistral-medium-3-5", "mistral/zdr", "Mistral", None)
+PROFILE = LlmProfile("groq-gpt-oss-20b", "openai/gpt-oss-20b", "groq", "Groq", None, backend="groq")
 DOC_TEXT = "Variant c.5266dup, gene BRCA1. dbSNP rs80357906. Clinical significance: Pathogenic."
 
 
@@ -750,7 +750,7 @@ def test_terminal_control_sequences_are_stripped_from_the_annotation_screen():
 
 
 def test_a_network_failure_is_not_held_against_the_candidate(tmp_path):
-    inner = FakeLlm(error=LlmUnavailableError("OpenRouter injoignable"))
+    inner = FakeLlm(error=LlmUnavailableError("Groq injoignable"))
     cached = ev.CachedClient(inner, tmp_path / "c.json", "generation-p1")
     with pytest.raises(ev.TransientGenerationError):
         ev.generate_record(Q, _stored(), _result(), recorder=ev.RecordingClient(cached), cached=cached,

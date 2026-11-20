@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import json
 import os
-from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -72,8 +71,8 @@ class ServiceSettings:
     served_model_dir: Path
 
 
-# Clients LLM : `groq` (candidats, offre gratuite), `gemini` (juge de E3a), `openrouter` (en réserve, payant).
-LLM_BACKENDS = ("openrouter", "groq", "gemini")
+# Clients LLM, offres gratuites : `groq` (analyse, génération et candidats), `gemini` (juge de E3a seulement).
+LLM_BACKENDS = ("groq", "gemini")
 
 
 @dataclass(frozen=True)
@@ -85,7 +84,7 @@ class LlmProfile:
     provider_tag: str
     provider_name: str
     quantization: str | None
-    backend: str = "openrouter"
+    backend: str
 
 
 @dataclass(frozen=True)
@@ -101,8 +100,6 @@ class SearchConfig:
     llm_max_tokens: int
     # Profils d'essai : jamais candidats de la règle de choix du modèle.
     trial_profiles: dict[str, LlmProfile] = field(default_factory=dict)
-    # Profils OpenRouter en réserve (crédits non achetés) : validés, jamais candidats ni sélectionnables.
-    reserve_profiles: dict[str, LlmProfile] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -218,9 +215,9 @@ def _profile(name: str, raw: Mapping) -> LlmProfile:
     quantization = raw.get("quantization")
     if quantization is not None and not (isinstance(quantization, str) and quantization.strip()):
         raise RagConfigurationError(f"profil LLM « {name} » : quantization invalide")
-    backend = raw.get("backend", "openrouter")
+    backend = raw.get("backend")
     if backend not in LLM_BACKENDS:
-        raise RagConfigurationError(f"profil LLM « {name} » : backend {backend!r} inconnu, "
+        raise RagConfigurationError(f"profil LLM « {name} » : backend absent ou inconnu ({backend!r}), "
                                     f"attendu {' ou '.join(LLM_BACKENDS)}")
     return LlmProfile(name=name, quantization=quantization, backend=backend,
                       **fields)
@@ -247,7 +244,6 @@ def load_search_config(path: Path = DEFAULT_CONFIG_PATH, profile: str | None = N
         search, llm = raw["search"], raw["llm"]
         profiles = _section_profiles(llm, "profiles")
         trials = _section_profiles(llm, "trial_profiles")
-        reserve = _section_profiles(llm, "reserve_profiles")
         k = int(search["k"])
         min_filtered = int(search["min_filtered"])
         max_chars = int(search["max_question_chars"])
@@ -259,10 +255,10 @@ def load_search_config(path: Path = DEFAULT_CONFIG_PATH, profile: str | None = N
     if not profiles:
         raise RagConfigurationError(f"{path} : aucun profil LLM")
     # Les profils officiels concourent à la règle de choix : Groq depuis le 20/10/2026 (spec E2a §10).
-    _refuse_gemini(path, profiles, trials, reserve)
-    duplicates = sorted(name for name, count in Counter([*profiles, *trials, *reserve]).items() if count > 1)
-    if duplicates:
-        raise RagConfigurationError(f"{path} : profils présents dans plusieurs sections {duplicates}")
+    _refuse_gemini(path, profiles, trials)
+    both = sorted(set(profiles) & set(trials))
+    if both:
+        raise RagConfigurationError(f"{path} : profils à la fois officiels et d'essai {both}")
     if chosen not in profiles and chosen not in trials:
         raise RagConfigurationError(
             f"{path} : profil d'analyse « {chosen} » absent de llm.profiles et de llm.trial_profiles")
@@ -277,7 +273,7 @@ def load_search_config(path: Path = DEFAULT_CONFIG_PATH, profile: str | None = N
     return SearchConfig(
         k=k, min_filtered=min_filtered, max_question_chars=max_chars,
         analysis_profile=profiles.get(chosen) or trials[chosen], profiles=profiles,
-        llm_timeout_s=timeout, llm_max_tokens=max_tokens, trial_profiles=trials, reserve_profiles=reserve,
+        llm_timeout_s=timeout, llm_max_tokens=max_tokens, trial_profiles=trials,
     )
 
 
@@ -287,11 +283,6 @@ def _required_secret(variable: str, env: Mapping[str, str] | None) -> str:
     if not key:
         raise RagConfigurationError(f"{variable} absente ou vide (.env)")
     return key
-
-
-def load_openrouter_key(env: Mapping[str, str] | None = None) -> str:
-    """Lit la clé OpenRouter (profils en réserve)."""
-    return _required_secret("OPENROUTER_API_KEY", env)
 
 
 def load_groq_key(env: Mapping[str, str] | None = None) -> str:

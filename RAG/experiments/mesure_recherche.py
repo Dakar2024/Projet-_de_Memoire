@@ -35,7 +35,7 @@ _ROOT = Path(__file__).resolve().parents[2]  # racine du dépôt, ou /opt/projet
 OUT = _ROOT / "data" / "experiments" / "e2a"
 # Séries de l'essai gratuit : jamais mêlées aux séries officielles.
 OUT_ESSAI = _ROOT / "data" / "experiments" / "e2a-essai"
-# Campagne officielle sur Groq (spec E2a §10.4) ; e2a/ reste réservé à une campagne OpenRouter.
+# Campagne officielle sur Groq (spec E2a §10.4) ; e2a/ ne garde que la vérité terrain, commune aux campagnes.
 OUT_GROQ = _ROOT / "data" / "experiments" / "e2a-groq"
 E1_SCORES_PATH = _ROOT / "data" / "experiments" / "scores.json"
 K = 10
@@ -141,15 +141,14 @@ def load_v0_scores(path: Path, questions: list[dict]) -> dict[str, list[float]] 
 def config_sha256(raw_config: dict) -> str:
     """Calcule l'empreinte des conditions de mesure (sections search et llm, sans les choix de mise en service)."""
     llm = {key: value for key, value in (raw_config.get("llm") or {}).items()
-           if key not in ("analysis_profile", "trial_profiles", "reserve_profiles",
-                          "generation_profile", "generation_max_tokens")}
+           if key not in ("analysis_profile", "trial_profiles", "generation_profile", "generation_max_tokens")}
     sections = {"search": raw_config.get("search"), "llm": llm}
     return hashlib.sha256(json.dumps(sections, sort_keys=True).encode("utf-8")).hexdigest()
 
 
 def campaign_dir(backend: str) -> Path:
-    """Renvoie le dossier de la campagne officielle d'un fournisseur : e2a-groq, ou e2a pour OpenRouter."""
-    dirs = {"groq": OUT_GROQ, "openrouter": OUT}
+    """Renvoie le dossier de la campagne officielle d'un fournisseur : e2a-groq, seul fournisseur prévu."""
+    dirs = {"groq": OUT_GROQ}
     if backend not in dirs:
         raise SystemExit(f"aucune campagne E2a prévue pour le backend {backend!r}")
     return dirs[backend]

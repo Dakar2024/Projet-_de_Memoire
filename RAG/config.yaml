@@ -31,10 +31,11 @@ llm:
   # Réponse JSON (texte ≤ 4 000 caractères + citations) et réflexion interne comprises.
   generation_max_tokens: 3000
   request_timeout_s: 60
-  # La réflexion interne du modèle compte dans ce plafond (documentation OpenRouter).
+  # La réflexion interne du modèle compte dans ce plafond (documentation Groq, « Reasoning »).
   max_tokens: 2000
   # Candidats de la règle de choix (E2a, E3a) depuis le 20/10/2026 (spec E2a §10, E3a §16) : Groq, offre
-  # gratuite, faute de crédits OpenRouter. Appel direct : ni zéro rétention ni quantification figée ; provider_tag y est informatif.
+  # gratuite, seul fournisseur des modèles depuis le 20/11/2026 (reference/fournisseurs_llm.md). Ni zéro
+  # rétention ni quantification figée ; provider_tag y est informatif.
   # Vérifié le 22/10/2026 par un appel réel : sortie par schéma strict et reasoning_effort « low » acceptés.
   profiles:
     groq-gpt-oss-120b:
@@ -63,24 +64,6 @@ llm:
       provider_tag: groq
       provider_name: Groq
       quantization: null
-  # En réserve jusqu'à l'achat de crédits OpenRouter : chaque profil fige un point d'accès à zéro rétention
-  # et sorties structurées. Validés au chargement, jamais candidats ni sélectionnables.
-  reserve_profiles:
-    claude-opus-5.5:
-      model: anthropic/claude-opus-5.5
-      provider_tag: google-vertex/europe
-      provider_name: Google
-      quantization: null
-    mistral-medium:
-      model: mistralai/mistral-medium-3-5
-      provider_tag: mistral/zdr
-      provider_name: Mistral
-      quantization: null
-    gpt-oss-120b:
-      model: openai/gpt-oss-120b
-      provider_tag: deepinfra/bf16
-      provider_name: DeepInfra
-      quantization: bf16
 
 api:
   # Questions simultanées, une connexion PostgreSQL chacune ; au-delà, 429.

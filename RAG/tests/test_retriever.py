@@ -392,28 +392,27 @@ def _profile(backend):
 
     if backend == "groq":
         return LlmProfile("essai", "openai/gpt-oss-120b", "groq", "Groq", None, backend="groq")
-    return LlmProfile("oss", "openai/gpt-oss-120b", "deepinfra/bf16", "DeepInfra", "bf16", backend=backend)
+    return LlmProfile("oss", "openai/gpt-oss-120b", "groq", "Groq", None, backend=backend)
 
 
 def test_the_llm_client_follows_the_profile_backend():
+    from RAG.src.llm.gemini import GeminiClient
     from RAG.src.llm.groq import GroqClient
-    from RAG.src.llm.openrouter import OpenRouterClient
     from RAG.src.retrieval.retriever import build_llm_client
 
-    assert isinstance(build_llm_client(_profile("openrouter"), {"OPENROUTER_API_KEY": "sk-or"}, 30.0),
-                      OpenRouterClient)
     assert isinstance(build_llm_client(_profile("groq"), {"GROQ_API_KEY": "gsk"}, 30.0), GroqClient)
+    assert isinstance(build_llm_client(_profile("gemini"), {"GEMINI_API_KEY": "AIza"}, 30.0), GeminiClient)
 
 
 def test_only_the_key_of_the_chosen_backend_is_required():
     from RAG.src.retrieval.retriever import build_llm_client
 
     with pytest.raises(RagConfigurationError, match="GROQ_API_KEY"):
-        build_llm_client(_profile("groq"), {"OPENROUTER_API_KEY": "sk-or"}, 30.0)
-    with pytest.raises(RagConfigurationError, match="OPENROUTER_API_KEY"):
-        build_llm_client(_profile("openrouter"), {"GROQ_API_KEY": "gsk"}, 30.0)
+        build_llm_client(_profile("groq"), {"GEMINI_API_KEY": "AIza"}, 30.0)
+    with pytest.raises(RagConfigurationError, match="GEMINI_API_KEY"):
+        build_llm_client(_profile("gemini"), {"GROQ_API_KEY": "gsk"}, 30.0)
     with pytest.raises(RagConfigurationError, match="backend"):
-        build_llm_client(_profile("ollama"), {"OPENROUTER_API_KEY": "sk-or", "GROQ_API_KEY": "gsk"}, 30.0)
+        build_llm_client(_profile("openrouter"), {"GROQ_API_KEY": "gsk", "GEMINI_API_KEY": "AIza"}, 30.0)
 
 
 def test_each_missing_identifier_is_named_in_the_trace():

@@ -6,8 +6,8 @@ from RAG.src.evaluation import judge as j
 from RAG.src.llm.common import LlmCall
 from RAG.src.utils.config import LlmProfile
 
-PROFILE = LlmProfile(name="juge", model="google/gemini-3.8-flash", provider_tag="google-vertex/global",
-                     provider_name="Google", quantization=None)
+PROFILE = LlmProfile(name="juge", model="gemini-3.8-flash", provider_tag="gemini-api",
+                     provider_name="Google", quantization=None, backend="gemini")
 
 
 class ScriptedClient:

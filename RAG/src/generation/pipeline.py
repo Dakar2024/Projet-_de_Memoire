@@ -64,7 +64,7 @@ def answer_question(question: str, *, search: Callable[[str], SearchResult],
 
 
 class GenerationClient(Protocol):
-    """Client de génération : OpenRouter, Groq, ou une enveloppe (cache de la recette) qui les imite."""
+    """Client de génération : Groq, ou une enveloppe (cache de la recette) qui l'imite."""
 
     def complete_json(self, profile: LlmProfile, *, system: str, user: str, schema_name: str,
                       schema: dict, max_tokens: int) -> LlmCall: ...

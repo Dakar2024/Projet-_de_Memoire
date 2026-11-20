@@ -17,7 +17,6 @@ from RAG.src.embeddings.canary import load_canary, verify_canary
 from RAG.src.embeddings.embedder import EmbeddingClient
 from RAG.src.llm.gemini import GeminiClient
 from RAG.src.llm.groq import GroqClient
-from RAG.src.llm.openrouter import OpenRouterClient
 from RAG.src.retrieval.analysis import AnalysisCache, QueryAnalysis, analyze
 from RAG.src.retrieval.identifiers import Identifiers, extract_identifiers
 from RAG.src.retrieval.significance import clinvar_labels
@@ -29,7 +28,6 @@ from RAG.src.utils.config import (
     load_config,
     load_gemini_key,
     load_groq_key,
-    load_openrouter_key,
     load_search_config,
     load_service_settings,
     served_fingerprint,
@@ -326,10 +324,8 @@ class PgSearchStore:
         return self._documents(self._rows(_resorted(sql), params, exact=exact, limit=limit), stage)
 
 
-def build_llm_client(profile: LlmProfile, env, timeout_s: float) -> OpenRouterClient | GroqClient | GeminiClient:
-    """Crée le client LLM du profil (OpenRouter, Groq ou Gemini) ; seule sa clé est exigée."""
-    if profile.backend == "openrouter":
-        return OpenRouterClient(load_openrouter_key(env), timeout_s=timeout_s)
+def build_llm_client(profile: LlmProfile, env, timeout_s: float) -> GroqClient | GeminiClient:
+    """Crée le client LLM du profil (Groq ou Gemini) ; seule sa clé est exigée."""
     if profile.backend == "groq":
         return GroqClient(load_groq_key(env), timeout_s=timeout_s)
     if profile.backend == "gemini":

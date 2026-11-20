@@ -8,6 +8,7 @@ import requests
 
 from RAG.src.llm.common import (
     PERMANENT_STATUSES,
+    RETRY_STATUSES,
     LlmCall,
     chat_messages,
     error_code,
@@ -29,7 +30,6 @@ GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
 GEMINI_PROVIDER_NAME = "Google"
 _SERVICE = "Gemini"
 # 429 (quota par minute) et 503 (« high demand », fréquent sur l'offre gratuite) : attente bornée puis abandon.
-RETRY_STATUSES = (429, 502, 503)
 MAX_WAIT_S = 60.0
 DEFAULT_WAIT_S = 10.0
 _RETRY_INFO = "type.googleapis.com/google.rpc.RetryInfo"

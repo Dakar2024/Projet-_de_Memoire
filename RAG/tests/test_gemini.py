@@ -61,7 +61,7 @@ def test_payload_uses_reasoning_effort_and_a_strict_schema():
 
 
 @pytest.mark.parametrize("profile", [
-    LlmProfile("x", "google/gemini-3.8-flash", "google-vertex/global", "Google", None, backend="openrouter"),
+    LlmProfile("x", "gemini-3.8-flash", "gemini-api", "Google", None, backend="groq"),
     LlmProfile("x", "gemini-3.8-flash", "gemini-api", "Vertex", None, backend="gemini"),
     LlmProfile("x", "gemini-3.8-flash", "gemini-api", "Google", "bf16", backend="gemini"),
 ])

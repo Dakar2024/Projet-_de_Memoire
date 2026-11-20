@@ -5,7 +5,6 @@ import json
 import math
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TypeGuard
 
 import requests
 
@@ -61,12 +60,6 @@ def error_code(response: requests.Response) -> str:
     if isinstance(code, str) and 0 < len(code) <= _MAX_CODE_CHARS and code.replace("_", "").replace("-", "").isalnum():
         return f", code {code}"
     return ""
-
-
-def is_cost(value: object) -> TypeGuard[int | float]:
-    """Indique un coût valide : nombre fini et positif."""
-    return (isinstance(value, (int, float)) and not isinstance(value, bool)
-            and math.isfinite(value) and value >= 0)
 
 
 def chat_messages(system: str, user: str) -> list[dict]:

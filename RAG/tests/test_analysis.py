@@ -2,12 +2,12 @@ import json
 
 import pytest
 
-from RAG.src.llm.openrouter import LlmCall
+from RAG.src.llm.common import LlmCall
 from RAG.src.retrieval.analysis import AnalysisCache, analyze, validate_analysis
 from RAG.src.utils.config import LlmProfile
 from RAG.src.utils.errors import LlmPermanentError, LlmProviderMismatchError, LlmUnavailableError, RagConfigurationError
 
-PROFILE = LlmProfile("mistral-medium", "mistralai/mistral-medium-3-5", "mistral/zdr", "Mistral", None)
+PROFILE = LlmProfile("groq-gpt-oss-20b", "openai/gpt-oss-20b", "groq", "Groq", None, backend="groq")
 GOOD = {"english_query": "Is BRCA1 rs80357906 pathogenic?", "significance": "none", "disease": None}
 
 
@@ -20,7 +20,7 @@ class StubClient:
         self.calls += 1
         if isinstance(self.result, Exception):
             raise self.result
-        return LlmCall(self.result, "gen-1", "Mistral", 0.0012, 100, 30)
+        return LlmCall(self.result, "gen-1", "Groq", 0.0012, 100, 30)
 
 
 def _analyze(client, cache=None, question="Le variant rs80357906 est-il pathogène ?"):
@@ -32,7 +32,7 @@ def test_a_valid_answer_is_used():
 
     assert result.available and result.english_query == GOOD["english_query"]
     assert (result.significance, result.disease) == ("none", None)
-    assert (result.provider_name, result.cost_usd, result.profile) == ("Mistral", 0.0012, "mistral-medium")
+    assert (result.provider_name, result.cost_usd, result.profile) == ("Groq", 0.0012, "groq-gpt-oss-20b")
 
 
 def test_validate_analysis_rejects_unknown_significance():
@@ -68,7 +68,7 @@ def test_an_invalid_answer_degrades_too_but_keeps_its_cost():
     result = _analyze(StubClient({**GOOD, "significance": "grave"}))
 
     assert result.available is False and result.significance == "none"
-    assert (result.cost_usd, result.provider_name) == (0.0012, "Mistral")
+    assert (result.cost_usd, result.provider_name) == (0.0012, "Groq")
 
 
 def test_permanent_errors_propagate():
@@ -98,7 +98,7 @@ def test_failures_are_never_cached(tmp_path):
 def test_cache_key_depends_on_model_and_prompt_version(tmp_path):
     cache = AnalysisCache(tmp_path / "cache.json")
     _analyze(StubClient(GOOD), cache)
-    other = LlmProfile("x", "openai/gpt-oss-120b", "deepinfra/bf16", "DeepInfra", "bf16")
+    other = LlmProfile("x", "openai/gpt-oss-120b", "groq", "Groq", None, backend="groq")
 
     assert cache.get("Le variant rs80357906 est-il pathogène ?", other) is None
 
@@ -178,7 +178,7 @@ def test_an_invalid_cache_hit_is_a_miss_and_is_overwritten(tmp_path, field, valu
 
     assert client.calls == 1 and not result.from_cache
     rewritten = json.loads(path.read_text(encoding="utf-8"))[key]
-    assert rewritten["provider_name"] == "Mistral" and rewritten["cost_usd"] == 0.0012
+    assert rewritten["provider_name"] == "Groq" and rewritten["cost_usd"] == 0.0012
     assert isinstance(rewritten["latency_ms"], float) and rewritten["latency_ms"] >= 0
 
 

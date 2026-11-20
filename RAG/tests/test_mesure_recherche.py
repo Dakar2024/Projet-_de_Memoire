@@ -238,7 +238,7 @@ def test_a_permanent_error_is_reported_without_traceback():
     from RAG.src.utils.errors import LlmPermanentError, LlmTruncatedError
 
     truncated = permanent_error_exit(LlmTruncatedError("augmenter llm.max_tokens", cost_usd=0.012))
-    refused = permanent_error_exit(LlmPermanentError("OpenRouter refuse la requête (401)"))
+    refused = permanent_error_exit(LlmPermanentError("Groq refuse la requête (401)"))
     unknown = permanent_error_exit(LlmTruncatedError("augmenter llm.max_tokens"))
 
     assert isinstance(truncated, SystemExit)
@@ -537,9 +537,10 @@ def test_campaign_dir_follows_the_backend_of_the_official_profiles(tmp_path, mon
 
     m = _dirs(tmp_path, monkeypatch)
     assert m.official_backend(load_search_config()) == "groq"
-    assert (m.campaign_dir("groq"), m.campaign_dir("openrouter")) == (tmp_path / "e2a-groq", tmp_path / "e2a")
-    with pytest.raises(SystemExit, match="gemini"):
-        m.campaign_dir("gemini")
+    assert m.campaign_dir("groq") == tmp_path / "e2a-groq"
+    for backend in ("gemini", "openrouter"):
+        with pytest.raises(SystemExit, match=backend):
+            m.campaign_dir(backend)
 
 
 def test_a_campaign_mixing_two_backends_is_refused():
@@ -547,7 +548,7 @@ def test_a_campaign_mixing_two_backends_is_refused():
 
     from RAG.experiments.mesure_recherche import official_backend
     config = SimpleNamespace(profiles={"a": SimpleNamespace(backend="groq"),
-                                       "b": SimpleNamespace(backend="openrouter")})
+                                       "b": SimpleNamespace(backend="gemini")})
     with pytest.raises(SystemExit, match="plusieurs fournisseurs"):
         official_backend(config)
 
@@ -555,12 +556,12 @@ def test_a_campaign_mixing_two_backends_is_refused():
 def test_runs_of_another_backend_are_refused():
     from RAG.experiments.mesure_recherche import check_campaign_backend
     check_campaign_backend({"a__full": _manifest(backend="groq")}, "groq")
-    for manifest in (_manifest(backend="openrouter"), _manifest()):
+    for manifest in (_manifest(backend="gemini"), _manifest()):
         with pytest.raises(SystemExit, match="a__full"):
             check_campaign_backend({"a__full": manifest}, "groq")
     with pytest.raises(SystemExit, match="backend"):
         check_runs_consistency({"a__full": _manifest(backend="groq"),
-                                "b__full": _manifest(profile="b", backend="openrouter")})
+                                "b__full": _manifest(profile="b", backend="gemini")})
 
 
 def test_evaluer_dispatches_on_the_essai_flag(monkeypatch):

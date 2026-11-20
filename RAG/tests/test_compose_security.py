@@ -82,7 +82,8 @@ def test_each_rag_secret_reaches_only_the_services_that_need_it():
         "RAG_READER_PASSWORD": {"rag-postgres-init", "rag-api", "rag-search", "rag-api-test"},
         "RAG_API_KEY": {"rag-api", "rag-api-test"},
         "GROQ_API_KEY": {"rag-api", "rag-search"},
-        "OPENROUTER_API_KEY": {"rag-api", "rag-search"},
+        # Fournisseur retiré le 20/11/2026 : plus aucun service ne doit en recevoir la clé.
+        "OPENROUTER_API_KEY": set(),
     }
     for secret, services in expected.items():
         assert {name for name in SERVICES if secret in _secrets_read_by(name)} == services, secret

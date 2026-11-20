@@ -48,7 +48,7 @@ def _chat_ok(content='{"a": 1}', finish_reason="stop"):
     })
 
 
-def test_payload_uses_reasoning_effort_and_never_the_openrouter_only_parameters():
+def test_payload_uses_reasoning_effort_and_a_strict_schema():
     payload = build_payload(TRIAL, system="sys", user="usr", schema_name="s", schema=SCHEMA, max_tokens=2000)
 
     assert payload == {
@@ -61,9 +61,8 @@ def test_payload_uses_reasoning_effort_and_never_the_openrouter_only_parameters(
 
 
 @pytest.mark.parametrize("profile", [
-    LlmProfile("x", "openai/gpt-oss-120b", "deepinfra/bf16", "DeepInfra", "bf16", backend="openrouter"),
     LlmProfile("x", "openai/gpt-oss-120b", "groq", "DeepInfra", None, backend="groq"),
-    LlmProfile("x", "openai/gpt-oss-120b", "groq", "Groq", None, backend="openrouter"),
+    LlmProfile("x", "openai/gpt-oss-120b", "groq", "Groq", None, backend="gemini"),
     LlmProfile("x", "openai/gpt-oss-120b", "groq", "Groq", "bf16", backend="groq"),
 ])
 def test_a_profile_that_groq_cannot_honour_is_refused_before_any_call(profile):

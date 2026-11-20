@@ -52,7 +52,8 @@
   avant toute livraison de réponse.
 - Documents traités comme données (étiquettes neutres D1…Dn) : défense contre
   l'injection de prompt.
-- Aucun appel payant (OpenRouter) sans accord ; mesurer le coût par question.
+- Fournisseurs LLM : Groq et Gemini (offres gratuites) ; tout appel payant exige un accord.
+  Mesurer le coût par question.
 
 ### API & sécurité (approche défensive)
 - API en Litestar. Clé comparée en temps constant, erreurs publiques sans détail
