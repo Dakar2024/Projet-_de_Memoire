@@ -8,10 +8,16 @@ REFSEQ_SEARCH_TEMPLATE = (
     "{gene}[gene] AND human[orgn] AND srcdb_refseq[prop] AND biomol_mrna[prop]"
 )
 
+# Résumés demandés par lots (368 ARNm pour BRCA1) ; au-delà de 200 UID, NCBI recommande un POST.
+ESUMMARY_BATCH_SIZE = 200
+
 
 def fetch_transcripts(client: NcbiClient, gene_symbol: str) -> list[dict]:
-    """Récupère les transcrits RefSeq d'un gène ; liste vide si le symbole n'est pas résolu."""
+    """Récupère tous les transcrits RefSeq d'un gène, dans l'ordre de la recherche ; vide si non résolu."""
     uids = client.esearch(
         db="nuccore", term=REFSEQ_SEARCH_TEMPLATE.format(gene=gene_symbol)
     )
-    return [client.esummary(db="nuccore", uid=uid) for uid in uids]
+    summaries: dict[str, dict] = {}
+    for start in range(0, len(uids), ESUMMARY_BATCH_SIZE):
+        summaries.update(client.esummary_many(db="nuccore", uids=uids[start:start + ESUMMARY_BATCH_SIZE]))
+    return [summaries[uid] for uid in uids]

@@ -33,7 +33,7 @@ def test_fetch_medgen_concept_returns_esummary_for_found_cui():
     responses.add(
         responses.GET,
         "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi",
-        json={"esearchresult": {"idlist": ["287"]}},
+        json={"esearchresult": {"count": "1", "idlist": ["287"]}},
         status=200,
     )
     responses.add(
@@ -53,7 +53,7 @@ def test_fetch_medgen_concept_returns_empty_dict_when_not_found():
     responses.add(
         responses.GET,
         "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi",
-        json={"esearchresult": {"idlist": []}},
+        json={"esearchresult": {"count": "0", "idlist": []}},
         status=200,
     )
     assert fetch_medgen_concept(_client(), "C9999999") == {}

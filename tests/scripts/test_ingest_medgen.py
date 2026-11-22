@@ -35,7 +35,7 @@ def _seed_raw_clinvar(tmp_path) -> str:
 
 def _mock_one_concept():
     responses.add(responses.GET, ESEARCH,
-                  json={"esearchresult": {"idlist": ["287"]}}, status=200)
+                  json={"esearchresult": {"count": "1", "idlist": ["287"]}}, status=200)
     responses.add(responses.GET, ESUMMARY, json={"result": {
         "287": {"conceptid": "C0002895", "conceptmeta": "<OMIM><MIM>603903</MIM></OMIM>"}
     }}, status=200)

@@ -18,7 +18,7 @@ def test_fetch_gene_info_returns_esummary_for_found_gene():
     responses.add(
         responses.GET,
         "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi",
-        json={"esearchresult": {"idlist": ["3043"]}},
+        json={"esearchresult": {"count": "1", "idlist": ["3043"]}},
         status=200,
     )
     responses.add(
@@ -43,7 +43,7 @@ def test_fetch_gene_info_returns_empty_dict_when_gene_not_found():
     responses.add(
         responses.GET,
         "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi",
-        json={"esearchresult": {"idlist": []}},
+        json={"esearchresult": {"count": "0", "idlist": []}},
         status=200,
     )
     result = fetch_gene_info(_client(), "HBS1L-MYB")
@@ -57,7 +57,7 @@ def test_fetch_gene_info_uses_gene_search_term_format():
     responses.add(
         responses.GET,
         "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi",
-        json={"esearchresult": {"idlist": []}},
+        json={"esearchresult": {"count": "0", "idlist": []}},
         status=200,
     )
     fetch_gene_info(_client(), "BRCA1")

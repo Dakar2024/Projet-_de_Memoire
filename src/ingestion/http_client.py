@@ -14,9 +14,17 @@ from ingestion.config import EUTILS_BASE_URL, TOOL_NAME
 RETRY_STATUSES = (429, 500, 502, 503, 504)
 MAX_RETRIES = 3
 
+# Sans `retmax`, ESearch ne renvoie que 20 UID : le catalogue RefSeq de BRCA1 (368 ARNm) était tronqué.
+# 10 000 : plafond d'ESearch ; un total supérieur est refusé, jamais tronqué.
+ESEARCH_MAX_IDS = 10_000
+
 
 class NcbiRequestError(RuntimeError):
     """Échec d'un appel E-utilities, dont le message (journalisé par Airflow) ne contient pas la clé API."""
+
+
+class NcbiTruncatedResultError(RuntimeError):
+    """ESearch annonce plus de résultats qu'il n'en renvoie : permanente, une relance tronquerait pareil."""
 
 
 def build_retrying_session() -> requests.Session:
@@ -98,9 +106,15 @@ class NcbiClient:
         return resp
 
     def esearch(self, db: str, term: str) -> list[str]:
-        """Renvoie les UID correspondant à `term` dans la base `db`."""
-        resp = self._get("esearch.fcgi", {"db": db, "term": term})
-        return resp.json()["esearchresult"]["idlist"]
+        """Renvoie tous les UID correspondant à `term` dans la base `db` ; lève plutôt que de tronquer."""
+        resp = self._get("esearch.fcgi", {"db": db, "term": term, "retmax": ESEARCH_MAX_IDS})
+        result = resp.json()["esearchresult"]
+        ids = result["idlist"]
+        if int(result["count"]) > len(ids):
+            raise NcbiTruncatedResultError(
+                f"esearch {db} « {term} » : {result['count']} résultats annoncés, {len(ids)} reçus"
+            )
+        return ids
 
     def esummary(self, db: str, uid: str) -> dict:
         """Renvoie le résumé d'un UID de la base `db`."""

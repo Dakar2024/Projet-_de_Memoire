@@ -2,7 +2,13 @@ import pytest
 import requests
 import responses
 
-from ingestion.http_client import NcbiClient, NcbiRequestError, RateLimiter
+from ingestion.http_client import (
+    ESEARCH_MAX_IDS,
+    NcbiClient,
+    NcbiRequestError,
+    NcbiTruncatedResultError,
+    RateLimiter,
+)
 from tests.sent_requests import sent_params, sent_url
 
 
@@ -54,7 +60,7 @@ def test_esearch_returns_idlist():
     responses.add(
         responses.GET,
         "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi",
-        json={"esearchresult": {"idlist": ["3043"]}},
+        json={"esearchresult": {"count": "1", "idlist": ["3043"]}},
         status=200,
     )
     client = NcbiClient(email="test@example.com", rate_limiter=_no_wait_limiter())
@@ -62,11 +68,41 @@ def test_esearch_returns_idlist():
 
 
 @responses.activate
+def test_esearch_asks_for_every_id_up_to_the_cap():
+    """Sans `retmax`, NCBI ne renvoie que les 20 premiers UID."""
+    responses.add(
+        responses.GET,
+        "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi",
+        json={"esearchresult": {"count": "0", "idlist": []}},
+        status=200,
+    )
+    client = NcbiClient(email="test@example.com", rate_limiter=_no_wait_limiter())
+
+    client.esearch(db="nuccore", term="TP53[gene]")
+
+    assert sent_params(responses.calls[0])["retmax"] == str(ESEARCH_MAX_IDS)
+
+
+@responses.activate
+def test_esearch_refuses_a_truncated_result():
+    responses.add(
+        responses.GET,
+        "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi",
+        json={"esearchresult": {"count": "25", "idlist": [str(i) for i in range(20)]}},
+        status=200,
+    )
+    client = NcbiClient(email="test@example.com", rate_limiter=_no_wait_limiter())
+
+    with pytest.raises(NcbiTruncatedResultError, match="25 résultats annoncés, 20 reçus"):
+        client.esearch(db="nuccore", term="TP53[gene]")
+
+
+@responses.activate
 def test_esearch_sends_email_and_api_key_params():
     responses.add(
         responses.GET,
         "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi",
-        json={"esearchresult": {"idlist": []}},
+        json={"esearchresult": {"count": "0", "idlist": []}},
         status=200,
     )
     client = NcbiClient(
@@ -90,7 +126,7 @@ def test_esearch_retries_transient_errors_then_succeeds():
     responses.add(
         responses.GET,
         "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi",
-        json={"esearchresult": {"idlist": ["3043"]}},
+        json={"esearchresult": {"count": "1", "idlist": ["3043"]}},
         status=200,
     )
     # Session réelle (avec l'adaptateur de retry) et non un limiter injecté seulement :

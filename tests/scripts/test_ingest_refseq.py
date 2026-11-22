@@ -28,8 +28,9 @@ def _records(partition):
 @responses.activate
 def test_ingest_refseq_writes_one_record_per_gene(tmp_path):
     responses.add(responses.GET, ESEARCH,
-                  json={"esearchresult": {"idlist": ["2778098787"]}}, status=200)
+                  json={"esearchresult": {"count": "1", "idlist": ["2778098787"]}}, status=200)
     responses.add(responses.GET, ESUMMARY, json={"result": {
+        "uids": ["2778098787"],
         "2778098787": {"accessionversion": "NM_001432077.1", "slen": 11863}}}, status=200)
     lake = f"file://{tmp_path}/lake"
 
@@ -48,7 +49,7 @@ def test_ingest_refseq_keeps_genes_without_transcripts(tmp_path):
     """Un gène sans transcrit garde son entrée : un symbole en échec doit rester
     traçable depuis la partition, le verdict appartient à `check_raw`."""
     responses.add(responses.GET, ESEARCH,
-                  json={"esearchresult": {"idlist": []}}, status=200)
+                  json={"esearchresult": {"count": "0", "idlist": []}}, status=200)
     lake = f"file://{tmp_path}/lake"
 
     partition = ingest_refseq("2026-09-01", "brca", ["INCONNU"], _client(), lake_uri=lake)
@@ -59,7 +60,7 @@ def test_ingest_refseq_keeps_genes_without_transcripts(tmp_path):
 @responses.activate
 def test_ingest_refseq_manifest_records_the_panel_and_count(tmp_path):
     responses.add(responses.GET, ESEARCH,
-                  json={"esearchresult": {"idlist": []}}, status=200)
+                  json={"esearchresult": {"count": "0", "idlist": []}}, status=200)
     lake = f"file://{tmp_path}/lake"
 
     partition = ingest_refseq(
@@ -75,7 +76,7 @@ def test_ingest_refseq_manifest_records_the_panel_and_count(tmp_path):
 @responses.activate
 def test_an_interrupted_replay_leaves_the_partition_incomplete(tmp_path):
     responses.add(responses.GET, ESEARCH,
-                  json={"esearchresult": {"idlist": []}}, status=200)
+                  json={"esearchresult": {"count": "0", "idlist": []}}, status=200)
     lake = f"file://{tmp_path}/lake"
     partition = ingest_refseq("2026-09-01", "brca", ["INCONNU"], _client(), lake_uri=lake)
 

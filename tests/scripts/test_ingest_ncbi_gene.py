@@ -23,7 +23,7 @@ def _client():
 @responses.activate
 def test_ingest_ncbi_gene_writes_one_jsonl_record_per_gene(tmp_path):
     responses.add(responses.GET, ESEARCH,
-                  json={"esearchresult": {"idlist": ["3043"]}}, status=200)
+                  json={"esearchresult": {"count": "1", "idlist": ["3043"]}}, status=200)
     responses.add(responses.GET, ESUMMARY,
                   json={"result": {"3043": {"name": "HBB"}}}, status=200)
     lake = f"file://{tmp_path}/lake"
@@ -42,7 +42,7 @@ def test_ingest_ncbi_gene_keeps_unresolved_genes_as_empty_summaries(tmp_path):
     """Un symbole non résolu est une information, pas une erreur : il doit rester
     traçable depuis la partition."""
     responses.add(responses.GET, ESEARCH,
-                  json={"esearchresult": {"idlist": []}}, status=200)
+                  json={"esearchresult": {"count": "0", "idlist": []}}, status=200)
     lake = f"file://{tmp_path}/lake"
 
     partition = ingest_ncbi_gene("2026-09-01", "sickle", ["HBS1L"], _client(), lake_uri=lake)
@@ -54,7 +54,7 @@ def test_ingest_ncbi_gene_keeps_unresolved_genes_as_empty_summaries(tmp_path):
 @responses.activate
 def test_an_interrupted_replay_leaves_the_partition_incomplete(tmp_path):
     responses.add(responses.GET, ESEARCH,
-                  json={"esearchresult": {"idlist": []}}, status=200)
+                  json={"esearchresult": {"count": "0", "idlist": []}}, status=200)
     lake = f"file://{tmp_path}/lake"
     partition = ingest_ncbi_gene("2026-09-01", "sickle", ["HBS1L"], _client(), lake_uri=lake)
 
