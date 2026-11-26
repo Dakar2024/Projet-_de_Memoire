@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { CircleHelp, LogIn, Users } from 'lucide-react'
+import { Activity, CircleHelp, LogIn, UserRoundCheck, Users } from 'lucide-react'
 import { useParams } from '@tanstack/react-router'
 import { AdminPageHeading, MetricCard, PeriodSelect, formatDateTime } from './AdminUi'
 import { adminActivityQuery, type PeriodDays } from '../hooks'
@@ -14,26 +14,27 @@ export function ActivityPage() {
   const { data } = useSuspenseQuery(adminActivityQuery(days))
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-7">
       <AdminPageHeading
+        eyebrow={<Trans>Engagement</Trans>}
         title={<Trans>Activité des utilisateurs</Trans>}
         description={<Trans>Connexions et questions à l’assistant. Une session correspond à une connexion réussie.</Trans>}
         action={<PeriodSelect value={days} onChange={setDays} />}
       />
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5" aria-label={t`Résumé d’activité`}>
-        <MetricCard label={<Trans>Événements</Trans>} value={i18n.number(data.summary.totalEvents)} />
-        <MetricCard label={<Trans>Connexions</Trans>} value={i18n.number(data.summary.loginCount)} />
-        <MetricCard label={<Trans>Sessions</Trans>} value={i18n.number(data.summary.sessionCount)} detail={<Trans>Estimées à partir des connexions réussies</Trans>} />
-        <MetricCard label={<Trans>Questions à l’assistant</Trans>} value={i18n.number(data.summary.questionCount)} />
+        <MetricCard icon={<Activity className="size-4" aria-hidden="true" />} label={<Trans>Événements</Trans>} value={i18n.number(data.summary.totalEvents)} />
+        <MetricCard icon={<LogIn className="size-4" aria-hidden="true" />} label={<Trans>Connexions</Trans>} value={i18n.number(data.summary.loginCount)} />
+        <MetricCard icon={<Users className="size-4" aria-hidden="true" />} label={<Trans>Sessions</Trans>} value={i18n.number(data.summary.sessionCount)} />
+        <MetricCard icon={<CircleHelp className="size-4" aria-hidden="true" />} label={<Trans>Questions à l’assistant</Trans>} value={i18n.number(data.summary.questionCount)} />
         <MetricCard
+          icon={<UserRoundCheck className="size-4" aria-hidden="true" />}
           label={<Trans>Utilisateurs actifs / inactifs</Trans>}
-          value={`${i18n.number(data.summary.activeUsers)} / ${i18n.number(data.summary.inactiveUsers)}`}
-          detail={<Trans>Actif = connexion au cours des 30 derniers jours</Trans>}
+          value={`${i18n.number(data.summary.inactiveUsers)} / ${i18n.number(data.summary.activeUsers)}`}
         />
       </section>
 
-      <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-        <div className="border-b border-border px-5 py-4">
+      <section className="overflow-hidden rounded-[22px] border border-border/80 bg-card shadow-sm">
+        <div className="border-b border-border/80 px-5 py-4 sm:px-6">
           <h2 className="font-semibold"><Trans>Comptes inactifs</Trans></h2>
           <p className="mt-1 text-sm text-muted-foreground"><Trans>Aucune connexion réussie au cours des 30 derniers jours.</Trans></p>
         </div>
@@ -49,9 +50,9 @@ export function ActivityPage() {
                   </Link>
                   <p className="truncate text-xs text-muted-foreground">{user.email}</p>
                 </div>
-                <div className="text-right text-xs text-muted-foreground">
-                  <p><Trans>Dernière connexion</Trans>: {formatDateTime(user.lastLoginAt, i18n.locale)}</p>
-                  <p><Trans>Sessions</Trans>: {i18n.number(user.loginCount)}</p>
+                <div className="flex items-center gap-3 whitespace-nowrap text-xs text-muted-foreground">
+                  <span><Trans>Dernière connexion</Trans>: {formatDateTime(user.lastLoginAt, i18n.locale)}</span>
+                  <span><Trans>Sessions</Trans>: {i18n.number(user.loginCount)}</span>
                 </div>
               </li>
             ))}
@@ -69,7 +70,7 @@ export function ActivityPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-sm">
-              <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
+              <thead className="bg-muted/40 text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
                 <tr>
                   <th scope="col" className="px-5 py-3 font-medium"><Trans>Événement</Trans></th>
                   <th scope="col" className="px-5 py-3 font-medium"><Trans>Utilisateur</Trans></th>
@@ -78,7 +79,7 @@ export function ActivityPage() {
               </thead>
               <tbody className="divide-y divide-border">
                 {data.items.map((event) => (
-                  <tr key={event.id}>
+                  <tr key={event.id} className="transition-colors hover:bg-muted/30">
                     <td className="px-5 py-3.5">
                       <span className="inline-flex items-center gap-2 font-medium">
                         {event.eventType === 'login' ? <LogIn className="size-4 text-primary" aria-hidden="true" /> : <CircleHelp className="size-4 text-[var(--sig-lb)]" aria-hidden="true" />}

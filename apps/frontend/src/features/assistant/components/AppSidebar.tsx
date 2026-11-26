@@ -3,10 +3,12 @@ import { useQuery } from '@tanstack/react-query'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
 import type { MessageDescriptor } from '@lingui/core'
-import { LogOut, Monitor, Moon, MoreHorizontal, PanelLeftClose, ShieldCheck, SquarePen, Sun, Trash2, X } from 'lucide-react'
+import { ChevronRight, LogOut, Monitor, Moon, MoreHorizontal, PanelLeftClose, Pencil, ShieldCheck, SlidersHorizontal, SquarePen, Sun, Trash2, UserRound, X } from 'lucide-react'
 import { useTheme } from 'next-themes'
+import { useState } from 'react'
 import type { User } from '@/shared/api/contracts'
 import { useSignOut } from '@/features/auth/hooks'
+import { PROFESSION_LABELS } from '@/features/auth/professions'
 import { Logo } from '@/shared/components/brand/Logo'
 import {
   DropdownMenu,
@@ -16,11 +18,15 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/shared/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
 import { conversationsQuery, useDeleteConversation } from '../hooks'
 import { groupByRecency, type RecencyGroup } from '../recency'
+import { ProfileAvatar, ProfileDialog, useUserAvatar } from './ProfileSettings'
 
 const GROUP_LABELS: Record<RecencyGroup, MessageDescriptor> = {
   today: msg`Aujourd'hui`,
@@ -177,37 +183,62 @@ function initials(user: User): string {
 type AccountMenuProps = {
   user: User
   lang: string
-  variant?: 'sidebar' | 'compact'
 }
 
-export function AccountMenu({ user, lang, variant = 'sidebar' }: AccountMenuProps) {
-  const { t } = useLingui()
+function AccountMenu({ user, lang }: AccountMenuProps) {
+  const { t, i18n } = useLingui()
   const navigate = useNavigate()
   const signOut = useSignOut()
+  const { avatar, saveAvatar } = useUserAvatar(user.id)
+  const [profileOpen, setProfileOpen] = useState(false)
   const { theme, setTheme } = useTheme()
-  const compact = variant === 'compact'
 
   const menuItems = (
     <>
-      <DropdownMenuLabel className="truncate font-normal text-muted-foreground">{user.email}</DropdownMenuLabel>
-      <DropdownMenuSeparator />
-      <DropdownMenuLabel className="text-xs font-medium text-faint">
-        <Trans>Thème</Trans>
-      </DropdownMenuLabel>
-      <DropdownMenuRadioGroup value={theme ?? 'system'} onValueChange={setTheme}>
-        <DropdownMenuRadioItem value="system">
-          <Monitor aria-hidden="true" />
-          <Trans>Système</Trans>
-        </DropdownMenuRadioItem>
-        <DropdownMenuRadioItem value="light">
-          <Sun aria-hidden="true" />
-          <Trans>Clair</Trans>
-        </DropdownMenuRadioItem>
-        <DropdownMenuRadioItem value="dark">
-          <Moon aria-hidden="true" />
-          <Trans>Sombre</Trans>
-        </DropdownMenuRadioItem>
-      </DropdownMenuRadioGroup>
+      <DropdownMenuSub>
+        <DropdownMenuSubTrigger>
+          <UserRound aria-hidden="true" />
+          <Trans>Profil</Trans>
+        </DropdownMenuSubTrigger>
+        <DropdownMenuSubContent className="w-[270px]">
+          <DropdownMenuLabel className="flex min-w-0 flex-col gap-1">
+            <span className="truncate font-medium text-foreground">{user.fullName || user.email}</span>
+            <span className="truncate font-normal text-muted-foreground">{user.email}</span>
+            {user.profession && (
+              <span className="truncate font-normal text-muted-foreground">
+                {i18n._(PROFESSION_LABELS[user.profession])}
+              </span>
+            )}
+          </DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={() => setProfileOpen(true)}>
+            <Pencil aria-hidden="true" />
+            <Trans>Modifier le profil</Trans>
+          </DropdownMenuItem>
+        </DropdownMenuSubContent>
+      </DropdownMenuSub>
+      <DropdownMenuSub>
+        <DropdownMenuSubTrigger>
+          <SlidersHorizontal aria-hidden="true" />
+          <Trans>Thème</Trans>
+        </DropdownMenuSubTrigger>
+        <DropdownMenuSubContent className="w-[180px]">
+          <DropdownMenuRadioGroup value={theme ?? 'system'} onValueChange={setTheme}>
+            <DropdownMenuRadioItem value="system">
+              <Monitor aria-hidden="true" />
+              <Trans>Système</Trans>
+            </DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="light">
+              <Sun aria-hidden="true" />
+              <Trans>Clair</Trans>
+            </DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="dark">
+              <Moon aria-hidden="true" />
+              <Trans>Sombre</Trans>
+            </DropdownMenuRadioItem>
+          </DropdownMenuRadioGroup>
+        </DropdownMenuSubContent>
+      </DropdownMenuSub>
       <DropdownMenuSeparator />
       {user.role === 'admin' && (
         <DropdownMenuItem onSelect={() => navigate({ to: '/$lang/admin/requests', params: { lang } })}>
@@ -227,39 +258,28 @@ export function AccountMenu({ user, lang, variant = 'sidebar' }: AccountMenuProp
     </>
   )
 
-  if (compact) {
-    return (
+  return (
+    <>
       <DropdownMenu>
-        <DropdownMenuTrigger
-          className="inline-flex size-9 items-center justify-center rounded-full border border-border bg-card/70 text-xs font-semibold text-muted-foreground backdrop-blur transition-colors hover:text-foreground data-[state=open]:text-foreground"
-          aria-label={user.fullName || user.email}
-        >
-          {initials(user)}
+        <DropdownMenuTrigger className="flex min-h-12 w-full items-center gap-3 rounded-xl px-2 text-left transition-colors hover:bg-muted data-[state=open]:bg-muted">
+          <ProfileAvatar avatar={avatar} fallback={initials(user)} className="size-8 text-[11px]" />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate text-[13px] font-medium">{user.fullName || user.email}</span>
+            <span className="truncate text-[11.5px] text-muted-foreground">{user.organization || user.email}</span>
+          </span>
+          <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent side="bottom" align="end" className="w-[256px]">
+        <DropdownMenuContent side="top" align="start" className="w-[254px]">
           {menuItems}
         </DropdownMenuContent>
       </DropdownMenu>
-    )
-  }
-
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger className="flex min-h-12 w-full items-center gap-3 rounded-xl px-2 text-left transition-colors hover:bg-muted data-[state=open]:bg-muted">
-        <span
-          className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[11px] font-semibold text-primary ring-1 ring-primary/25"
-          aria-hidden="true"
-        >
-          {initials(user)}
-        </span>
-        <span className="flex min-w-0 flex-col">
-          <span className="truncate text-[13px] font-medium">{user.fullName || user.email}</span>
-          <span className="truncate text-[11.5px] text-muted-foreground">{user.organization || user.email}</span>
-        </span>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent side="top" align="start" className="w-[254px]">
-        {menuItems}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      <ProfileDialog
+        open={profileOpen}
+        onOpenChange={setProfileOpen}
+        user={user}
+        avatar={avatar}
+        onAvatarChange={saveAvatar}
+      />
+    </>
   )
 }

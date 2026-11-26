@@ -303,7 +303,7 @@
 }
 .dna-rung .dna-tip {
   position: absolute;
-  left: calc(50% + 130px);
+  right: calc(50% + 130px);
   top: -6px;
   box-sizing: border-box;
   width: max-content;
@@ -318,7 +318,7 @@
   font: 500 12px/1.2 var(--font-mono);
   color: var(--foreground);
   opacity: 0;
-  transform: translateX(-6px);
+  transform: translateX(6px);
   transition:
     opacity 0.2s,
     transform 0.2s;
@@ -530,6 +530,7 @@
 @media (max-width: 767px) {
   .dna-rung .dna-tip {
     left: 50%;
+    right: auto;
     top: -34px;
     transform: translate(-50%, 4px);
   }

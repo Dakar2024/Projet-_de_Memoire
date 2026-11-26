@@ -2,7 +2,9 @@ import { Outlet, createFileRoute, useLocation } from '@tanstack/react-router'
 import { useLingui } from '@lingui/react/macro'
 import { Menu, PanelLeftOpen } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { AccountMenu, AppSidebar } from '@/features/assistant/components/AppSidebar'
+import { useQuery } from '@tanstack/react-query'
+import { sessionQuery } from '@/features/auth/hooks'
+import { AppSidebar } from '@/features/assistant/components/AppSidebar'
 import { conversationsQuery } from '@/features/assistant/hooks'
 import { Logo } from '@/shared/components/brand/Logo'
 
@@ -14,7 +16,9 @@ export const Route = createFileRoute('/$lang/_app/assistant')({
 
 function AssistantLayout() {
   const { t } = useLingui()
-  const { user } = Route.useRouteContext()
+  const { user: initialUser } = Route.useRouteContext()
+  const { data: sessionUser } = useQuery(sessionQuery)
+  const user = sessionUser ?? initialUser
   const { lang } = Route.useParams()
   const [menuOpen, setMenuOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
@@ -59,9 +63,6 @@ function AssistantLayout() {
             <span className="lg:hidden">
               <Logo size={24} />
             </span>
-          </div>
-          <div className="pointer-events-auto">
-            <AccountMenu user={user} lang={lang} variant="compact" />
           </div>
         </div>
         <Outlet />

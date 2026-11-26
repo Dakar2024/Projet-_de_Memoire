@@ -51,6 +51,12 @@ Après connexion, les administrateurs sont dirigés vers `/fr/admin/dashboard` e
 l'analytique, le journal et les paramètres. Il ne partage pas la navigation de l'assistant ; les routes et
 les appels d'administration sont réservés aux administrateurs actifs.
 
+Dans l'assistant, le bouton utilisateur en haut à droite affiche le profil ; le choix du thème se trouve dans
+`Préférence`, en bas de la barre latérale. Le bouton de fichiers, à gauche du champ de question, permet de les
+sélectionner et d'en voir un aperçu local, mais aucun envoi n'est effectué tant qu'une API d'upload n'est pas
+disponible. Le logo placé à droite du champ de question ouvre le mode vocal au clic ; la question reconnue est
+envoyée automatiquement, et l'écran vocal permet de raccrocher sans afficher le champ de saisie.
+
 ## Commandes
 
 | Commande | Rôle |

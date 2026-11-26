@@ -43,6 +43,11 @@ export const onboardingSchema = z.object({
   intendedUse: z.string().trim().max(2000),
 })
 
+export const profileUpdateSchema = z.object({
+  fullName: z.string().trim().min(1).max(255),
+  profession: z.enum(PROFESSIONS),
+})
+
 /**
  * Password strength from 0 (empty) to 4, shown as a four-segment meter.
  * Advisory only: the backend enforces the real rule (length).

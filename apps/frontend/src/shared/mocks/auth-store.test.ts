@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { afterEach, vi } from 'vitest'
 import {
   mockAccessRequests,
+  mockAdminDashboard,
   mockAdminGetUser,
   mockAdminGetSettings,
   mockAdminListUsers,
@@ -155,6 +156,17 @@ describe('mock auth store', () => {
     } finally {
       mockAdminSaveSettings(original, 'u-admin')
     }
+  })
+
+  it('adjusts active and inactive counts to the selected dashboard period', () => {
+    const thirtyDays = mockAdminDashboard(30)
+    const ninetyDays = mockAdminDashboard(90)
+
+    expect(thirtyDays.periodDays).toBe(30)
+    expect(thirtyDays.activeWithinDays).toBe(30)
+    expect(ninetyDays.activeWithinDays).toBe(90)
+    expect(ninetyDays.users.active).toBeGreaterThanOrEqual(thirtyDays.users.active)
+    expect(ninetyDays.users.inactive).toBeLessThanOrEqual(thirtyDays.users.inactive)
   })
 })
 

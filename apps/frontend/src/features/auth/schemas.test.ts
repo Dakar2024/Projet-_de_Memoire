@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { onboardingSchema, passwordStrength, resetPasswordFormSchema, signUpFormSchema, signUpSchema } from './schemas'
+import {
+  onboardingSchema,
+  passwordStrength,
+  profileUpdateSchema,
+  resetPasswordFormSchema,
+  signUpFormSchema,
+  signUpSchema,
+} from './schemas'
 
 describe('passwordStrength', () => {
   it.each([
@@ -63,6 +70,20 @@ describe('onboardingSchema', () => {
     expect(onboardingSchema.safeParse({ ...profile, profession: 'astronaut' }).success).toBe(false)
     expect(onboardingSchema.safeParse({ ...profile, fullName: '  ' }).success).toBe(false)
     expect(onboardingSchema.safeParse({ ...profile, organization: '' }).success).toBe(false)
+  })
+})
+
+describe('profileUpdateSchema', () => {
+  it('accepts and trims the expanded professional profile', () => {
+    expect(profileUpdateSchema.parse({ fullName: ' Awa Diop ', profession: 'student_teacher' })).toEqual({
+      fullName: 'Awa Diop',
+      profession: 'student_teacher',
+    })
+  })
+
+  it('requires a valid name and profession', () => {
+    expect(profileUpdateSchema.safeParse({ fullName: ' ', profession: 'student_teacher' }).success).toBe(false)
+    expect(profileUpdateSchema.safeParse({ fullName: 'Awa Diop', profession: 'astronaut' }).success).toBe(false)
   })
 })
 

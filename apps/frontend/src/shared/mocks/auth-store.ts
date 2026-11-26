@@ -14,6 +14,7 @@ import type {
   AdminUsersResponse,
   ApiErrorCode,
   OnboardingInput,
+  ProfileUpdateInput,
   SignInInput,
   SignUpInput,
   User,
@@ -232,6 +233,17 @@ export function mockUserForToken(token: string | undefined): User | null {
   return stored && SIGN_IN_STATUSES.has(stored.status) ? publicUser(stored) : null
 }
 
+export function mockUpdateProfile(
+  token: string | undefined,
+  input: ProfileUpdateInput,
+): MockResult<User> {
+  const email = token ? sessions.get(token) : undefined
+  const stored = email ? users.get(email) : undefined
+  if (!stored || stored.status !== 'active') return { ok: false, code: 'forbidden' }
+  Object.assign(stored, input)
+  return { ok: true, value: publicUser(stored) }
+}
+
 function issueLink(store: Map<string, string>, email: string, page: string): void {
   const token = crypto.randomUUID()
   store.set(token, email)
@@ -408,11 +420,11 @@ export function mockAdminDeleteUser(id: string, actorId: string): MockResult<nul
   return { ok: true, value: null }
 }
 
-export function mockAdminDashboard(days: 7 | 30 | 90 | 365): AdminDashboardResponse {
+export function mockAdminDashboard(days: 1 | 7 | 30 | 90 | 365): AdminDashboardResponse {
   const now = Date.now()
   const accounts = [...users.values()]
   const activeUsers = accounts.filter((user) => user.status === 'active')
-  const activeWithinDays = 30
+  const activeWithinDays = days
   const activeCutoff = now - activeWithinDays * dayMs
   const withinRange = activityEvents.filter((event) => Date.parse(event.occurredAt) >= startOfPeriod(days).getTime())
   const registrations = countByDate(accounts.map((user) => user.createdAt), days)
@@ -445,12 +457,12 @@ export function mockAdminDashboard(days: 7 | 30 | 90 | 365): AdminDashboardRespo
   }
 }
 
-export function mockAdminActivity(days: 7 | 30 | 90 | 365): AdminActivityResponse {
+export function mockAdminActivity(days: 1 | 7 | 30 | 90 | 365): AdminActivityResponse {
   const cutoff = startOfPeriod(days).getTime()
   const events = activityEvents
     .filter((event) => Date.parse(event.occurredAt) >= cutoff)
     .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))
-  const activeWithinDays = Date.now() - 30 * dayMs
+  const activeWithinDays = Date.now() - days * dayMs
   const activeUsers = [...users.values()].filter(
     (user) => user.status === 'active' && user.lastLoginAt !== null && Date.parse(user.lastLoginAt) >= activeWithinDays,
   ).length
@@ -478,7 +490,7 @@ export function mockAdminActivity(days: 7 | 30 | 90 | 365): AdminActivityRespons
   }
 }
 
-export function mockAdminAnalytics(days: 7 | 30 | 90 | 365): AdminAnalyticsResponse {
+export function mockAdminAnalytics(days: 1 | 7 | 30 | 90 | 365): AdminAnalyticsResponse {
   const cutoff = startOfPeriod(days).getTime()
   const questions = activityEvents.filter(
     (event) => event.eventType === 'question' && Date.parse(event.occurredAt) >= cutoff,

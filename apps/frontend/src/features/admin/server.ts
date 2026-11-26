@@ -11,7 +11,9 @@ import type {
   AdminUserDetails,
   AdminUsersResponse,
   ApiErrorCode,
+  Profession,
 } from '@/shared/api/contracts'
+import { PROFESSIONS } from '@/shared/api/contracts'
 import { USE_MOCKS, backendFetch, errorCode } from '@/shared/api/backend'
 import {
   mockAccessRequests,
@@ -35,7 +37,7 @@ export type AdminResult = { ok: true } | { ok: false; code: ApiErrorCode }
 export type AdminValueResult<T> = { ok: true; value: T } | { ok: false; code: ApiErrorCode }
 
 const periodSchema = z.object({
-  days: z.union([z.literal(7), z.literal(30), z.literal(90), z.literal(365)]).default(30),
+  days: z.union([z.literal(1), z.literal(7), z.literal(30), z.literal(90), z.literal(365)]).default(1),
 })
 
 const pageSchema = z.object({
@@ -52,10 +54,7 @@ const userIdSchema = z.object({ id: z.string().min(1).max(64) })
 
 const updateUserSchema = userIdSchema.extend({
   fullName: z.string().trim().min(1).max(255).optional(),
-  profession: z
-    .enum(['medical_biologist', 'clinical_geneticist', 'bioinformatician', 'genetic_counselor', 'researcher', 'other'])
-    .nullable()
-    .optional(),
+  profession: z.enum(PROFESSIONS).nullable().optional(),
   organization: z.string().trim().max(255).nullable().optional(),
   dailyQuotaOverride: z.number().int().min(0).max(100_000).nullable().optional(),
 })

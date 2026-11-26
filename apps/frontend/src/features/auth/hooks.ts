@@ -8,9 +8,10 @@ import {
   signInFn,
   signOutFn,
   signUpFn,
+  updateProfileFn,
   verifyEmailFn,
 } from './server'
-import type { OnboardingInput, SignInInput, SignUpInput } from '@/shared/api/contracts'
+import type { OnboardingInput, ProfileUpdateInput, SignInInput, SignUpInput } from '@/shared/api/contracts'
 
 export const sessionQuery = queryOptions({
   queryKey: ['auth', 'session'],
@@ -66,6 +67,16 @@ export function useCompleteOnboarding() {
     onSuccess: (result) => {
       if (!result.ok) return
       queryClient.setQueryData(sessionQuery.queryKey, result.user.status === 'active' ? result.user : null)
+    },
+  })
+}
+
+export function useUpdateProfile() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (data: ProfileUpdateInput) => updateProfileFn({ data }),
+    onSuccess: (result) => {
+      if (result.ok) queryClient.setQueryData(sessionQuery.queryKey, result.user)
     },
   })
 }

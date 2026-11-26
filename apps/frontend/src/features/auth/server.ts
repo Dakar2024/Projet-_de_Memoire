@@ -10,10 +10,19 @@ import {
   mockSignIn,
   mockSignOut,
   mockSignUp,
+  mockUpdateProfile,
   mockUserForToken,
   mockVerifyEmail,
 } from '@/shared/mocks/auth-store'
-import { emailSchema, onboardingSchema, resetPasswordSchema, signInSchema, signUpSchema, tokenSchema } from './schemas'
+import {
+  emailSchema,
+  onboardingSchema,
+  profileUpdateSchema,
+  resetPasswordSchema,
+  signInSchema,
+  signUpSchema,
+  tokenSchema,
+} from './schemas'
 
 /**
  * Auth goes through server functions rather than browser calls: the route guard runs during SSR
@@ -131,6 +140,20 @@ export const completeOnboardingFn = createServerFn({ method: 'POST' })
       return { ok: true, user: result.value }
     }
     const response = await backendFetch('/api/me/onboarding', { method: 'PUT', json: data })
+    if (!response.ok) return { ok: false, code: await errorCode(response) }
+    return { ok: true, user: (await response.json()) as User }
+  })
+
+export type ProfileUpdateResult = { ok: true; user: User } | { ok: false; code: ApiErrorCode }
+
+export const updateProfileFn = createServerFn({ method: 'POST' })
+  .inputValidator(profileUpdateSchema)
+  .handler(async ({ data }): Promise<ProfileUpdateResult> => {
+    if (USE_MOCKS) {
+      const result = mockUpdateProfile(getCookie(MOCK_COOKIE), data)
+      return result.ok ? { ok: true, user: result.value } : result
+    }
+    const response = await backendFetch('/api/auth/me', { method: 'PATCH', json: data })
     if (!response.ok) return { ok: false, code: await errorCode(response) }
     return { ok: true, user: (await response.json()) as User }
   })

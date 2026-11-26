@@ -1,5 +1,5 @@
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
-import type { AdminSettings, AdminUserStatus } from '@/shared/api/contracts'
+import type { AdminSettings, AdminUserStatus, Profession } from '@/shared/api/contracts'
 import {
   decideAccessRequestFn,
   deleteAdminUserFn,
@@ -16,7 +16,7 @@ import {
   updateAdminUserFn,
 } from './server'
 
-export type PeriodDays = 7 | 30 | 90 | 365
+export type PeriodDays = 1 | 7 | 30 | 90 | 365
 
 export const accessRequestsQuery = queryOptions({
   queryKey: ['admin', 'access-requests'],
@@ -101,7 +101,7 @@ export function useUpdateAdminUser() {
     mutationFn: (data: {
       id: string
       fullName?: string
-      profession?: 'medical_biologist' | 'clinical_geneticist' | 'bioinformatician' | 'genetic_counselor' | 'researcher' | 'other' | null
+      profession?: Profession | null
       organization?: string | null
       dailyQuotaOverride?: number | null
     }) => updateAdminUserFn({ data }),

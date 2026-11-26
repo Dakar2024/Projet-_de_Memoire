@@ -13,6 +13,9 @@ export const PROFESSIONS = [
   'bioinformatician',
   'genetic_counselor',
   'researcher',
+  'oncology_hematology_pediatrics',
+  'student_teacher',
+  'lab_intern_technician',
   'other',
 ] as const
 export type Profession = (typeof PROFESSIONS)[number]
@@ -35,6 +38,8 @@ export type OnboardingInput = {
   organization: string
   intendedUse: string
 }
+
+export type ProfileUpdateInput = Pick<OnboardingInput, 'fullName' | 'profession'>
 
 /** A completed profile waiting for an admin decision (GET /api/admin/requests). */
 export type AccessRequest = {

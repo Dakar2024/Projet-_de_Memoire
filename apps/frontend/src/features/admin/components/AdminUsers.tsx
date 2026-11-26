@@ -40,12 +40,13 @@ export function AdminUsers() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-7">
       <AdminPageHeading
+        eyebrow={<Trans>Annuaire des comptes</Trans>}
         title={<Trans>Gestion des utilisateurs</Trans>}
         description={<Trans>Recherchez les comptes, consultez leur activité et gérez leur accès.</Trans>}
       />
-      <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 sm:flex-row">
+      <div className="flex flex-col gap-3 rounded-[22px] border border-border/80 bg-card p-4 shadow-sm sm:flex-row sm:p-5">
         <form onSubmit={submitSearch} className="flex min-w-0 flex-1 gap-2">
           <label className="relative min-w-0 flex-1">
             <span className="sr-only">{t`Rechercher par nom ou e-mail`}</span>
@@ -54,7 +55,7 @@ export function AdminUsers() {
               value={searchText}
               onChange={(event) => setSearchText(event.target.value)}
               placeholder={t`Nom ou adresse e-mail`}
-              className="min-h-11 w-full rounded-lg border border-input bg-background pl-9 pr-3 text-sm"
+              className="min-h-11 w-full rounded-xl border border-input bg-background pl-9 pr-3 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
             />
           </label>
           <Button type="submit"><Trans>Rechercher</Trans></Button>
@@ -67,7 +68,7 @@ export function AdminUsers() {
               setStatus(event.target.value as '' | AdminUserStatus)
               setOffset(0)
             }}
-            className="min-h-11 w-full rounded-lg border border-input bg-background px-3 text-foreground sm:w-auto"
+            className="min-h-11 w-full rounded-xl border border-input bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10 sm:w-auto"
           >
             {STATUS_FILTERS.map((option) => (
               <option key={option.value} value={option.value}>{i18n._(option.label)}</option>
@@ -76,21 +77,23 @@ export function AdminUsers() {
         </label>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-        <div className="flex items-center justify-between border-b border-border px-4 py-3.5 text-sm">
-          <p className="font-medium">{i18n.number(data.total)} <Trans>comptes</Trans></p>
+      <div className="overflow-hidden rounded-[22px] border border-border/80 bg-card shadow-sm">
+        <div className="flex items-center justify-between border-b border-border/80 px-4 py-4 text-sm sm:px-5">
+          <p className="font-semibold">{i18n.number(data.total)} <Trans>comptes</Trans></p>
           <p className="text-muted-foreground"><Trans>Page {page} sur {pageCount}</Trans></p>
         </div>
         {data.items.length === 0 ? (
           <div className="flex flex-col items-center gap-3 px-5 py-14 text-center text-muted-foreground">
-            <UserRound className="size-8 text-faint" aria-hidden="true" />
+            <span className="flex size-12 items-center justify-center rounded-2xl bg-muted text-faint">
+              <UserRound className="size-5" aria-hidden="true" />
+            </span>
             <p className="font-medium"><Trans>Aucun utilisateur trouvé.</Trans></p>
             <p className="text-sm"><Trans>Modifiez les critères de recherche ou le filtre.</Trans></p>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[880px] text-left text-sm">
-              <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
+              <thead className="bg-muted/40 text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
                 <tr>
                   <th scope="col" className="px-4 py-3 font-medium"><Trans>Utilisateur</Trans></th>
                   <th scope="col" className="px-4 py-3 font-medium"><Trans>Statut</Trans></th>
@@ -104,14 +107,21 @@ export function AdminUsers() {
                 {data.items.map((user) => (
                   <tr key={user.id} className="transition-colors hover:bg-muted/30">
                     <td className="px-4 py-3.5">
-                      <Link
-                        to="/$lang/admin/users/$userId"
-                        params={{ lang, userId: user.id }}
-                        className="block rounded font-medium text-foreground underline-offset-4 hover:text-primary hover:underline"
-                      >
-                        {user.fullName || user.email}
-                      </Link>
-                      <span className="mt-0.5 block text-xs text-muted-foreground">{user.email}</span>
+                      <div className="flex items-center gap-3">
+                        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-border text-xs font-semibold text-primary">
+                          {getInitials(user.fullName || user.email)}
+                        </span>
+                        <div className="min-w-0">
+                          <Link
+                            to="/$lang/admin/users/$userId"
+                            params={{ lang, userId: user.id }}
+                            className="block truncate rounded font-medium text-foreground underline-offset-4 hover:text-primary hover:underline"
+                          >
+                            {user.fullName || user.email}
+                          </Link>
+                          <span className="mt-0.5 block truncate text-xs text-muted-foreground">{user.email}</span>
+                        </div>
+                      </div>
                     </td>
                     <td className="px-4 py-3.5"><AdminStatusBadge status={user.status} /></td>
                     <td className="px-4 py-3.5 text-muted-foreground">
@@ -158,4 +168,9 @@ export function AdminUsers() {
       </div>
     </div>
   )
+}
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/[\s@.]+/).filter(Boolean)
+  return parts.slice(0, 2).map((part) => part[0]?.toUpperCase() ?? '').join('')
 }
