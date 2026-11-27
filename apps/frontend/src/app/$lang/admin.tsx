@@ -1,6 +1,6 @@
 import { createFileRoute, notFound, Outlet, redirect, useLocation, useNavigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
-import { Activity, ChevronDown, ChevronRight, LayoutDashboard, LogOut, Menu, Monitor, Moon, PanelLeftClose, PanelLeftOpen, ShieldCheck, SlidersHorizontal, Sun, Users, X } from 'lucide-react'
+import { Activity, BarChart3, ChevronDown, ChevronRight, LayoutDashboard, LogOut, Menu, Monitor, Moon, PanelLeftClose, PanelLeftOpen, ShieldCheck, SlidersHorizontal, Sun, Users, X } from 'lucide-react'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useTheme } from 'next-themes'
 import { sessionQuery, useSignOut } from '@/features/auth/hooks'
@@ -38,6 +38,7 @@ const navigation = [
   { to: '/admin/users', icon: Users, label: <Trans>Utilisateurs</Trans> },
   { to: '/admin/requests', icon: ShieldCheck, label: <Trans>Validations</Trans> },
   { to: '/admin/activity', icon: Activity, label: <Trans>Activité</Trans> },
+  { to: '/analytics', icon: BarChart3, label: <Trans>Analytique</Trans> },
 ] as const
 
 function AdminLayout() {

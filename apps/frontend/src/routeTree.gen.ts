@@ -30,9 +30,12 @@ import { Route as LangAuthPendingRouteImport } from './app/$lang/_auth/pending'
 import { Route as LangAuthOnboardingRouteImport } from './app/$lang/_auth/onboarding'
 import { Route as LangAuthForgotPasswordRouteImport } from './app/$lang/_auth/forgot-password'
 import { Route as LangAppAssistantRouteRouteImport } from './app/$lang/_app/assistant/route'
+import { Route as LangAppAnalyticsRouteRouteImport } from './app/$lang/_app/analytics/route'
 import { Route as LangAppAssistantIndexRouteImport } from './app/$lang/_app/assistant/index'
+import { Route as LangAppAnalyticsIndexRouteImport } from './app/$lang/_app/analytics/index'
 import { Route as LangAdminUsersUserIdRouteImport } from './app/$lang/admin/users/$userId'
 import { Route as LangAppAssistantConversationIdRouteImport } from './app/$lang/_app/assistant/$conversationId'
+import { Route as LangAppAnalyticsGenesSymbolRouteImport } from './app/$lang/_app/analytics/genes/$symbol'
 
 const LangRouteRoute = LangRouteRouteImport.update({
   id: '/$lang',
@@ -137,10 +140,20 @@ const LangAppAssistantRouteRoute = LangAppAssistantRouteRouteImport.update({
   path: '/assistant',
   getParentRoute: () => LangAppRoute,
 } as any)
+const LangAppAnalyticsRouteRoute = LangAppAnalyticsRouteRouteImport.update({
+  id: '/analytics',
+  path: '/analytics',
+  getParentRoute: () => LangAppRoute,
+} as any)
 const LangAppAssistantIndexRoute = LangAppAssistantIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => LangAppAssistantRouteRoute,
+} as any)
+const LangAppAnalyticsIndexRoute = LangAppAnalyticsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => LangAppAnalyticsRouteRoute,
 } as any)
 const LangAdminUsersUserIdRoute = LangAdminUsersUserIdRouteImport.update({
   id: '/$userId',
@@ -153,11 +166,18 @@ const LangAppAssistantConversationIdRoute =
     path: '/$conversationId',
     getParentRoute: () => LangAppAssistantRouteRoute,
   } as any)
+const LangAppAnalyticsGenesSymbolRoute =
+  LangAppAnalyticsGenesSymbolRouteImport.update({
+    id: '/genes/$symbol',
+    path: '/genes/$symbol',
+    getParentRoute: () => LangAppAnalyticsRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/$lang': typeof LangAuthRouteWithChildren
   '/$lang/admin': typeof LangAdminRouteWithChildren
   '/$lang/': typeof LangIndexRoute
+  '/$lang/analytics': typeof LangAppAnalyticsRouteRouteWithChildren
   '/$lang/assistant': typeof LangAppAssistantRouteRouteWithChildren
   '/$lang/forgot-password': typeof LangAuthForgotPasswordRoute
   '/$lang/onboarding': typeof LangAuthOnboardingRoute
@@ -176,7 +196,9 @@ export interface FileRoutesByFullPath {
   '/$lang/admin/': typeof LangAdminIndexRoute
   '/$lang/assistant/$conversationId': typeof LangAppAssistantConversationIdRoute
   '/$lang/admin/users/$userId': typeof LangAdminUsersUserIdRoute
+  '/$lang/analytics/': typeof LangAppAnalyticsIndexRoute
   '/$lang/assistant/': typeof LangAppAssistantIndexRoute
+  '/$lang/analytics/genes/$symbol': typeof LangAppAnalyticsGenesSymbolRoute
 }
 export interface FileRoutesByTo {
   '/$lang': typeof LangIndexRoute
@@ -197,7 +219,9 @@ export interface FileRoutesByTo {
   '/$lang/admin': typeof LangAdminIndexRoute
   '/$lang/assistant/$conversationId': typeof LangAppAssistantConversationIdRoute
   '/$lang/admin/users/$userId': typeof LangAdminUsersUserIdRoute
+  '/$lang/analytics': typeof LangAppAnalyticsIndexRoute
   '/$lang/assistant': typeof LangAppAssistantIndexRoute
+  '/$lang/analytics/genes/$symbol': typeof LangAppAnalyticsGenesSymbolRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -206,6 +230,7 @@ export interface FileRoutesById {
   '/$lang/_auth': typeof LangAuthRouteWithChildren
   '/$lang/admin': typeof LangAdminRouteWithChildren
   '/$lang/': typeof LangIndexRoute
+  '/$lang/_app/analytics': typeof LangAppAnalyticsRouteRouteWithChildren
   '/$lang/_app/assistant': typeof LangAppAssistantRouteRouteWithChildren
   '/$lang/_auth/forgot-password': typeof LangAuthForgotPasswordRoute
   '/$lang/_auth/onboarding': typeof LangAuthOnboardingRoute
@@ -224,7 +249,9 @@ export interface FileRoutesById {
   '/$lang/admin/': typeof LangAdminIndexRoute
   '/$lang/_app/assistant/$conversationId': typeof LangAppAssistantConversationIdRoute
   '/$lang/admin/users/$userId': typeof LangAdminUsersUserIdRoute
+  '/$lang/_app/analytics/': typeof LangAppAnalyticsIndexRoute
   '/$lang/_app/assistant/': typeof LangAppAssistantIndexRoute
+  '/$lang/_app/analytics/genes/$symbol': typeof LangAppAnalyticsGenesSymbolRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -232,6 +259,7 @@ export interface FileRouteTypes {
     | '/$lang'
     | '/$lang/admin'
     | '/$lang/'
+    | '/$lang/analytics'
     | '/$lang/assistant'
     | '/$lang/forgot-password'
     | '/$lang/onboarding'
@@ -250,7 +278,9 @@ export interface FileRouteTypes {
     | '/$lang/admin/'
     | '/$lang/assistant/$conversationId'
     | '/$lang/admin/users/$userId'
+    | '/$lang/analytics/'
     | '/$lang/assistant/'
+    | '/$lang/analytics/genes/$symbol'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/$lang'
@@ -271,7 +301,9 @@ export interface FileRouteTypes {
     | '/$lang/admin'
     | '/$lang/assistant/$conversationId'
     | '/$lang/admin/users/$userId'
+    | '/$lang/analytics'
     | '/$lang/assistant'
+    | '/$lang/analytics/genes/$symbol'
   id:
     | '__root__'
     | '/$lang'
@@ -279,6 +311,7 @@ export interface FileRouteTypes {
     | '/$lang/_auth'
     | '/$lang/admin'
     | '/$lang/'
+    | '/$lang/_app/analytics'
     | '/$lang/_app/assistant'
     | '/$lang/_auth/forgot-password'
     | '/$lang/_auth/onboarding'
@@ -297,7 +330,9 @@ export interface FileRouteTypes {
     | '/$lang/admin/'
     | '/$lang/_app/assistant/$conversationId'
     | '/$lang/admin/users/$userId'
+    | '/$lang/_app/analytics/'
     | '/$lang/_app/assistant/'
+    | '/$lang/_app/analytics/genes/$symbol'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -453,12 +488,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LangAppAssistantRouteRouteImport
       parentRoute: typeof LangAppRoute
     }
+    '/$lang/_app/analytics': {
+      id: '/$lang/_app/analytics'
+      path: '/analytics'
+      fullPath: '/$lang/analytics'
+      preLoaderRoute: typeof LangAppAnalyticsRouteRouteImport
+      parentRoute: typeof LangAppRoute
+    }
     '/$lang/_app/assistant/': {
       id: '/$lang/_app/assistant/'
       path: '/'
       fullPath: '/$lang/assistant/'
       preLoaderRoute: typeof LangAppAssistantIndexRouteImport
       parentRoute: typeof LangAppAssistantRouteRoute
+    }
+    '/$lang/_app/analytics/': {
+      id: '/$lang/_app/analytics/'
+      path: '/'
+      fullPath: '/$lang/analytics/'
+      preLoaderRoute: typeof LangAppAnalyticsIndexRouteImport
+      parentRoute: typeof LangAppAnalyticsRouteRoute
     }
     '/$lang/admin/users/$userId': {
       id: '/$lang/admin/users/$userId'
@@ -474,8 +523,30 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LangAppAssistantConversationIdRouteImport
       parentRoute: typeof LangAppAssistantRouteRoute
     }
+    '/$lang/_app/analytics/genes/$symbol': {
+      id: '/$lang/_app/analytics/genes/$symbol'
+      path: '/genes/$symbol'
+      fullPath: '/$lang/analytics/genes/$symbol'
+      preLoaderRoute: typeof LangAppAnalyticsGenesSymbolRouteImport
+      parentRoute: typeof LangAppAnalyticsRouteRoute
+    }
   }
 }
+
+interface LangAppAnalyticsRouteRouteChildren {
+  LangAppAnalyticsIndexRoute: typeof LangAppAnalyticsIndexRoute
+  LangAppAnalyticsGenesSymbolRoute: typeof LangAppAnalyticsGenesSymbolRoute
+}
+
+const LangAppAnalyticsRouteRouteChildren: LangAppAnalyticsRouteRouteChildren = {
+  LangAppAnalyticsIndexRoute: LangAppAnalyticsIndexRoute,
+  LangAppAnalyticsGenesSymbolRoute: LangAppAnalyticsGenesSymbolRoute,
+}
+
+const LangAppAnalyticsRouteRouteWithChildren =
+  LangAppAnalyticsRouteRoute._addFileChildren(
+    LangAppAnalyticsRouteRouteChildren,
+  )
 
 interface LangAppAssistantRouteRouteChildren {
   LangAppAssistantConversationIdRoute: typeof LangAppAssistantConversationIdRoute
@@ -493,10 +564,12 @@ const LangAppAssistantRouteRouteWithChildren =
   )
 
 interface LangAppRouteChildren {
+  LangAppAnalyticsRouteRoute: typeof LangAppAnalyticsRouteRouteWithChildren
   LangAppAssistantRouteRoute: typeof LangAppAssistantRouteRouteWithChildren
 }
 
 const LangAppRouteChildren: LangAppRouteChildren = {
+  LangAppAnalyticsRouteRoute: LangAppAnalyticsRouteRouteWithChildren,
   LangAppAssistantRouteRoute: LangAppAssistantRouteRouteWithChildren,
 }
 

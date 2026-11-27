@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
 import type { MessageDescriptor } from '@lingui/core'
-import { ChevronRight, LogOut, Monitor, Moon, MoreHorizontal, PanelLeftClose, Pencil, ShieldCheck, SlidersHorizontal, SquarePen, Sun, Trash2, UserRound, X } from 'lucide-react'
+import { BarChart3, ChevronRight, LogOut, MessageSquare, Monitor, Moon, MoreHorizontal, PanelLeftClose, Pencil, ShieldCheck, SlidersHorizontal, SquarePen, Sun, Trash2, UserRound, X } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import { useState } from 'react'
 import type { User } from '@/shared/api/contracts'
@@ -93,7 +93,26 @@ export function AppSidebar({ user, open, collapsed, onClose, onCollapse }: AppSi
             </button>
           </div>
 
-          <div className="px-2 pb-2 pt-1">
+          <div className="flex flex-col gap-1 px-2 pb-2 pt-1">
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted/60 p-1">
+              <Link
+                to="/$lang/assistant"
+                params={{ lang }}
+                aria-current="page"
+                className="flex min-h-8 items-center justify-center gap-1.5 rounded-lg bg-background px-2 text-xs font-semibold text-foreground shadow-xs"
+              >
+                <MessageSquare className="size-3.5 text-primary" aria-hidden="true" />
+                <Trans>Assistant</Trans>
+              </Link>
+              <Link
+                to="/$lang/analytics"
+                params={{ lang }}
+                className="flex min-h-8 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+              >
+                <BarChart3 className="size-3.5" aria-hidden="true" />
+                <Trans>Analytique</Trans>
+              </Link>
+            </div>
             <Link
               to="/$lang/assistant"
               params={{ lang }}
