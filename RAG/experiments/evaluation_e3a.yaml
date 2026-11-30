@@ -1,7 +1,8 @@
 # Évaluation de la génération (E3a) : conditions fixées AVANT la mesure.
 # Spec : docs/superpowers/specs/2026-10-14-sous-projet-e3a-evaluation-generation-design.md
-# Toute modification de ce fichier change son empreinte, inscrite dans chaque manifeste :
-# `evaluer` refuse alors de mêler les séries obtenues avant et après.
+# Toute modification de ce fichier hors du juge (et hors commentaires) change son empreinte, inscrite dans
+# chaque manifeste : `evaluer` refuse alors de mêler les séries obtenues avant et après. Le juge a son
+# propre manifeste (`jugements.json`) : en changer impose de rejuger, pas de régénérer.
 
 # Juge unique, d'une famille distincte des trois candidats (spec §3). Depuis le 20/10/2026 (spec §16), appelé en
 # direct sur l'offre gratuite de Gemini (interface compatible OpenAI), faute de crédits OpenRouter :

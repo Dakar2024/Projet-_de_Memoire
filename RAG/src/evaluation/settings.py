@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -54,8 +55,14 @@ def model_family(profile: LlmProfile) -> str:
 
 
 def settings_sha256(path: Path = DEFAULT_SETTINGS_PATH) -> str:
-    """Calcule l'empreinte du fichier de réglages."""
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    """Calcule l'empreinte des réglages qui conditionnent les séries : tout sauf le juge et les commentaires.
+
+    Le juge a son propre manifeste (`jugements.json`) : en changer ne doit pas invalider des générations
+    qui n'en dépendent pas.
+    """
+    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    raw.pop("judge", None)
+    return hashlib.sha256(json.dumps(raw, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
 
 
 def load_settings(path: Path = DEFAULT_SETTINGS_PATH, config_path: Path = DEFAULT_CONFIG_PATH) -> EvaluationSettings:

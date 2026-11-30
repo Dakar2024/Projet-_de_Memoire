@@ -869,7 +869,9 @@ fichier existant.
   `recherches.json`, ou si l'index a changé ; il n'appelle jamais le LLM d'analyse (cache seul).
 - Chaque série porte un manifeste (questions, index, prompts de génération et du juge, profils,
   réglages) ; `evaluer` refuse de conclure si deux séries divergent, s'il manque une génération, un
-  jugement ou une annotation.
+  jugement ou une annotation. L'empreinte des réglages exclut le juge, décrit à part dans
+  `jugements.json` (depuis le 30/11/2026 : le changement de juge du 22/11 bloquait à tort les
+  générations ; les manifestes existants ont été migrés après vérification que seul le juge différait).
 - Une sortie du juge incohérente (verdicts en nombre faux, note hors grille) n'est **jamais** un
   score : elle quitte le cache et sera redemandée.
 - Données envoyées au juge : question, réponse et fiches ClinVar publiques, échappées et balisées

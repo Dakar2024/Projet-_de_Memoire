@@ -105,3 +105,11 @@ def test_settings_sha_changes_with_the_file(tmp_path):
     assert len(sha) == 64
     second = _write(tmp_path, budget_usd=24.0)
     assert settings_sha256(second) != sha
+
+
+def test_settings_sha_ignores_the_judge_and_comments(tmp_path):
+    first = _write(tmp_path, judge__model="gemini-a")
+    sha = settings_sha256(first)
+    first.write_text("# commentaire\n" + first.read_text(encoding="utf-8"), encoding="utf-8")
+    assert settings_sha256(first) == sha
+    assert settings_sha256(_write(tmp_path, judge__model="gemini-b")) == sha
