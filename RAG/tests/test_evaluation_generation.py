@@ -185,7 +185,7 @@ from RAG.src.retrieval.analysis import QueryAnalysis
 from RAG.src.retrieval.identifiers import extract_identifiers
 from RAG.src.retrieval.retriever import RetrievedDocument, SearchResult, SearchTrace
 from RAG.src.utils.config import LlmProfile
-from RAG.src.utils.errors import LlmTruncatedError, LlmUnavailableError
+from RAG.src.utils.errors import LlmQuotaExhaustedError, LlmTruncatedError, LlmUnavailableError
 
 PROFILE = LlmProfile("groq-gpt-oss-20b", "openai/gpt-oss-20b", "groq", "Groq", None, backend="groq")
 DOC_TEXT = "Variant c.5266dup, gene BRCA1. dbSNP rs80357906. Clinical significance: Pathogenic."
@@ -537,6 +537,29 @@ def test_juger_records_judgements_and_skips_incoherent_ones(tmp_path, monkeypatc
     # Payés : découpage + verdicts refusés au 1er passage ; au 2e, découpage relu du cache,
     # verdicts rappelés (la sortie refusée a quitté le cache), pertinence.
     assert spent["total_usd"] == pytest.approx(0.001 * (2 + 2))
+
+
+class QuotaJudgeLlm(JudgeLlm):
+    """Faux juge dont le quota du jour est épuisé dès le premier appel."""
+
+    def complete_json(self, profile, *, system, user, schema_name, schema, max_tokens):
+        self.calls += 1
+        raise LlmQuotaExhaustedError("quota Gemini épuisé (429) pour juge", retry_after_s=24742.0)
+
+
+def test_juger_stops_at_once_when_the_daily_quota_is_exhausted(tmp_path, monkeypatch):
+    from RAG.src.retrieval import retriever
+    _small_settings(monkeypatch)
+    _setup_outputs(monkeypatch, tmp_path)
+    ev._write_json_atomic(ev.GENERATIONS / "mistral-medium__p2.json", _gen("mistral-medium", 2, {
+        q["id"]: _rec() for q in _draw()[:3]}))
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setattr(retriever, "GeminiClient", QuotaJudgeLlm)
+
+    with pytest.raises(SystemExit, match="quota"):
+        ev.main(["juger"])
+    assert QuotaJudgeLlm.instances[-1].calls == 1  # pas une réponse de plus tentée
+    assert not ev.JUDGEMENTS.exists()
 
 
 def test_forget_last_removes_only_the_refused_output(tmp_path):

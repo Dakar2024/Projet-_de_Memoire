@@ -100,7 +100,7 @@ class GeminiClient:
 
     def complete_json(self, profile: LlmProfile, *, system: str, user: str, schema_name: str,
                       schema: dict, max_tokens: int) -> LlmCall:
-        """Appelle le modèle (coût 0, offre gratuite) ; 429 persistant → `LlmQuotaExhaustedError`."""
+        """Appelle le modèle (coût 0, offre gratuite) ; 429 persistant ou quota du jour → `LlmQuotaExhaustedError`."""
         payload = build_payload(profile, system=system, user=user, schema_name=schema_name,
                                 schema=schema, max_tokens=max_tokens)
         response = self._send(payload)
@@ -108,6 +108,9 @@ class GeminiClient:
             if response.status_code not in RETRY_STATUSES:
                 break
             announced = retry_delay(response)
+            # Reprise annoncée au-delà de l'attente bornée : quota du jour, attendre ne servirait à rien.
+            if response.status_code == 429 and announced is not None and announced > MAX_WAIT_S:
+                break
             self._sleep(min(DEFAULT_WAIT_S if announced is None else announced, MAX_WAIT_S))
             response = self._send(payload)
         if response.status_code == 429:

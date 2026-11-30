@@ -121,11 +121,24 @@ def test_persistent_429_is_a_quota_error_with_the_announced_delay():
 @responses.activate
 def test_a_long_announced_wait_is_capped():
     sleep = FakeSleep()
-    responses.add(responses.POST, CHAT, status=429, headers={"Retry-After": "3600"}, json={})
+    responses.add(responses.POST, CHAT, status=503, headers={"Retry-After": "3600"}, json=HIGH_DEMAND)
     _chat_ok()
 
     _call(_client(sleep=sleep))
     assert sleep.waits == [MAX_WAIT_S]
+
+
+@responses.activate
+def test_daily_quota_fails_at_once_without_waiting():
+    # Corps réel du 22/11/2026 (abrégé) : quota gratuit du jour atteint, reprise annoncée dans 6 h 52.
+    body = [{"error": {"code": 429, "status": "RESOURCE_EXHAUSTED", "details": [
+        {"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "24742s"}]}}]
+    sleep = FakeSleep()
+    responses.add(responses.POST, CHAT, status=429, json=body)
+
+    with pytest.raises(LlmQuotaExhaustedError) as info:
+        _call(_client(sleep=sleep))
+    assert sleep.waits == [] and len(responses.calls) == 1 and info.value.retry_after_s == 24742.0
 
 
 @pytest.mark.parametrize("status", [400, 401, 403, 404])

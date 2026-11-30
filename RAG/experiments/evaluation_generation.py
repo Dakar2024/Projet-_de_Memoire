@@ -971,7 +971,7 @@ def cmd_juger(args) -> None:
     from RAG.src.evaluation.judge import JudgeOutputError, judge_answer
     from RAG.src.evaluation.settings import load_settings
     from RAG.src.retrieval.retriever import build_llm_client
-    from RAG.src.utils.errors import LlmPermanentError, LlmUnavailableError
+    from RAG.src.utils.errors import LlmPermanentError, LlmQuotaExhaustedError, LlmUnavailableError
 
     settings = load_settings()
     questions = {q["id"]: q for q in load_questions(QUESTIONS_PATH, settings.strata)}
@@ -1004,7 +1004,8 @@ def cmd_juger(args) -> None:
                 judgement = judge_answer(client, settings.judge, question=questions[qid]["question"],
                                          context=searches[qid]["context"], answer=record["llm_text"],
                                          max_tokens=settings.judge_max_tokens)
-            except (BudgetExceededError, LlmPermanentError) as exc:
+            except (BudgetExceededError, LlmPermanentError, LlmQuotaExhaustedError) as exc:
+                # Quota épuisé : la réponse suivante échouerait de même, on s'arrête net.
                 raise _stop(exc) from None
             except (JudgeOutputError, LlmUnavailableError) as exc:
                 # Jamais un score : le jugement reste absent et sera retenté au prochain `juger`.

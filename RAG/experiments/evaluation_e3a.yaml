@@ -8,9 +8,12 @@
 # pas de zéro rétention, Google réutilise requêtes et réponses (conditions de l'API Gemini). Seules des
 # questions de test et des fiches ClinVar publiques lui sont envoyées. Aucune température n'est envoyée
 # (recommandation de Google pour Gemini 3 : spec §2.1).
+# Le 22/11/2026, gemini-3.8-flash est remplacé par gemini-3.5-flash-lite : son offre gratuite plafonne à
+# 20 requêtes/jour (réponse 429 de Google), soit environ 50 jours pour juger les 330 réponses. La validation
+# contre l'annotation humaine (kappa ≥ 0,6) reste la garantie de qualité du juge.
 judge:
-  name: juge-gemini-3.8-flash
-  model: gemini-3.8-flash
+  name: juge-gemini-3.5-flash-lite
+  model: gemini-3.5-flash-lite
   backend: gemini
   provider_tag: gemini-api
   provider_name: Google

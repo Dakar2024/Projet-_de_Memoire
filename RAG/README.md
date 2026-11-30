@@ -818,8 +818,9 @@ documents** (recherche faite une fois, puis refaite et comparée avant chaque g�
 Candidats (spec E3a §16, décidé le 20/10/2026, budget nul) : `groq-gpt-oss-120b`,
 `groq-qwen3.8-27b`, `groq-gpt-oss-20b`, tous servis par Groq (coût nul, départage par la latence).
 Sorties dans `data/experiments/e3a-groq/`.
-Juge : `gemini-3.8-flash` en appel direct (offre gratuite de l'API Gemini, interface compatible
-OpenAI, sorties structurées vérifiées le 22/10/2026), famille distincte des candidats, **sans
+Juge : `gemini-3.5-flash-lite` en appel direct (offre gratuite de l'API Gemini, interface compatible
+OpenAI), famille distincte des candidats. Il remplace depuis le 22/11/2026 `gemini-3.8-flash`, dont l'offre
+gratuite plafonne à 20 requêtes par jour (environ 50 jours pour tout juger). Le juge est appelé **sans
 température envoyée** (recommandation de Google pour Gemini 3). Pas de zéro rétention : voir §8.3. Il est validé contre une **annotation humaine en aveugle** de 40 réponses : kappa de
 Cohen ≥ 0,6 pour la fidélité, kappa pondéré ≥ 0,6 pour la pertinence. Sans cela, ses scores sont
 indicatifs et `evaluer` n'applique pas la règle.
