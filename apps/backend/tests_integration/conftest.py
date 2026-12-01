@@ -124,6 +124,7 @@ def rag_answer(status: str = "answered", sources: int = 2, cost: float = 0.0012)
                 "review_status": "reviewed by expert panel",
                 "clinvar_variation_id": str(1000 + i),
                 "clinvar_url": f"https://www.ncbi.nlm.nih.gov/clinvar/variation/{1000 + i}/",
+                "refseq_url": "https://www.ncbi.nlm.nih.gov/nuccore/NM_007294.4",
                 "archive": "2026-10",
                 "previous_significance": None,
                 "previous_significance_fr": None,

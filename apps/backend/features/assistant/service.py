@@ -290,6 +290,7 @@ class AssistantService:
                     stars=stars_for(s.review_status),
                     clinvar_variation_id=s.clinvar_variation_id,
                     clinvar_url=s.clinvar_url,
+                    refseq_url=s.refseq_url,
                     archive=s.archive,
                     previous_significance_fr=s.previous_significance_fr,
                     previous_until=s.previous_until,

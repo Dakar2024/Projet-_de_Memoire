@@ -28,6 +28,7 @@ class RagSource(BaseModel):
     review_status:            str | None = None
     clinvar_variation_id:     str | None = None
     clinvar_url:              str | None = None
+    refseq_url:               str | None = None
     archive:                  str | None = None
     previous_significance:    str | None = None
     previous_significance_fr: str | None = None

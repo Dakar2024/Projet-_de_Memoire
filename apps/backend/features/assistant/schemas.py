@@ -32,6 +32,7 @@ class SourceResponse(CamelModel):
     stars:                    int | None
     clinvar_variation_id:     str | None
     clinvar_url:              str | None
+    refseq_url:               str | None
     archive:                  str | None
     previous_significance_fr: str | None
     previous_until:           str | None

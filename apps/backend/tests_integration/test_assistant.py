@@ -45,6 +45,7 @@ def test_answer_is_relayed_and_stored(client: TestClient, mailer: RecordingMaile
     assert [s["rank"] for s in message["sources"]] == [1, 2]
     assert message["sources"][0]["stars"] == 3
     assert message["sources"][0]["significanceFr"] == "Pathogène"
+    assert message["sources"][0]["refseqUrl"] == "https://www.ncbi.nlm.nih.gov/nuccore/NM_007294.4"
 
     # One question, alone, with the trace for the costs.
     (request,) = rag.requests

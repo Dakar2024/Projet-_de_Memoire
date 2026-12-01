@@ -52,6 +52,7 @@ class MessageSource(Table, tablename="message_sources"):
     review_status            = Varchar(length=255, null=True, default=None)
     clinvar_variation_id     = Varchar(length=32, null=True, default=None, index=True)
     clinvar_url              = Varchar(length=500, null=True, default=None)
+    refseq_url               = Varchar(length=500, null=True, default=None)
     archive                  = Varchar(length=16, null=True, default=None)
     previous_significance    = Varchar(length=255, null=True, default=None)
     previous_significance_fr = Varchar(length=255, null=True, default=None)
