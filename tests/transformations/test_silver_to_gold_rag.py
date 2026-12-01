@@ -13,6 +13,8 @@ from transformations.silver_to_gold_rag import (
     chunk_id,
     documents_uri,
     format_list,
+    refseq_line,
+    refseq_url,
     render_gene_document,
     render_variant_document,
     silver_to_gold_rag,
@@ -282,7 +284,7 @@ def test_previous_significance_ties_are_broken_by_maintain_order_not_arbitrarily
 
 def _seed_silver(
     lake, panel="brca", significance="Pathogenic", extra_variant=False,
-    inheritance_modes=("Autosomal dominant",),
+    inheritance_modes=("Autosomal dominant",), refseq_current_version=4,
 ):
     """Silver minimal mais complet pour un run Gold : un variant, sa maladie, son
     gène, un phénotype."""
@@ -295,6 +297,7 @@ def _seed_silver(
         "clinsigsimple": 1,
         "reviewstatus": "criteria provided", "numbersubmitters": 21,
         "lastevaluated": dt.date(2026, 7, 14), "hgvs_c": "c.116G>A", "hgvs_p": "p.Cys39Tyr",
+        "refseq_accession": "NM_007294", "refseq_version": 4,
         "panel": panel, "valid_from": "2026-09-01", "valid_to": None, "is_current": True,
     }]
     if extra_variant:
@@ -347,6 +350,10 @@ def _seed_silver(
               "panel": panel}],
             schema_overrides={"synonyms": pl.List(pl.Utf8), "xrefs": pl.List(pl.Utf8)}),
         f"{lake}/silver/hpo_term", panel)
+    _write_silver_snapshot(
+        pl.DataFrame([{"gene_symbol": gene, "accession": "NM_007294", "version": refseq_current_version,
+                       "panel": panel}]),
+        f"{lake}/silver/refseq_transcript", panel)
     return lake
 
 
@@ -363,6 +370,56 @@ def test_silver_to_gold_rag_writes_one_document_per_variant_and_gene(tmp_path):
     assert variant["source_version"] == "2026-09"
     assert "Hereditary cancer (OMIM 604370, inheritance: Autosomal dominant)" in variant["text"]
     assert "Breast carcinoma" in variant["text"]
+
+
+@pytest.mark.parametrize(("cited", "current", "expected"), [
+    (4, 4, "RefSeq transcript: NM_007294.4."),
+    (None, 4, "RefSeq transcript: NM_007294.4."),
+    (3, 4, "RefSeq transcript: NM_007294.3 cited by ClinVar; current RefSeq version: NM_007294.4."),
+    (3, None, "RefSeq transcript: NM_007294.3 (as cited by ClinVar)."),
+])
+def test_refseq_line_flags_an_outdated_version_cited_by_clinvar(cited, current, expected):
+    assert refseq_line("NM_007294", cited, current) == expected
+
+
+def test_refseq_link_points_to_the_current_version_when_known():
+    assert refseq_url("NM_007294", 3, 4) == "https://www.ncbi.nlm.nih.gov/nuccore/NM_007294.4"
+    assert refseq_url("NM_007294", 3, None) == "https://www.ncbi.nlm.nih.gov/nuccore/NM_007294.3"
+    assert refseq_line(None, None, None) is None and refseq_url(None, None, None) is None
+
+
+def test_render_variant_document_places_the_refseq_line_after_the_identifiers():
+    text = render_variant_document({**VARIANT, "refseq_accession": "NM_007294", "refseq_version": 3},
+                                   [], [], None, 4)
+    lines = text.splitlines()
+    assert lines[2] == "RefSeq transcript: NM_007294.3 cited by ClinVar; current RefSeq version: NM_007294.4."
+
+
+def test_silver_to_gold_rag_cites_the_current_refseq_version_and_links_it(tmp_path):
+    lake = _seed_silver(f"file://{tmp_path}/lake", refseq_current_version=5)
+
+    silver_to_gold_rag("2026-09-01", "brca", lake_uri=lake)
+
+    variant = pl.read_delta(documents_uri(lake)).filter(pl.col("doc_id") == "clinvar:1").row(0, named=True)
+    assert "NM_007294.4 cited by ClinVar; current RefSeq version: NM_007294.5." in variant["text"]
+    assert variant["refseq_url"] == "https://www.ncbi.nlm.nih.gov/nuccore/NM_007294.5"
+
+
+def test_silver_to_gold_rag_adds_the_refseq_column_to_an_existing_table(tmp_path):
+    lake = _seed_silver(f"file://{tmp_path}/lake")
+    # Table d'avant le 01/12/2026 : ni colonne refseq_url, ni ligne RefSeq dans le texte.
+    old = build_documents("2026-09-01", "brca", lake_uri=lake).drop("refseq_url").with_columns(
+        pl.col("text").str.replace(r"\nRefSeq transcript: [^\n]*", ""))
+    old = old.with_columns(pl.col("text").map_elements(chunk_id, return_dtype=pl.Utf8).alias("chunk_id"))
+    assert "RefSeq" not in old.filter(pl.col("doc_id") == "clinvar:1")["text"][0]
+    old.write_delta(documents_uri(lake), mode="overwrite", delta_write_options={"partition_by": ["panel"]})
+
+    silver_to_gold_rag("2026-09-01", "brca", lake_uri=lake)
+
+    docs = pl.read_delta(documents_uri(lake))
+    variant = docs.filter(pl.col("doc_id") == "clinvar:1").row(0, named=True)
+    assert variant["refseq_url"] == "https://www.ncbi.nlm.nih.gov/nuccore/NM_007294.4"
+    assert docs.filter(pl.col("doc_type") == "gene")["refseq_url"].null_count() == len(BREAST_CANCER_GENES)
 
 
 def test_silver_to_gold_rag_replay_changes_nothing(tmp_path):

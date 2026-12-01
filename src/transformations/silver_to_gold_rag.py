@@ -19,6 +19,7 @@ MAX_PHENOTYPES = 10
 MAX_SUMMARY_CHARS = 800
 
 CLINVAR_VARIATION_URL = "https://www.ncbi.nlm.nih.gov/clinvar/variation/{variation_id}/"
+REFSEQ_NUCCORE_URL = "https://www.ncbi.nlm.nih.gov/nuccore/{accession}"
 
 
 def chunk_id(text: str) -> str:
@@ -62,11 +63,38 @@ def _truncate_summary(summary: str) -> str:
     return f"{cut} …"
 
 
+def _versioned(accession: str, version: int | None) -> str:
+    """Écrit une accession RefSeq avec sa version (`NM_007294.4`), ou seule si la version manque."""
+    return accession if version is None else f"{accession}.{version}"
+
+
+def refseq_line(accession: str | None, cited_version: int | None, current_version: int | None) -> str | None:
+    """Rend la ligne RefSeq d'une fiche variant, en signalant la version périmée citée par ClinVar."""
+    if accession is None:
+        return None
+    if current_version is None:
+        # Transcrit absent du catalogue collecté : on ne cite que ce que dit ClinVar, sans rien affirmer de plus.
+        return f"RefSeq transcript: {_versioned(accession, cited_version)} (as cited by ClinVar)."
+    if cited_version is None or cited_version == current_version:
+        return f"RefSeq transcript: {_versioned(accession, current_version)}."
+    return (f"RefSeq transcript: {_versioned(accession, cited_version)} cited by ClinVar; "
+            f"current RefSeq version: {_versioned(accession, current_version)}.")
+
+
+def refseq_url(accession: str | None, cited_version: int | None, current_version: int | None) -> str | None:
+    """Renvoie le lien NCBI du transcrit, vers la version courante quand elle est connue."""
+    if accession is None:
+        return None
+    version = current_version if current_version is not None else cited_version
+    return REFSEQ_NUCCORE_URL.format(accession=_versioned(accession, version))
+
+
 def render_variant_document(
     variant: dict,
     diseases: list[dict],
     phenotypes: list[str],
     previous_significance: tuple[str, str] | None,
+    refseq_current_version: int | None = None,
 ) -> str:
     """Rend le texte anglais d'un document variant (fonction pure), en omettant les clauses vides."""
     header = f"Variant {variant['name']}, gene {variant['gene_symbol']}"
@@ -80,6 +108,9 @@ def render_variant_document(
     id_line += f"ClinVar Variation ID {variant['variationid']}. Type: {variant['type']}."
 
     lines = [header, id_line]
+    refseq = refseq_line(variant.get("refseq_accession"), variant.get("refseq_version"), refseq_current_version)
+    if refseq is not None:
+        lines.append(refseq)
     if not _blank(variant.get("clinicalsignificance")):
         lines.append(f"Clinical significance: {variant['clinicalsignificance']}.")
     if not _blank(variant.get("reviewstatus")):
@@ -160,6 +191,7 @@ def build_documents(logical_date: str, panel: str, lake_uri: str | None = None) 
     inheritance = read_silver("medgen_inheritance", panel, lake_uri)
     genes_table = read_silver("ncbi_gene", panel, lake_uri)
     gene_phenotype = read_silver("hpo_gene_phenotype", panel, lake_uri)
+    refseq = read_silver("refseq_transcript", panel, lake_uri)
 
     history = _previous_significance(variants)
     # Date réécrite comme ClinVar l'écrit (`Jul 14, 2026`) : le texte, donc le hash, ne change pas avec
@@ -177,6 +209,8 @@ def build_documents(logical_date: str, panel: str, lake_uri: str | None = None) 
         .iter_rows()
     )
     phenotypes_of = _phenotypes_by_disease(gene_phenotype)
+    # Une accession peut figurer sous deux gènes du panel : sa version courante est la plus haute.
+    current_refseq = dict(refseq.group_by("accession").agg(pl.col("version").max()).iter_rows())
 
     diseases_of: dict[str, list[dict]] = {}
     # Tri stable : un ordre instable ferait varier le texte, donc le hash du document.
@@ -202,8 +236,10 @@ def build_documents(logical_date: str, panel: str, lake_uri: str | None = None) 
                 if disease[key]:
                     phenotypes += phenotypes_of.get((gene_symbol, f"{prefix}{disease[key]}"), [])
         phenotypes = sorted(dict.fromkeys(phenotypes))
+        accession, cited_version = variant["refseq_accession"], variant["refseq_version"]
+        current_version = current_refseq.get(accession)
         text = render_variant_document(
-            {**variant, "gene_symbol": gene_symbol}, diseases, phenotypes, history.get(allele)
+            {**variant, "gene_symbol": gene_symbol}, diseases, phenotypes, history.get(allele), current_version
         )
         rows.append({
             "doc_id": f"clinvar:{allele}", "chunk_id": chunk_id(text), "doc_type": "variant",
@@ -213,6 +249,7 @@ def build_documents(logical_date: str, panel: str, lake_uri: str | None = None) 
             "rs_dbsnp": variant["rs_dbsnp"], "hgvs_c": variant["hgvs_c"],
             "hgvs_p": variant["hgvs_p"], "clinvar_variation_id": variant["variationid"],
             "clinvar_url": CLINVAR_VARIATION_URL.format(variation_id=variant["variationid"]),
+            "refseq_url": refseq_url(accession, cited_version, current_version),
             "source_version": source_version, "collected_at": logical_date, "panel": panel,
         })
 
@@ -235,7 +272,7 @@ def build_documents(logical_date: str, panel: str, lake_uri: str | None = None) 
             "doc_id": f"gene:{gene_symbol}", "chunk_id": chunk_id(text), "doc_type": "gene",
             "text": text, "gene_symbol": gene_symbol, "clinical_significance": None,
             "review_status": None, "rs_dbsnp": None, "hgvs_c": None, "hgvs_p": None,
-            "clinvar_variation_id": None, "clinvar_url": None,
+            "clinvar_variation_id": None, "clinvar_url": None, "refseq_url": None,
             "source_version": source_version, "collected_at": logical_date, "panel": panel,
         })
 
@@ -247,7 +284,7 @@ _DOCUMENT_SCHEMA = {
     "doc_id": pl.Utf8, "chunk_id": pl.Utf8, "doc_type": pl.Utf8, "text": pl.Utf8,
     "gene_symbol": pl.Utf8, "clinical_significance": pl.Utf8, "review_status": pl.Utf8,
     "rs_dbsnp": pl.Int64, "hgvs_c": pl.Utf8, "hgvs_p": pl.Utf8,
-    "clinvar_variation_id": pl.Utf8, "clinvar_url": pl.Utf8, "source_version": pl.Utf8,
+    "clinvar_variation_id": pl.Utf8, "clinvar_url": pl.Utf8, "refseq_url": pl.Utf8, "source_version": pl.Utf8,
     "collected_at": pl.Utf8, "panel": pl.Utf8,
 }
 
@@ -268,6 +305,8 @@ def write_documents(documents: pl.DataFrame, panel: str, lake_uri: str | None = 
         delta_merge_options={
             "predicate": "target.doc_id = source.doc_id AND target.panel = source.panel",
             "source_alias": "source", "target_alias": "target",
+            # Ajoute à la table existante les colonnes nouvelles du document (refseq_url, 01/12/2026).
+            "merge_schema": True,
         },
     )
     (
