@@ -855,9 +855,11 @@ H juger
 PYTHONPATH=src:. venv/bin/python -m RAG.experiments.evaluation_generation echantillonner
 PYTHONPATH=src:. venv/bin/python -m RAG.experiments.evaluation_generation annoter   # ne pas ouvrir echantillon.json avant la fin
 H juger --rejuger-echantillon
-# 4. Conclusion
+# 4. Conclusion (--indicatif : sans annotation humaine, scores indicatifs, règle non appliquée)
 PYTHONPATH=src:. venv/bin/python -m RAG.experiments.evaluation_generation evaluer
 ```
+
+Résultats du 01/12/2026 (mode indicatif, juge non validé) : `reference/resultats_e3a.md`.
 
 Toutes les commandes reprennent là où elles se sont arrêtées (caches et écritures atomiques).
 `tirer` a servi une seule fois à produire `questions_evaluation_e3a.yaml` et refuse d'écraser un
