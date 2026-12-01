@@ -21,6 +21,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 
 import numpy as np
@@ -587,10 +588,37 @@ def _safe(text: str) -> str:
     return text.translate(_CONTROL)
 
 
-def _readable(context: str) -> str:
-    """Rend un contexte lisible pour l'annotateur."""
+_DOCUMENT = re.compile(r"<document\b.*?</document>", re.DOTALL)
+
+
+def _identifier_patterns(question: str) -> list[re.Pattern]:
+    """Motifs des identifiants de variant cités par la question (rs, HGVS c. et p.)."""
+    from RAG.src.retrieval.identifiers import extract_identifiers
+    found = extract_identifiers(question)
+    patterns = [re.compile(rf"\brs{n}\b") for n in found.rs]
+    patterns += [re.compile(re.escape(h) + r"(?![0-9A-Za-z])") for h in (*found.hgvs_c, *found.hgvs_p)]
+    return patterns
+
+
+def _readable(context: str, question: str) -> str:
+    """Rend un contexte lisible pour l'annotateur, documents citant un identifiant de la question en tête.
+
+    Seul l'ordre d'affichage change : les documents, leurs étiquettes D1…Dn et leur texte restent ceux
+    transmis au modèle. Le découpage se fait avant le désechappement, pour qu'un texte de document ne
+    puisse pas fermer sa balise.
+    """
     from html import unescape
-    return _safe(unescape(context))
+    blocks = _DOCUMENT.findall(context)
+    patterns = _identifier_patterns(question)
+    if not blocks or not patterns:
+        return _safe(unescape(context))
+    readable = [unescape(block) for block in blocks]
+    cited = [b for b in readable if any(p.search(b) for p in patterns)]
+    others = [b for b in readable if b not in cited]
+    if not cited:
+        return _safe("Aucun document ne cite l'identifiant de la question.\n" + "\n".join(readable))
+    return _safe(f"-- {len(cited)} document(s) citant l'identifiant de la question --\n" + "\n".join(cited)
+                 + (f"\n-- {len(others)} autre(s) document(s) --\n" + "\n".join(others) if others else ""))
 
 
 def annotate(items: list[dict], done: dict, *, ask, show, save) -> dict:
@@ -612,7 +640,7 @@ def annotate(items: list[dict], done: dict, *, ask, show, save) -> dict:
             if key in done:
                 continue
             show(f"\n===== Réponse {item['n']}/{total} =====\nQUESTION : {_safe(item['question'])}\n\n"
-                 f"DOCUMENTS :\n{_readable(item['context'])}\n\nRÉPONSE :\n{_safe(item['answer'])}\n\nAFFIRMATIONS :")
+                 f"DOCUMENTS :\n{_readable(item['context'], item['question'])}\n\nRÉPONSE :\n{_safe(item['answer'])}\n\nAFFIRMATIONS :")
             verdicts, badly_split = [], []
             for i, claim in enumerate(item["claims"], start=1):
                 show(f"  {i}. {_safe(claim)}")

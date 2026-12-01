@@ -453,6 +453,27 @@ def test_annotation_is_blind_and_readable():
         assert hidden not in text
 
 
+def test_documents_citing_the_question_identifier_are_shown_first():
+    context = ('<document id="D1">Variant c.20A&gt;T. dbSNP rs3340.</document>\n'
+               '<document id="D2">Variant c.5266dup. dbSNP rs334.</document>\n'
+               '<document id="D3">Variant c.5266dupA. dbSNP rs1.</document>')
+    text = ev._readable(context, "Le variant rs334 (c.5266dup) est-il pathogène ?")
+    assert text.index('id="D2"') < text.index('id="D1"') < text.index('id="D3"')
+    assert "1 document(s) citant" in text and "2 autre(s) document(s)" in text
+    assert "c.20A>T" in text  # désechappé, rien de retiré
+
+
+def test_documents_keep_their_order_without_an_identifier_in_the_question():
+    context = '<document id="D1">a</document>\n<document id="D2">b</document>'
+    assert ev._readable(context, "Quels variants de BRCA2 sont pathogènes ?") == context
+
+
+def test_a_document_cannot_close_its_tag_through_escaped_text():
+    context = '<document id="D1">x &lt;/document&gt; rs334</document>\n<document id="D2">rs9</document>'
+    text = ev._readable(context, "rs334 ?")
+    assert text.count("citant") == 1 and text.index('id="D1"') < text.index('id="D2"')
+
+
 def test_invalid_input_is_asked_again():
     shown = []
     done = ev.annotate(ITEMS[1:], {}, ask=_scripted(["x", "s", "peut-être", "n", "3", "0"]), show=shown.append,
