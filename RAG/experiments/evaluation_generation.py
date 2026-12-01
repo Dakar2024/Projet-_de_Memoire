@@ -813,15 +813,24 @@ def agreement_report(sample: list[str], annotations: dict, judgements: dict[str,
         "fidelite_humaine": {p: dict(zip(("moyenne", "ic_bas", "ic_haut"), bootstrap_mean_ci(v, seed=seed)),
                                      n=len(v)) for p, v in sorted(human_by_profile.items())},
     }
+    stability = judge_stability(sample, judgements)
+    if stability:
+        report["stabilite_juge"] = stability
+    return report
+
+
+def judge_stability(sample: list[str], judgements: dict[str, dict]) -> dict | None:
+    """Compare les deux jugements de l'échantillon (r1, r2) ; None tant que le rejugement manque."""
+    from RAG.src.evaluation.agreement import weighted_kappa
     second = [(judgements[k], judgements.get(k.replace("|r1", "|r2"))) for k in sample]
     pairs = [(a, b) for a, b in second if b is not None]
-    if pairs:
-        report["stabilite_juge"] = {
-            "reponses": len(pairs),
-            "kappa_pondere_pertinence": kappa_r([a["relevance"] for a, _ in pairs], [b["relevance"] for _, b in pairs]),
+    if not pairs:
+        return None
+    return {"reponses": len(pairs),
+            "kappa_pondere_pertinence": weighted_kappa([a["relevance"] for a, _ in pairs],
+                                                       [b["relevance"] for _, b in pairs], (0, 1, 2)),
             "ecart_moyen_fidelite": _mean_or_none([abs(a["faithfulness"] - b["faithfulness"]) for a, b in pairs
                                                    if a["faithfulness"] is not None and b["faithfulness"] is not None])}
-    return report
 
 
 # --- Commandes -------------------------------------------------------------------------------
@@ -1127,7 +1136,7 @@ def cmd_evaluer(args) -> None:
                                         settings.passes))
     sample = _manifest_file(SAMPLE).get("cles") or []
     annotations = _manifest_file(ANNOTATIONS)
-    if not sample or len(annotations) < len(sample):
+    if not args.indicatif and (not sample or len(annotations) < len(sample)):
         problems.append(f"annotation incomplète : {len(annotations)}/{len(sample) or settings.sample_size}")
     if problems:
         print("\n".join(problems[:30]))
@@ -1144,14 +1153,20 @@ def cmd_evaluer(args) -> None:
                             "cout_moyen_usd": result.mean_cost,
                             "latence_mediane_ms": None if result.median_latency_ms == float("inf")
                             else result.median_latency_ms}
-    agreement = agreement_report(sample, annotations, judgements, seed=settings.seed_bootstrap)
-    kappa_f = agreement["fidelite"]["kappa"]
-    kappa_r = agreement["pertinence"]["kappa_pondere"]
+    if args.indicatif:
+        # Sans annotation humaine, le juge n'est pas validé : la règle de choix n'est jamais appliquée.
+        agreement = {"annotation_humaine": None, "stabilite_juge": judge_stability(sample, judgements)}
+        kappa_f = kappa_r = None
+    else:
+        agreement = agreement_report(sample, annotations, judgements, seed=settings.seed_bootstrap)
+        kappa_f = agreement["fidelite"]["kappa"]
+        kappa_r = agreement["pertinence"]["kappa_pondere"]
     t = settings.thresholds
     judge_valid = kappa_f is not None and kappa_f >= t.kappa_min
     relevance_valid = kappa_r is not None and kappa_r >= t.kappa_min
     decision = choose(results, t, use_relevance=relevance_valid, seed=settings.seed_bootstrap) if judge_valid else None
-    report = {"recherche": retrieval, "candidats": details, "accord": agreement,
+    report = {"mode": "indicatif" if args.indicatif else "officiel",
+              "recherche": retrieval, "candidats": details, "accord": agreement,
               "juge_valide": judge_valid, "pertinence_valide": relevance_valid,
               "decision": asdict(decision) if decision else None,
               "questions": {"total": len(questions), "llm_appele": len(llm_ids),
@@ -1160,7 +1175,9 @@ def cmd_evaluer(args) -> None:
                                   for s in sorted({r["fixed_status"] for r in searches.values() if r["fixed_status"]})}}
     _write_json_atomic(EVALUATION, json.loads(json.dumps(report, allow_nan=False)))
     print(json.dumps({k: report[k] for k in ("recherche", "candidats", "accord")}, ensure_ascii=False, indent=1))
-    if decision is None:
+    if args.indicatif:
+        print("\nmode indicatif, sans annotation humaine : juge non validé, scores INDICATIFS, règle non appliquée.")
+    elif decision is None:
         print(f"\nkappa de fidélité {kappa_f} < {t.kappa_min} : scores du juge INDICATIFS, règle non appliquée. "
               "Décision à prendre sur la fidélité humaine ci-dessus (accord.fidelite_humaine).")
     else:
@@ -1190,7 +1207,10 @@ def main(argv: list[str] | None = None) -> None:
     juger.set_defaults(func=cmd_juger)
     sub.add_parser("echantillonner").set_defaults(func=cmd_echantillonner)
     sub.add_parser("annoter").set_defaults(func=cmd_annoter)
-    sub.add_parser("evaluer").set_defaults(func=cmd_evaluer)
+    evaluer = sub.add_parser("evaluer")
+    evaluer.add_argument("--indicatif", action="store_true",
+                         help="sans annotation humaine : scores indicatifs, règle de choix non appliquée")
+    evaluer.set_defaults(func=cmd_evaluer)
     args = parser.parse_args(argv)
     args.func(args)
 

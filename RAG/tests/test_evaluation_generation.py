@@ -759,6 +759,26 @@ def test_evaluer_refuses_incomplete_annotation(tmp_path, monkeypatch):
         ev.main(["evaluer"])
 
 
+def test_evaluer_indicatif_reports_scores_without_human_annotation_and_never_chooses(tmp_path, monkeypatch, capsys):
+    _full_setup(monkeypatch, tmp_path)
+    ev.ANNOTATIONS.unlink()
+    ev.main(["evaluer", "--indicatif"])
+    report = json.loads(ev.EVALUATION.read_text(encoding="utf-8"))
+    assert report["mode"] == "indicatif" and report["juge_valide"] is False and report["decision"] is None
+    assert report["accord"]["annotation_humaine"] is None
+    assert report["candidats"]["groq-gpt-oss-120b"]["fidelite"] is not None
+    assert "INDICATIFS" in capsys.readouterr().out
+
+
+def test_evaluer_indicatif_still_refuses_a_missing_judgement(tmp_path, monkeypatch):
+    _full_setup(monkeypatch, tmp_path)
+    data = json.loads(ev.JUDGEMENTS.read_text(encoding="utf-8"))
+    data["records"].pop(next(iter(data["records"])))
+    ev._write_json_atomic(ev.JUDGEMENTS, data)
+    with pytest.raises(SystemExit, match="pas de conclusion"):
+        ev.main(["evaluer", "--indicatif"])
+
+
 def test_evaluer_refuses_a_missing_generation(tmp_path, monkeypatch):
     _full_setup(monkeypatch, tmp_path)
     path = ev.GENERATIONS / "groq-gpt-oss-20b__p1.json"
