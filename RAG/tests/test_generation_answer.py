@@ -59,6 +59,15 @@ def test_a_verified_answer_is_returned_with_sources_from_the_database():
     assert "2026-09" in answer.disclaimer
 
 
+def test_a_cited_source_carries_its_refseq_link():
+    from dataclasses import replace
+    linked = replace(doc(), refseq_url="https://www.ncbi.nlm.nih.gov/nuccore/NM_007294.4")
+
+    answer = _generate(StubClient(ok()), result([linked]))
+
+    assert answer.as_dict()["sources"][0]["refseq_url"] == "https://www.ncbi.nlm.nih.gov/nuccore/NM_007294.4"
+
+
 def test_an_invented_citation_becomes_unverifiable():
     answer = _generate(StubClient(ok(citations=("clinvar:999",))))
 

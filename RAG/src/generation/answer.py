@@ -42,6 +42,7 @@ class Source:
     clinvar_variation_id: str | None
     clinvar_url: str | None
     archive: str | None
+    refseq_url: str | None = None
     previous_significance: str | None = None
     previous_significance_fr: str | None = None
     previous_until: str | None = None
@@ -87,7 +88,7 @@ def _source(d: RetrievedDocument) -> Source:
                   significance=d.clinical_significance,
                   significance_fr=messages.translate_significance(d.clinical_significance),
                   review_status=d.review_status, clinvar_variation_id=d.clinvar_variation_id,
-                  clinvar_url=d.clinvar_url, archive=d.source_version,
+                  clinvar_url=d.clinvar_url, archive=d.source_version, refseq_url=d.refseq_url,
                   previous_significance=previous,
                   previous_significance_fr=messages.translate_significance(previous),
                   previous_until=match.group("until").strip() if match else None)

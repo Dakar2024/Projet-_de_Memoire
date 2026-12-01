@@ -38,7 +38,7 @@ MODES = ("similarity", "filters", "full")
 PANELS = tuple(PANEL_GENES)
 _COLUMNS = ("doc_id", "doc_type", "text", "gene_symbol", "clinical_significance",
             "review_status", "rs_dbsnp", "hgvs_c", "hgvs_p", "clinvar_variation_id", "clinvar_url",
-            "source_version")
+            "refseq_url", "source_version")
 
 
 @dataclass(frozen=True)
@@ -59,6 +59,8 @@ class RetrievedDocument:
     source_version: str | None
     similarity: float
     stage: str
+    # Absent des documents de gène et des fiches sans transcrit RefSeq.
+    refseq_url: str | None = None
 
 
 @dataclass

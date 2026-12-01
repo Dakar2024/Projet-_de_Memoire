@@ -77,7 +77,8 @@ def test_test_rows_never_surface(store):
     row = {"doc_id": "clinvar:test-e2a", "chunk_id": "h", "doc_type": "variant", "text": "test",
            "gene_symbol": "HBB", "clinical_significance": "Pathogenic", "review_status": None,
            "rs_dbsnp": 334, "hgvs_c": "c.20A>T", "hgvs_p": None, "clinvar_variation_id": None,
-           "clinvar_url": None, "source_version": None, "collected_at": None}
+           "clinvar_url": None, "refseq_url": None, "source_version": None,
+           "collected_at": None}
     with PgVectorStore(INDEXER) as writer:
         generation = writer.published_generation("test_integration") + 1
         writer.insert("test_integration", [row], _vector()[None, :], "modele-test", generation)
@@ -129,7 +130,8 @@ def test_doc_ids_fingerprint_is_stable_and_ignores_test_rows(store):
     row = {"doc_id": "clinvar:test-e2a-sha", "chunk_id": "h", "doc_type": "variant", "text": "test",
            "gene_symbol": "HBB", "clinical_significance": None, "review_status": None,
            "rs_dbsnp": None, "hgvs_c": None, "hgvs_p": None, "clinvar_variation_id": None,
-           "clinvar_url": None, "source_version": None, "collected_at": None}
+           "clinvar_url": None, "refseq_url": None, "source_version": None,
+           "collected_at": None}
     with PgVectorStore(INDEXER) as writer:
         generation = writer.published_generation("test_integration") + 1
         writer.insert("test_integration", [row], _vector()[None, :], "modele-test", generation)

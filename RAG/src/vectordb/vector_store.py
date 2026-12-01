@@ -17,12 +17,12 @@ from RAG.src.embeddings.embedder import EMBEDDING_DIM
 _INSERT = """
 INSERT INTO rag_documents (
     panel, doc_id, chunk_id, doc_type, text, gene_symbol, clinical_significance,
-    review_status, rs_dbsnp, hgvs_c, hgvs_p, clinvar_variation_id, clinvar_url,
+    review_status, rs_dbsnp, hgvs_c, hgvs_p, clinvar_variation_id, clinvar_url, refseq_url,
     source_version, collected_at, embedding, embedding_model, indexed_at, generation_from
 ) VALUES (
     %(panel)s, %(doc_id)s, %(chunk_id)s, %(doc_type)s, %(text)s, %(gene_symbol)s,
     %(clinical_significance)s, %(review_status)s, %(rs_dbsnp)s, %(hgvs_c)s, %(hgvs_p)s,
-    %(clinvar_variation_id)s, %(clinvar_url)s, %(source_version)s, %(collected_at)s,
+    %(clinvar_variation_id)s, %(clinvar_url)s, %(refseq_url)s, %(source_version)s, %(collected_at)s,
     %(embedding)s, %(embedding_model)s, now(), %(generation)s
 )
 """
@@ -35,7 +35,7 @@ STATEMENT_TIMEOUT_MS = 300_000
 _ROW_FIELDS = (
     "doc_id", "chunk_id", "doc_type", "text", "gene_symbol", "clinical_significance",
     "review_status", "rs_dbsnp", "hgvs_c", "hgvs_p", "clinvar_variation_id", "clinvar_url",
-    "source_version", "collected_at",
+    "refseq_url", "source_version", "collected_at",
 )
 
 

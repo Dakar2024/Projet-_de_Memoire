@@ -30,6 +30,7 @@ def _row(doc_id: str, chunk: str) -> dict:
         "gene_symbol": "BRCA1", "clinical_significance": "Pathogenic", "review_status": "reviewed",
         "rs_dbsnp": None, "hgvs_c": "c.1A>G", "hgvs_p": None, "clinvar_variation_id": "1",
         "clinvar_url": "https://www.ncbi.nlm.nih.gov/clinvar/variation/1/",
+        "refseq_url": "https://www.ncbi.nlm.nih.gov/nuccore/NM_007294.4",
         "source_version": "2026-09", "collected_at": "2026-09-01",
     }
 

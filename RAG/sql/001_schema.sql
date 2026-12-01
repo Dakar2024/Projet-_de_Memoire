@@ -53,6 +53,7 @@ CREATE TABLE IF NOT EXISTS rag_documents (
     hgvs_p                text,
     clinvar_variation_id  text,
     clinvar_url           text,
+    refseq_url            text,
     source_version        text,
     collected_at          text,
     embedding             vector(768) NOT NULL,
@@ -80,6 +81,8 @@ BEGIN
             ADD CONSTRAINT rag_documents_generation_order
                 CHECK (generation_to IS NULL OR generation_to > generation_from);
     END IF;
+    -- Lien RefSeq des fiches variants (01/12/2026) : rempli à la prochaine indexation.
+    ALTER TABLE rag_documents ADD COLUMN IF NOT EXISTS refseq_url text;
     IF to_regclass('rag_index_generation') IS NULL THEN
         CREATE TABLE rag_index_generation (
             panel     text    PRIMARY KEY,
@@ -100,7 +103,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS rag_documents_current
 CREATE OR REPLACE VIEW rag_documents_live AS
 SELECT d.panel, d.doc_id, d.chunk_id, d.doc_type, d.text, d.gene_symbol, d.clinical_significance,
        d.review_status, d.rs_dbsnp, d.hgvs_c, d.hgvs_p, d.clinvar_variation_id, d.clinvar_url,
-       d.source_version, d.collected_at, d.embedding, d.embedding_model, d.indexed_at
+       d.source_version, d.collected_at, d.embedding, d.embedding_model, d.indexed_at, d.refseq_url
 FROM rag_documents d
 WHERE d.generation_from <= ((SELECT jsonb_object_agg(panel, published) FROM rag_index_generation) ->> d.panel)::integer
   AND (d.generation_to IS NULL
