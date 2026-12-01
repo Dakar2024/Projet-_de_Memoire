@@ -15,6 +15,7 @@ import psycopg
 import requests
 
 from RAG.src.generation.answer import Answer, generate_answer
+from RAG.src.generation.language import Language, answer_language
 from RAG.src.llm.common import LlmCall
 from RAG.src.retrieval.retriever import PANELS, Searcher, SearchResult, build_llm_client
 from RAG.src.utils.config import DEFAULT_CONFIG_PATH, LlmProfile, load_generation_config, load_service_settings
@@ -38,7 +39,7 @@ class PipelineResult:
     def as_dict(self, include_trace: bool) -> dict:
         """Construit le corps de réponse de l'API ; la trace seulement sur demande."""
         a = self.answer
-        data = {"status": a.status, "answer": a.answer, "history": list(a.history),
+        data = {"status": a.status, "language": a.language, "answer": a.answer, "history": list(a.history),
                 "sources": [s.as_dict() for s in a.sources], "disclaimer": a.disclaimer,
                 "scope_reason": a.scope_reason, "timings_ms": dict(self.timings_ms)}
         if include_trace:
@@ -151,13 +152,14 @@ class QuestionPipeline:
             self._busy.remove(id(slot))
         self._free.put(slot)
 
-    def ask(self, slot: Slot, question: str) -> PipelineResult:
-        """Répond à une question avec l'emplacement fourni."""
+    def ask(self, slot: Slot, question: str, interface_language: Language | None = None) -> PipelineResult:
+        """Répond à une question avec l'emplacement fourni, dans la langue de la question (sinon de l'interface)."""
         g = self._generation
+        language = answer_language(question, interface_language)
         return answer_question(
             question, search=slot.searcher.search,
             generate=lambda q, r: generate_answer(q, r, client=slot.generator, profile=g.profile,
-                                                  max_tokens=g.max_tokens))
+                                                  max_tokens=g.max_tokens, language=language))
 
     def ready(self) -> dict[str, bool]:
         """Indique si la base, l'index et le service d'embedding répondent (connexion courte, hors emplacement)."""

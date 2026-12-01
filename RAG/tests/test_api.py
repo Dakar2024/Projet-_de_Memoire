@@ -47,7 +47,8 @@ class FakePipeline:
         with self.lock:
             self.free.append(slot)
 
-    def ask(self, slot, question):
+    def ask(self, slot, question, interface_language=None):
+        self.interface_language = interface_language
         with self.lock:
             if slot in self.in_use:
                 self.shared = True
@@ -124,6 +125,16 @@ def test_answer_is_200_with_status_sources_disclaimer_and_no_trace_by_default():
     assert "trace" not in body and "request_id" in body and body["history"] == []
     with c:
         assert "trace" in ask(c, trace=True).json()
+
+
+def test_the_interface_language_reaches_the_pipeline_and_an_unknown_one_is_refused():
+    c, pipeline = client()
+    with c:
+        assert ask(c, lang="en").status_code == 200
+        assert pipeline.interface_language == "en"
+        assert ask(c, lang="de").status_code == 422
+    assert "language" in PipelineResult(Answer("answered", "a", (), "d", None, None, None, None, 0.0, 0.0, True),
+                                        result(), {}).as_dict(include_trace=False)
 
 
 @pytest.mark.parametrize("payload,code", [

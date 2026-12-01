@@ -1,7 +1,9 @@
-"""Textes fixes de la réponse, jamais écrits par le LLM : messages, avertissement et traduction des significations."""
+"""Textes fixes de la réponse, jamais écrits par le LLM, en français et en anglais : messages, avertissement, significations."""
 from __future__ import annotations
 
 import re
+
+from RAG.src.generation.language import Language
 
 SIGNIFICANCE_FR: dict[str, str] = {
     "Pathogenic": "pathogène",
@@ -43,8 +45,12 @@ def significance_terms_fr() -> tuple[str, ...]:
     return tuple(sorted(main, key=len, reverse=True))
 
 
-def disclaimer(archive: str | None) -> str:
+def disclaimer(archive: str | None, language: Language = "fr") -> str:
     """Rend l'avertissement affiché sous chaque réponse."""
+    if language == "en":
+        label = f"archive {archive}" if archive else "unknown archive"
+        return (f"An aid to consulting ClinVar ({label}); it does not replace the clinical interpretation "
+                "of a laboratory geneticist.")
     label = f"archive {archive}" if archive else "archive inconnue"
     return (f"Aide à la consultation de ClinVar ({label}) ; ne remplace pas l'interprétation "
             "clinique d'un biologiste.")
@@ -66,22 +72,60 @@ OUT_OF_SCOPE: dict[str, str] = {
                           "fœtale) : aucune fiche n'est disponible."),
 }
 
+OUT_OF_SCOPE_EN: dict[str, str] = {
+    "counting": ("This tool finds the ClinVar records most relevant to a question; it does not count variants "
+                 "or draw up exhaustive lists. A count requires a dedicated analysis of ClinVar."),
+    "acmg": ("This tool does not classify variants with the ACMG criteria: it reports the classification "
+             "submitted to ClinVar. Classification remains the laboratory geneticist's call."),
+    "frequency": ("Population frequencies (gnomAD, African cohorts) are not among the sources of this tool, "
+                  "which relies on ClinVar, MedGen, HPO and NCBI Gene."),
+    "clinical_advice": ("This tool gives no management advice and no clinical interpretation: it reports what "
+                        "ClinVar documents."),
+    "other": "This question is outside the scope of the tool, limited to ClinVar data for the 18-gene panel.",
+    "gene_out_of_panel": ("This gene is not part of the tool's panel (12 hereditary breast cancer genes, 6 genes "
+                          "of sickle cell disease and fetal hemoglobin modifiers): no record is available."),
+}
+
 NO_DOCUMENT = "Aucune fiche ClinVar du panel ne correspond à cette question."
+NO_DOCUMENT_EN = "No ClinVar record of the panel matches this question."
 UNVERIFIABLE = ("La réponse générée n'a pas pu être vérifiée contre les fiches ClinVar retrouvées ; "
                 "elle n'est pas affichée. Consultez directement les sources ci-dessous.")
+UNVERIFIABLE_EN = ("The generated answer could not be verified against the ClinVar records found; it is not "
+                   "shown. Please read the sources below directly.")
 
 
-def identifiers_not_found(identifiers: list[str]) -> str:
+def out_of_scope(reason: str, language: Language = "fr") -> str:
+    """Rend le message fixe d'une question hors périmètre."""
+    return (OUT_OF_SCOPE_EN if language == "en" else OUT_OF_SCOPE)[reason]
+
+
+def no_document(language: Language = "fr") -> str:
+    """Rend le message d'une question sans fiche."""
+    return NO_DOCUMENT_EN if language == "en" else NO_DOCUMENT
+
+
+def unverifiable(language: Language = "fr") -> str:
+    """Rend le message d'une réponse retenue par les contrôles."""
+    return UNVERIFIABLE_EN if language == "en" else UNVERIFIABLE
+
+
+def identifiers_not_found(identifiers: list[str], language: Language = "fr") -> str:
     """Rend le message des identifiants sans fiche."""
     listed = ", ".join(identifiers)
+    if language == "en":
+        return (f"No ClinVar record of the panel matches: {listed}. Please check the identifier "
+                "(historical names such as \"5382insC\" or \"Glu6Val\" are not recognised).")
     return (f"Aucune fiche ClinVar du panel ne correspond à : {listed}. Vérifiez l'identifiant "
             "(les noms historiques comme « 5382insC » ou « Glu6Val » ne sont pas reconnus).")
 
 
-def history_sentence(variant: str | None, variation_id: str | None, previous_fr: str, until: str) -> str:
+def history_sentence(variant: str | None, variation_id: str | None, previous: str, until: str,
+                     language: Language = "fr") -> str:
     """Rend la phrase d'historique d'une source (nom HGVS et Variation ID, jamais l'AlleleID interne)."""
     designation = ", ".join(part for part in (variant, f"Variation ID {variation_id}" if variation_id else None)
                             if part)
     where = f" ({designation})" if designation else ""
-    return (f"Historique ClinVar{where} : classé « {previous_fr} » jusqu'au {until}, "
+    if language == "en":
+        return f"ClinVar history{where}: classified \"{previous}\" until {until}, before the current classification."
+    return (f"Historique ClinVar{where} : classé « {previous} » jusqu'au {until}, "
             "avant la classification actuelle.")

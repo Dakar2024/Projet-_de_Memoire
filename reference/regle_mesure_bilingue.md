@@ -43,3 +43,16 @@ disponible mais le mémoire le présente comme moins performant, avec l'écart m
 - Le corpus reste en anglais (fiches ClinVar) ; seule la langue de la question et de la réponse change.
 - La qualité des réponses anglaises (fidélité) n'est pas mesurée par un juge : E3a portait sur le
   français et n'a pas été validée par une annotation humaine (`reference/resultats_e3a.md`).
+
+## 5. Décisions d'implémentation (01/12/2026)
+
+| Décision | Pourquoi |
+|---|---|
+| Prompt de génération français inchangé (empreinte de `generation-v6`) ; prompt anglais ajouté (`generation-v7`) | les réponses françaises enregistrées restent rejouables et la non-régression française est garantie par construction |
+| Prompt d'analyse inchangé (`analysis-v1`) au lieu d'un `analysis-v2` | il demande déjà une reformulation anglaise, triviale pour une question anglaise ; le changer aurait exposé la recherche française (F2). E2 dira s'il faut un prompt anglais dédié |
+| Contrôles : jeu de règles français identique, jeu anglais ajouté | verdicts identiques sur les 329 réponses françaises de E3a (ancien et nouveau module comparés). Les règles anglaises rejettent dans le doute (négation, atténuation, passé, « VUS »…) |
+| Détection par mots-outils | 238 questions des YAML classées sans erreur (179 françaises, 59 anglaises de E1) |
+
+Risque connu, à observer à la mesure : la ligne RefSeq ajoutée aux fiches peut amener le modèle à parler
+d'une « ancienne version » du transcrit dans une phrase qui donne aussi la signification ; les
+contrôles (« ancien », « obsolete », « outdated ») retiendraient alors la réponse (statut `unverifiable`).

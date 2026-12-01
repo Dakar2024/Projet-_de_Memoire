@@ -1,4 +1,4 @@
-"""Contrôles déterministes de la réponse : citations, identifiants, significations actuelles."""
+"""Contrôles déterministes de la réponse (français ou anglais) : citations, identifiants, significations actuelles."""
 from __future__ import annotations
 
 import html
@@ -7,6 +7,7 @@ import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from RAG.src.generation.language import Language
 from RAG.src.generation.messages import SIGNIFICANCE_FR, significance_terms_fr, translate_significance
 from RAG.src.retrieval.identifiers import extract_identifiers, variant_spans
 from RAG.src.retrieval.retriever import RetrievedDocument
@@ -339,58 +340,57 @@ _TRUNCATED_LIST = re.compile(
     r"\bautres\s+variant(?:e)?s?\s+non\s+list[ée]e?s?\s+ici\b(?!\s+(?:comme|en\s+tant))", re.IGNORECASE)
 
 
-def _mask_truncated_list(sentence: str) -> str:
+def _mask_truncated_list(sentence: str, rules: _Rules) -> str:
     """Masque la mention de liste tronquée quand aucune signification ne la suit."""
-    for match in reversed(list(_TRUNCATED_LIST.finditer(sentence))):
+    for match in reversed(list(rules.truncated_list.finditer(sentence))):
         tail = sentence[match.end():]
-        if any(pattern.search(tail) for _, pattern in _TERMS) or re.search(r"\bincertain", tail, re.IGNORECASE):
+        if any(pattern.search(tail) for _, pattern in rules.terms) or rules.isolated_uncertain.search(tail):
             continue
         sentence = sentence[:match.start()] + " " * (match.end() - match.start()) + sentence[match.end():]
     return sentence
 
 
-def _negated(text: str, start: int) -> bool:
+def _negated(text: str, start: int, rules: _Rules) -> bool:
     """Indique une négation parmi les trois mots qui précèdent `start`."""
-    words = re.findall(r"[\wéèêàçùô']+", text[:start].lower())[-3:]
-    return any(word in _NEGATIONS for word in words)
+    before = text[:start].lower()
+    if rules.negation_suffix:
+        before = before.replace("’", "'")
+    words = re.findall(r"[\wéèêàçùô']+", before)[-3:]
+    return any(word in rules.negations or (rules.negation_suffix and word.endswith(rules.negation_suffix))
+               for word in words)
 
 
-def _term_spans(sentence: str) -> list[tuple[int, str]]:
+def _term_spans(sentence: str, rules: _Rules) -> list[tuple[int, str]]:
     """Renvoie les termes de signification d'une phrase et leur position ; lève sur négation, atténuation ou passé."""
     found: list[tuple[int, str]] = []
     remaining = sentence
-    for term, pattern in _TERMS:
+    for term, pattern in rules.terms:
         for match in pattern.finditer(remaining):
-            if _negated(sentence, match.start()):
+            if _negated(sentence, match.start(), rules):
                 raise GenerationRejectedError(
                     "significance_not_in_sources", [f"négation devant « {match.group()} » : {sentence.strip()}"])
             found.append((match.start(), term))
         remaining = pattern.sub(lambda m: " " * len(m.group()), remaining)
-    # « incertain » isolé vaut « signification incertaine ».
-    for match in re.finditer(r"\bincertain\w*", remaining, re.IGNORECASE):
+    # « incertain » (« uncertain ») isolé vaut « signification incertaine ».
+    for match in rules.isolated_uncertain.finditer(remaining):
         found.append((match.start(), "signification incertaine"))
-    negation = _SENTENCE_NEGATION.search(sentence.replace("’", "'")) if found else None
+    negation = rules.sentence_negation.search(sentence.replace("’", "'")) if found else None
     if negation:
         raise GenerationRejectedError(
             "significance_not_in_sources", [f"négation « {negation.group()} » dans la phrase : {sentence.strip()}"])
     last_term = max((pos for pos, _ in found), default=-1)
-    consequence = [m.span() for m in _CONSEQUENCE_COULD.finditer(sentence) if m.start() > last_term]
-    hedges = [m for m in _SENTENCE_HEDGE.finditer(sentence)
+    consequence = [m.span() for m in rules.consequence_could.finditer(sentence) if m.start() > last_term]
+    hedges = [m for m in rules.hedge.finditer(sentence)
               if not any(start <= m.start() < end for start, end in consequence)] if found else []
     hedge = hedges[0] if hedges else None
     if hedge:
         raise GenerationRejectedError(
             "significance_not_in_sources", [f"atténuation « {hedge.group()} » dans la phrase : {sentence.strip()}"])
-    past = _SENTENCE_PAST.search(sentence) if found else None
+    past = rules.past.search(sentence) if found else None
     if past:
         raise GenerationRejectedError(
             "significance_not_in_sources", [f"temps passé « {past.group()} » dans la phrase : {sentence.strip()}"])
     return sorted(found)
-
-
-def _terms_in(sentence: str) -> set[str]:
-    """Renvoie les termes de signification d'une phrase."""
-    return {term for _, term in _term_spans(sentence)}
 
 
 def _labels_in(text: str) -> set[str]:
@@ -436,16 +436,16 @@ def _fold(text: str) -> str:
     return re.sub(r"\s+", " ", folded).strip()
 
 
-def _mask_question_phrases(text: str, question: str) -> str:
+def _mask_question_phrases(text: str, question: str, rules: _Rules) -> str:
     """Masque les termes recopiés tels quels de la question, hors porteurs de variant."""
     if not question:
         return text
     folded_question = f" {_fold(question)} "
     spans: list[tuple[int, int]] = []
-    for _term, pattern in _TERMS:
+    for _term, pattern in rules.terms:
         for match in pattern.finditer(text):
             before = _WORD_BEFORE.search(text[:match.start()])
-            if not before or _VARIANT_CARRIERS.match(before.group(1)):
+            if not before or rules.variant_carriers.match(before.group(1)):
                 continue
             if f" {_fold(before.group(1) + ' ' + match.group())} " in folded_question:
                 spans.append(match.span())
@@ -532,16 +532,17 @@ _INCERTAIN = re.compile(r"\bincertain\w*", re.IGNORECASE)
 _PLURAL_TERM = re.compile(r"\b(?:pathog[èe]nes|b[ée]nins|b[ée]nignes|incertaines)\b", re.IGNORECASE)
 
 
-def _term_end(sentence: str, pos: int) -> int:
+def _term_end(sentence: str, pos: int, rules: _Rules) -> int:
     """Renvoie la fin du plus long terme de signification qui commence à `pos`."""
-    ends = [m.end() for _, pattern in _TERMS if (m := pattern.match(sentence, pos))]
-    if (m := _INCERTAIN.match(sentence, pos)):
+    ends = [m.end() for _, pattern in rules.terms if (m := pattern.match(sentence, pos))]
+    if (m := rules.isolated_uncertain.match(sentence, pos)):
         ends.append(m.end())
     return max(ends, default=pos)
 
 
 def _check_variant_pairing(sentence: str, terms: list[tuple[int, str]],
-                           keyed: Sequence[tuple[_VariantIds, set[str], str]], names: Sequence[str] = ()) -> None:
+                           keyed: Sequence[tuple[_VariantIds, set[str], str]], names: Sequence[str],
+                           rules: _Rules) -> None:
     """Relie chaque terme de signification aux variants voisins et le compare à la fiche citée de chacun."""
     # Phrase découpée en blocs alternés de variants et de termes ; `keyed` : (identifiants, significations, doc_id).
     # 1. Un bloc de termes porte sur les variants qui le précèdent (« respectivement » : dans l'ordre).
@@ -586,7 +587,7 @@ def _check_variant_pairing(sentence: str, terms: list[tuple[int, str]],
                 cards.append([docs, list(variant)])
             else:
                 same[1].extend(variant)
-        if _RESPECTIVELY.search(sentence) and len(group) >= 2 and len(group) == len(cards):
+        if rules.respectively.search(sentence) and len(group) >= 2 and len(group) == len(cards):
             for (_, variant), term in zip(cards, group):
                 if term not in significances(variant):
                     reject(variant, [term])
@@ -604,11 +605,11 @@ def _check_variant_pairing(sentence: str, terms: list[tuple[int, str]],
     for start, end, kind, value in events:
         # Une parenthèse ou « autres » entre deux termes ouvre un nouveau bloc.
         split = (kind == "t" and blocks and blocks[-1][0] == "t"
-                 and _TERM_BREAK.search(sentence[blocks[-1][2][-1]:start]))
+                 and rules.term_break.search(sentence[blocks[-1][2][-1]:start]))
         if not blocks or blocks[-1][0] != kind or split:
             blocks.append([kind, [], [], end])
         block = blocks[-1]
-        block[3] = _term_end(sentence, start) if kind == "t" else max(block[3], end)
+        block[3] = _term_end(sentence, start, rules) if kind == "t" else max(block[3], end)
         if kind == "t":
             block[1].append(value)
             block[2].append(start)
@@ -639,7 +640,7 @@ def _check_variant_pairing(sentence: str, terms: list[tuple[int, str]],
             scopes[i] = targets
             pair(targets, group)
             forward_only = (previous_run is None or line_head
-                            or _CARRIER_NOUN.search(sentence[previous_run[3]:positions[0]])
+                            or rules.carrier_noun.search(sentence[previous_run[3]:positions[0]])
                             or all(id(v) in own for v in previous_run[1]))
             own |= {id(v) for v in targets}
             if forward_only:
@@ -655,19 +656,19 @@ def _check_variant_pairing(sentence: str, terms: list[tuple[int, str]],
         if blocks[i - 1][0] == "t":
             # Règle 4.
             previous = scopes.get(i - 1)
-            if previous and not _OTHERS.search(sentence[blocks[i - 1][2][-1]:positions[0]]):
+            if previous and not rules.others.search(sentence[blocks[i - 1][2][-1]:positions[0]]):
                 scopes[i] = previous
                 check(previous, group, every_term=True)
             continue
         _, variants, starts, last_end = blocks[i - 1]
         between = sentence[starts[-1]:positions[0]]
-        if _OTHERS.search(sentence[last_end:positions[0]]):
+        if rules.others.search(sentence[last_end:positions[0]]):
             # Règle 3 : « X et d'autres variants pathogènes ».
             others[i - 1] = group
             continue
         # Parenthèse : ce seul variant, sauf terme au pluriel après une liste.
         if _INSIDE_PARENTHESIS.search(between) and not any(
-                _PLURAL_TERM.search(sentence[pos:_term_end(sentence, pos)]) for pos in positions):
+                rules.plural_term.search(sentence[pos:_term_end(sentence, pos, rules)]) for pos in positions):
             variants = variants[-1:]
         scopes.setdefault(i, variants)
         own |= {id(v) for v in variants}
@@ -685,8 +686,10 @@ def _check_variant_pairing(sentence: str, terms: list[tuple[int, str]],
             check(orphans, governing, every_term=False)
 
 
-def check_significances(answer: str, cited: Sequence[RetrievedDocument], question: str = "") -> None:
+def check_significances(answer: str, cited: Sequence[RetrievedDocument], question: str = "",
+                        language: Language = "fr") -> None:
     """Exige que chaque signification soit la signification actuelle d'un document cité, et de la fiche du variant visé."""
+    rules = RULES[language]
     names = [name for d in cited if (name := _doc_name(d))]
     keyed = [(_doc_ids(d) | _VariantIds(vid=frozenset({_name_key(n)} if (n := _doc_name(d)) else ())),
               _current(d), d.doc_id) for d in cited]
@@ -694,21 +697,21 @@ def check_significances(answer: str, cited: Sequence[RetrievedDocument], questio
     for _ids, sigs, _doc_id in keyed:
         current |= sigs
     text = _normalize_variant_forms(_unmark(_clean(answer), quotes=False))
-    off_table = _OFF_TABLE.search(text) or _ABBREVIATIONS.search(text)
+    off_table = rules.off_table.search(text) or rules.abbreviations.search(text)
     if off_table:
         raise GenerationRejectedError("significance_not_in_sources",
                                       [f"qualificatif hors table : {off_table.group()}"])
     text = _mask_disease_names(text, cited)
-    text = _mask_question_phrases(text, question)
-    text = _NEUTRAL_PHRASES.sub(lambda m: " " * len(m.group()), text)
+    text = _mask_question_phrases(text, question, rules)
+    text = rules.neutral_phrases.sub(lambda m: " " * len(m.group()), text)
     previous_terms: list = []
     context: list[str] = []  # variants nommés par la dernière phrase qui en nomme
     for sentence in _SENTENCES.split(text):
-        if previous_terms and _REFUTATION.match(sentence):
+        if previous_terms and rules.refutation.match(sentence):
             raise GenerationRejectedError(
                 "significance_not_in_sources", [f"réfutation après un terme de signification : {sentence.strip()}"])
-        sentence = _mask_truncated_list(sentence)
-        terms = _term_spans(sentence)
+        sentence = _mask_truncated_list(sentence, rules)
+        terms = _term_spans(sentence, rules)
         unsourced = {t for _, t in terms} - current
         if unsourced:
             raise GenerationRejectedError(
@@ -717,10 +720,10 @@ def check_significances(answer: str, cited: Sequence[RetrievedDocument], questio
         plain = _unmark(sentence.translate(_TYPOGRAPHY))
         named = [key for _s, _e, key in _mentions(plain, names) if any(key in ids for ids, _, _ in keyed)]
         if terms and named:
-            _check_variant_pairing(plain, terms, keyed, names)
-        elif terms and context and not _ANAPHORA_SKIP.search(sentence):
+            _check_variant_pairing(plain, terms, keyed, names, rules)
+        elif terms and context and not rules.anaphora_skip.search(sentence):
             _check_inherited(context, [t for _, t in terms], keyed, sentence)
-        elif named and previous_terms and _SAME.search(sentence):
+        elif named and previous_terms and rules.same.search(sentence):
             _check_inherited(named, [t for _, t in previous_terms], keyed, sentence)
         previous_terms = terms
         if named:
@@ -761,9 +764,115 @@ _HISTORY_NARRATION = re.compile(
 )
 
 
-def check_no_history_narration(answer: str) -> None:
+@dataclass(frozen=True)
+class _Rules:
+    """Motifs qui dépendent de la langue de la réponse ; les motifs français sont ceux d'avant le 01/12/2026."""
+
+    terms: list[tuple[str, re.Pattern]]
+    negations: frozenset[str]
+    negation_suffix: str | None
+    sentence_negation: re.Pattern
+    hedge: re.Pattern
+    consequence_could: re.Pattern
+    past: re.Pattern
+    refutation: re.Pattern
+    neutral_phrases: re.Pattern
+    truncated_list: re.Pattern
+    off_table: re.Pattern
+    abbreviations: re.Pattern
+    variant_carriers: re.Pattern
+    respectively: re.Pattern
+    others: re.Pattern
+    term_break: re.Pattern
+    carrier_noun: re.Pattern
+    isolated_uncertain: re.Pattern
+    plural_term: re.Pattern
+    anaphora_skip: re.Pattern
+    same: re.Pattern
+    history_narration: re.Pattern
+
+
+_FRENCH_RULES = _Rules(
+    terms=_TERMS, negations=frozenset(_NEGATIONS), negation_suffix=None, sentence_negation=_SENTENCE_NEGATION,
+    hedge=_SENTENCE_HEDGE, consequence_could=_CONSEQUENCE_COULD, past=_SENTENCE_PAST, refutation=_REFUTATION,
+    neutral_phrases=_NEUTRAL_PHRASES, truncated_list=_TRUNCATED_LIST, off_table=_OFF_TABLE,
+    abbreviations=_ABBREVIATIONS, variant_carriers=_VARIANT_CARRIERS, respectively=_RESPECTIVELY, others=_OTHERS,
+    term_break=_TERM_BREAK, carrier_noun=_CARRIER_NOUN, isolated_uncertain=_INCERTAIN, plural_term=_PLURAL_TERM,
+    anaphora_skip=_ANAPHORA_SKIP, same=_SAME, history_narration=_HISTORY_NARRATION,
+)
+
+# Anglais : mêmes garde-fous, volontairement larges (dans le doute, la réponse est retenue, jamais livrée fausse).
+# « May » suivi d'un chiffre est une date (« Last evaluated: May 07, 2026 »), pas une atténuation.
+_ENGLISH_RULES = _Rules(
+    # « conflicting interpretations » : forme libre du libellé ClinVar, ajoutée après les libellés exacts.
+    terms=[*_TERMS, ("interprétations contradictoires", re.compile(
+        r"\bconflicting\s+(?:\S+\s+){0,2}?(?:classifications?|interpretations?)\b", re.IGNORECASE))],
+    negations=frozenset({"not", "no", "never", "neither", "nor", "none", "without", "cannot", "nothing"}),
+    negation_suffix="n't",
+    sentence_negation=re.compile(
+        r"\b(?:not|no|never|none|neither|nor|without|cannot|nothing)\b|n't\b|\bunlikely\b|\bruled\s+out\b"
+        r"|\bexclud\w*|\bincorrect\w*|\bfalse\w*|\bwrong\w*|\bcontrary\b|\brefut\w*|\bdisput\w*|\bquestionab\w*"
+        r"|\bdoubt\w*|\berror\w*|\berroneous\w*|\bobsolete\b|\boutdated\b|\bformer(?:ly)?\b",
+        re.IGNORECASE),
+    hedge=re.compile(
+        r"\b(?:potentially|possibly|perhaps|maybe|presumably|supposedly|apparently|probably|highly|weakly"
+        r"|rather|might|could|would)\b|\bmay\b(?!\s+\d)|\bsuspect\w*|\bseem\w*|\bappear\w*|\ba\s+priori\b",
+        re.IGNORECASE),
+    consequence_could=re.compile(
+        r"\b(?:could|may|might)\s+(?:increase|raise|favou?r|cause|lead|contribute|explain|predispose)\w*",
+        re.IGNORECASE),
+    past=re.compile(
+        r"\b(?:was|were)\s+(?:(?:previously|formerly|once|initially|originally)\s+)?(?:classified|considered"
+        r"|reported|interpreted|labell?ed|listed|categori[sz]ed|deemed)\b|\bused\s+to\b|\bformerly\b|\bpreviously\b",
+        re.IGNORECASE),
+    refutation=re.compile(
+        r"^\W*(?:(?:absolutely|completely|totally|that\s+is|it\s+is)\s+)?"
+        r"(?:no|not\s+at\s+all|not\s+really|false|untrue|incorrect\w*|wrong|inaccurate\w*|erroneous\w*)\W*$",
+        re.IGNORECASE),
+    neutral_phrases=re.compile(
+        r"\bno\s+conflicts?(?:\s+of\s+interpretations?)?\b|\bno\s+assertion\s+criteria\s+provided\b"
+        r"|\bno\s+classification\s+for\s+the\s+single\s+variant\b"
+        r"|\bclinvar\s+does\s+not\s+document\s+(?:any\s+)?phenotypes?\s+for\s+this\s+variant\b"
+        r"|\bnon[- ]spherocytic\b"
+        r"|\bwithout\s+(?:mention|specification)\s+of\s+(?:an?\s+|the\s+)?"
+        r"(?:syndromes?|diseases?|conditions?|phenotypes?|disorders?|subtypes?)\b",
+        re.IGNORECASE),
+    truncated_list=re.compile(r"\bother\s+variants?\s+not\s+listed\s+here\b(?!\s+(?:as|like))", re.IGNORECASE),
+    off_table=re.compile(
+        r"\bVUS\b|\bdeleterious\b|\bneutral\b|\bundetermined\b|\bindeterminate\b|\bunknown\s+significance\b"
+        r"|\bharmless\b|\binnocuous\b|\bbeneficial\b|\bprobably\b|\bat\s+risk\b"
+        r"|\bclass\s+(?:ACMG\s+)?(?:[1-5]|IV|V)\b|\bclassified\s+(?:as\s+)?(?:class\s+)?(?:[1-5]|IV|V)\b",
+        re.IGNORECASE),
+    abbreviations=re.compile(
+        r"(?<![\w./-])(?:P/LP|LP/P|B/LB|LB/B|LP|LB)(?![\w/-])"
+        r"|(?:\b(?:classified|categori[sz]ed|is|are)|:)\s+(?:as\s+)?[PB](?![\w/-]|\.\w)"
+        r"|\(\s*[PB]\s*\)"
+        r"|(?i:\bclassified\s+(?:as\s+)?[pb])(?![\w/-]|\.\w)"),
+    variant_carriers=re.compile(
+        r"^(?:variant\w*|mutation\w*|allele\w*|form\w*|change\w*|alteration\w*|substitution\w*|deletion\w*"
+        r"|insertion\w*|duplication\w*|class\w*|categori\w*|consider\w*|judged|deemed|recogni\w*|significance"
+        r"|status|interpret\w*|is|are|be|as|and|or|very|more|less)$", re.IGNORECASE),
+    respectively=re.compile(r"\brespectively\b", re.IGNORECASE),
+    others=re.compile(r"\bothers?\b", re.IGNORECASE),
+    term_break=re.compile(r"[()\[\]]|\bothers?\b", re.IGNORECASE),
+    carrier_noun=re.compile(
+        r"\b(?:variant|mutation|allele|substitution|deletion|duplication|insertion)s?\s*$", re.IGNORECASE),
+    isolated_uncertain=re.compile(r"\buncertain\w*", re.IGNORECASE),
+    # Un adjectif anglais ne s'accorde pas : jamais de pluriel qui étende une parenthèse à toute une liste.
+    plural_term=re.compile(r"(?!)"),
+    anaphora_skip=re.compile(r"\bothers?\b|\bseveral\b|\bsome\b|\bcertain\b", re.IGNORECASE),
+    same=re.compile(r"\b(?:also|likewise|similarly|too)\b|\bas\s+well\b|\bthe\s+same\b", re.IGNORECASE),
+    history_narration=re.compile(
+        r"\b(?:previously|formerly|initially|originally|earlier|reclassif\w*)\b|\buntil\s+\S*\s*(?:19|20)\d\d",
+        re.IGNORECASE),
+)
+
+RULES: dict[Language, _Rules] = {"fr": _FRENCH_RULES, "en": _ENGLISH_RULES}
+
+
+def check_no_history_narration(answer: str, language: Language = "fr") -> None:
     """Rejette une réponse qui raconte l'historique de classification (restitué par le code)."""
-    match = _HISTORY_NARRATION.search(_clean(answer))
+    match = RULES[language].history_narration.search(_clean(answer))
     if match:
         raise GenerationRejectedError("history_narrated", [f"marqueur d'historique : {match.group()}"])
 
@@ -775,13 +884,13 @@ def check_not_empty(text: str) -> None:
 
 
 def verify_answer(text: str, documents: Sequence[RetrievedDocument], citations: Sequence[str],
-                  status: str, question: str = "") -> None:
+                  status: str, question: str = "", language: Language = "fr") -> None:
     """Applique toute la chaîne de contrôles, partagée par la génération et le diagnostic hors ligne."""
     check_not_empty(text)
     if status == "not_in_sources":
         check_identifiers(text, [], status=status)
-        check_no_history_narration(text)
-        check_significances(text, [], question)
+        check_no_history_narration(text, language)
+        check_significances(text, [], question, language)
         return
     by_id = {d.doc_id: d for d in documents}
     check_citations(citations, documents, status)
@@ -789,15 +898,15 @@ def verify_answer(text: str, documents: Sequence[RetrievedDocument], citations: 
     check_identifiers(text, documents, status=status)
     cited = [by_id[c] for c in citations]
     check_identifiers_cited(text, cited)
-    check_no_history_narration(text)
-    check_significances(text, cited, question)
+    check_no_history_narration(text, language)
+    check_significances(text, cited, question, language)
 
 
 def explain_rejection(text: str, documents: Sequence[RetrievedDocument], citations: Sequence[str],
-                      status: str, question: str = "") -> dict | None:
+                      status: str, question: str = "", language: Language = "fr") -> dict | None:
     """Renvoie le motif de rejet d'une réponse ({"reason", "detail"}), ou None si elle passe."""
     try:
-        verify_answer(text, documents, citations, status, question)
+        verify_answer(text, documents, citations, status, question, language)
     except GenerationRejectedError as exc:
         return {"reason": str(exc), "detail": list(exc.detail)}
     return None

@@ -82,8 +82,21 @@ def test_question_keeps_gt_and_identifiers_intact():
     assert "c.68A>G &amp; rs334" in message
 
 
-def test_prompt_version_is_v6_and_sha_covers_escaping():
-    assert prompt.GENERATION_PROMPT_VERSION == "generation-v6"
+# Empreinte de generation-v6 : le prompt français n'a pas changé en v7 (seul l'anglais est ajouté).
+V6_FRENCH_SHA = "0d50c2548264950d3adcdde6902b463e06dbc1c20c97514266436608c0681f4a"
+
+
+def test_prompt_version_is_v7_and_the_french_prompt_keeps_its_v6_fingerprint():
+    assert prompt.GENERATION_PROMPT_VERSION == "generation-v7"
+    assert prompt.GENERATION_PROMPT_SHA == prompt.GENERATION_PROMPT_SHAS["fr"] == V6_FRENCH_SHA
+    assert prompt.GENERATION_PROMPT_SHAS["en"] != V6_FRENCH_SHA
+
+
+def test_english_prompt_keeps_clinvar_terms_and_english_list_tail():
+    english = prompt.SYSTEM_PROMPTS["en"]
+    assert "in English" in english and "French" not in english
+    assert "Likely pathogenic" in english and "and N others (see the ClinVar record)" in english
+    assert "ClinVar does not document any phenotype for this variant" in english
 
 
 def test_system_prompt_asks_for_concise_answers_and_short_lists():

@@ -358,7 +358,8 @@ questions en clair.
 ## 9. Génération et API (E2b)
 
 Spec : `docs/superpowers/specs/2026-10-08-sous-projet-e2b-generation-api-design.md` (amendements au
-§10). L'API prend une question en français et renvoie une réponse **vérifiée** : le texte du LLM
+§10). L'API prend une question en français ou en anglais (depuis le 01/12/2026, §9.5) et renvoie une
+réponse **vérifiée**, dans la langue de la question : le texte du LLM
 n'est montré que s'il passe des contrôles faits par le code. Le modèle de génération est
 **provisoire** (§9.3) ; le choix officiel relève de la mesure E2a puis de RAGAS en E3.
 
@@ -578,10 +579,21 @@ curl -s -H "X-API-Key: $RAG_API_KEY" -H 'Content-Type: application/json' \
   -d '{"question": "Le variant rs80357906 sur BRCA1 est-il pathogène ?"}' \
   http://127.0.0.1:8090/v1/questions
 # "trace": true dans le corps ajoute la trace de recherche (§8.1)
+# "lang": "fr" | "en" : langue de l'interface, utilisée seulement si celle de la question ne se dégage pas
 ```
 
-La réponse contient `status`, `answer`, `sources`, `disclaimer`, `request_id`, et les durées par
-étape. Elle ne contient jamais de clé. Erreurs (corps fixe `{"error", "message", "request_id"}`) :
+La réponse contient `status`, `language`, `answer`, `sources`, `disclaimer`, `request_id`, et les
+durées par étape. Chaque source porte `clinvar_url` et, pour une fiche variant, `refseq_url` (page
+`nuccore` du transcrit RefSeq, version courante).
+
+**Langue (depuis le 01/12/2026, `reference/regle_mesure_bilingue.md`).** La langue de la réponse est
+celle de la question, détectée par le code d'après ses mots-outils (`RAG/src/generation/language.py`,
+sans LLM) ; à défaut, celle de l'interface (`lang`), puis le français. En anglais, le prompt
+`generation-v7` garde les termes ClinVar d'origine (Pathogenic, Likely benign…) et les contrôles
+appliquent des règles anglaises (négation, atténuation, passé, qualificatifs hors table). Le prompt
+français et les contrôles français sont inchangés : même empreinte qu'en `generation-v6`, et mêmes
+verdicts sur les 329 réponses françaises de E3a (comparaison ancien/nouveau module). Le prompt
+d'analyse reste `analysis-v1`, qui accepte déjà une question anglaise. Elle ne contient jamais de clé. Erreurs (corps fixe `{"error", "message", "request_id"}`) :
 
 | Code | `error` | Cause |
 |---|---|---|

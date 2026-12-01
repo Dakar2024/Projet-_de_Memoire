@@ -121,7 +121,7 @@ async def ask_question(data: QuestionIn, state: State, request: Request) -> dict
         # Emplacement rendu à la fin du fil : occupé tant que la génération tourne, même après le délai.
         """Répond dans le fil de l'emplacement et le rend à la fin."""
         try:
-            return pipeline.ask(slot, data.question)
+            return pipeline.ask(slot, data.question, data.lang)
         finally:
             try:
                 pipeline.release(slot)

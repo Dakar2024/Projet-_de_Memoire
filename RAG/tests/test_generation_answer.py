@@ -367,3 +367,32 @@ def test_a_benign_variant_called_pathogenic_with_another_card_cited_is_never_del
     right = ok(answer="Le variant c.4837A>G (rs1799966) est bénin.", citations=("D2",))
     answer = generate_answer(question, res, client=StubClient(right), profile=PROFILE, max_tokens=3000)
     assert (answer.status, [s.significance for s in answer.sources]) == ("answered", ["Benign"])
+
+
+def test_an_english_question_gets_the_english_prompt_texts_and_history():
+    from RAG.src.prompts.generation import SYSTEM_PROMPTS
+    client = StubClient(ok(answer="The variant rs80357906 is Pathogenic."))
+    question = "Is rs80357906 pathogenic?"
+    recorded = {}
+
+    def complete_json(profile, **kwargs):
+        recorded["system"] = kwargs["system"]
+        return StubClient.complete_json(client, profile, **kwargs)
+
+    client.complete_json = complete_json  # type: ignore[method-assign]
+    answer = generate_answer(question, result([doc(text=HISTORY_TEXT)], question=question), client=client,
+                             profile=PROFILE, max_tokens=3000, language="en")
+
+    assert recorded["system"] == SYSTEM_PROMPTS["en"]
+    assert answer.status == "answered" and answer.language == "en"
+    assert answer.disclaimer.startswith("An aid to consulting ClinVar (archive 2026-09)")
+    expected = ('ClinVar history (c.5266dup, Variation ID 17677): classified "Uncertain significance" '
+                "until 2015-01, before the current classification.")
+    assert answer.history == (expected,)
+
+
+def test_fixed_english_messages_need_no_llm_call():
+    client = StubClient(ok())
+    answer = generate_answer("Is rs80357906 pathogenic?", result([], question="Is rs80357906 pathogenic?"),
+                             client=client, profile=PROFILE, max_tokens=3000, language="en")
+    assert client.calls == 0 and answer.answer == messages.no_document("en") and answer.language == "en"

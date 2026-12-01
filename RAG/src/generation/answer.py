@@ -9,6 +9,7 @@ from dataclasses import asdict, dataclass
 from RAG.src.generation import messages
 from RAG.src.generation.checks import strip_cited_labels, verify_answer
 from RAG.src.generation.context import build_context, resolve_citations
+from RAG.src.generation.language import Language
 from RAG.src.generation.scope import detect_out_of_scope
 from RAG.src.prompts.generation import (
     GENERATION_SCHEMA,
@@ -16,7 +17,7 @@ from RAG.src.prompts.generation import (
     MAX_ANSWER_CHARS,
     SCOPE_REASONS,
     STATUSES,
-    SYSTEM_PROMPT,
+    SYSTEM_PROMPTS,
     user_message,
 )
 from RAG.src.retrieval.retriever import RetrievedDocument, SearchResult
@@ -68,6 +69,7 @@ class Answer:
     latency_ms: float
     from_llm: bool
     history: tuple[str, ...] = ()
+    language: Language = "fr"
     # Texte libre d'un `not_in_sources` : jamais livré, seule la recette le consigne.
     llm_text_withheld: str | None = None
 
@@ -94,10 +96,11 @@ def _source(d: RetrievedDocument) -> Source:
                   previous_until=match.group("until").strip() if match else None)
 
 
-def _history(sources) -> tuple[str, ...]:
+def _history(sources, language: Language = "fr") -> tuple[str, ...]:
     """Rend une phrase d'historique par source citée qui en a un, dans l'ordre des citations."""
     return tuple(messages.history_sentence(s.variant or s.protein, s.clinvar_variation_id,
-                                           s.previous_significance_fr, s.previous_until)
+                                           s.previous_significance if language == "en" else s.previous_significance_fr,
+                                           s.previous_until, language)
                  for s in sources if s.previous_significance_fr and s.previous_until)
 
 
@@ -127,33 +130,34 @@ def validate_generation(content: Mapping) -> tuple[str, str | None, str, list[st
     return status, reason, text.replace("\\n", "\n").strip(), list(dict.fromkeys(citations))
 
 
-def _fixed(status: str, text: str, documents, *, reason: str | None = None, sources=()) -> Answer:
+def _fixed(status: str, text: str, documents, language: Language, *, reason: str | None = None) -> Answer:
     """Construit une réponse à message fixe, sans appel au LLM."""
-    return Answer(status=status, answer=text, sources=tuple(sources), disclaimer=messages.disclaimer(_archive(documents)),
+    return Answer(status=status, answer=text, sources=(), disclaimer=messages.disclaimer(_archive(documents), language),
                   scope_reason=reason, rejected=None, provider_name=None, model=None, cost_usd=0.0,
-                  latency_ms=0.0, from_llm=False)
+                  latency_ms=0.0, from_llm=False, language=language)
 
 
 def generate_answer(question: str, result: SearchResult, *, client, profile: LlmProfile, max_tokens: int,
-                    clock: Callable[[], float] = time.perf_counter) -> Answer:
+                    language: Language = "fr", clock: Callable[[], float] = time.perf_counter) -> Answer:
     """Répond à la question : messages fixes si possible, sinon LLM puis contrôles déterministes."""
     documents, trace = list(result.documents), result.trace
     ids = trace.identifiers
     # Cas tranchés sans LLM : gène hors panel seul, identifiants tous absents, hors périmètre, aucun document.
     if "gene_out_of_panel" in trace.flags and not ids.genes and not ids.has_variant_identifier:
-        return _fixed("out_of_scope", messages.OUT_OF_SCOPE["gene_out_of_panel"], documents, reason="gene_out_of_panel")
+        return _fixed("out_of_scope", messages.out_of_scope("gene_out_of_panel", language), documents, language,
+                      reason="gene_out_of_panel")
     cited_ids = [f"rs{r}" for r in ids.rs] + list(ids.hgvs_c) + list(ids.hgvs_p)
     if cited_ids and set(cited_ids) <= set(trace.not_found_identifiers):
-        return _fixed("not_in_sources", messages.identifiers_not_found(cited_ids), documents)
+        return _fixed("not_in_sources", messages.identifiers_not_found(cited_ids, language), documents, language)
     scope = detect_out_of_scope(question)
     if scope is not None:
-        return _fixed("out_of_scope", messages.OUT_OF_SCOPE[scope], documents, reason=scope)
+        return _fixed("out_of_scope", messages.out_of_scope(scope, language), documents, language, reason=scope)
     if not documents:
-        return _fixed("not_in_sources", messages.NO_DOCUMENT, documents)
+        return _fixed("not_in_sources", messages.no_document(language), documents, language)
 
     start = clock()
     try:
-        call = client.complete_json(profile, system=SYSTEM_PROMPT,
+        call = client.complete_json(profile, system=SYSTEM_PROMPTS[language],
                                     user=user_message(question, build_context(documents), list(trace.flags)),
                                     schema_name=GENERATION_SCHEMA_NAME, schema=GENERATION_SCHEMA,
                                     max_tokens=max_tokens)
@@ -167,29 +171,30 @@ def generate_answer(question: str, result: SearchResult, *, client, profile: Llm
         raise LlmUnavailableError(f"réponse de génération hors schéma : {exc}") from exc
 
     meta = {"provider_name": call.provider_name, "model": profile.model, "cost_usd": call.cost_usd,
-                "latency_ms": latency, "from_llm": True, "disclaimer": messages.disclaimer(_archive(documents))}
+                "latency_ms": latency, "from_llm": True, "language": language,
+                "disclaimer": messages.disclaimer(_archive(documents), language)}
     # `validate_generation` garantit qu'un motif est présent si et seulement si le statut est out_of_scope.
     if reason is not None:
-        return Answer(status=status, answer=messages.OUT_OF_SCOPE[reason], sources=(), scope_reason=reason,
+        return Answer(status=status, answer=messages.out_of_scope(reason, language), sources=(), scope_reason=reason,
                       rejected=None, **meta)
     if status == "not_in_sources":
         # Message fixe livré ; le texte du LLM n'est contrôlé que pour consigner un éventuel rejet.
         rejected = None
         try:
-            verify_answer(text, [], [], status, question)
+            verify_answer(text, [], [], status, question, language)
         except GenerationRejectedError as exc:
             rejected = str(exc)
-        return Answer(status=status, answer=messages.NO_DOCUMENT, sources=(), scope_reason=None,
+        return Answer(status=status, answer=messages.no_document(language), sources=(), scope_reason=None,
                       rejected=rejected, llm_text_withheld=text, **meta)
     # Étiquettes déjà citées retirées du texte ; toute autre étiquette reste rejetée.
     text = strip_cited_labels(text, citations)
     resolved = resolve_citations(citations, documents)
     try:
-        verify_answer(text, documents, resolved, status, question)
+        verify_answer(text, documents, resolved, status, question, language)
     except GenerationRejectedError as exc:
-        return Answer(status="unverifiable", answer=messages.UNVERIFIABLE,
+        return Answer(status="unverifiable", answer=messages.unverifiable(language),
                       sources=tuple(_source(d) for d in documents), scope_reason=None, rejected=str(exc), **meta)
     by_id = {d.doc_id: d for d in documents}
     sources = tuple(_source(by_id[c]) for c in dict.fromkeys(resolved))
     return Answer(status=status, answer=text, sources=sources, scope_reason=None, rejected=None,
-                  history=_history(sources), **meta)
+                  history=_history(sources, language), **meta)
