@@ -71,7 +71,7 @@ exécution de bout en bout réussie des DAGs de panel** :
 | pytest, responses | 9.1.1 / 0.26.2 | Tests sans réseau | `requirements-dev.txt` | ✅ |
 
 **Technologies absentes ou abandonnées :**
-- **NiFi :** implémenté puis écarté, archivé dans `archive/nifi/`, avec la justification dans
+- **NiFi :** implémenté puis écarté, conservé dans l'historique Git (commit `b772b20`, `archive/nifi/`), avec la justification dans
   `reference/choix_contexte.md`.
 - **Aucune trace dans le code de :** ChromaDB, pgvector, BioBERT, sentence-transformers,
   FastAPI (projet), Streamlit, Litestar, LLM, RAGAS ou DuckDB.

@@ -3,13 +3,13 @@
 extraPaths = ["src", "."]
 pythonVersion = "3.12"
 # `apps/` a ses propres dépendances et son propre pyright (`make lint` du backend).
-exclude = ["venv", "data", "archive", "apps"]
+exclude = ["venv", "data", "apps"]
 
 [tool.ruff]
 src = ["src", "."]
 target-version = "py312"
 line-length = 120
-extend-exclude = ["venv", "data", "archive"]
+extend-exclude = ["venv", "data"]
 
 [tool.ruff.lint.per-file-ignores]
 # Le paquet s'importe sous ce nom partout (`RAG.src…`, image rag-api) : le renommer casserait tous ses imports.

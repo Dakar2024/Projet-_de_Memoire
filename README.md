@@ -498,7 +498,7 @@ gène ou de maladie ne correspond à rien.
   repart d'elle, sans rappeler les API.
 - **Moteur de calcul : Polars** ; tables Silver et Gold au format **Delta Lake**.
 - **NiFi a été évalué puis écarté** au profit d'Airflow (mesures dans
-  `reference/choix_contexte.md`) ; le flow est archivé dans `archive/nifi/`.
+  `reference/choix_contexte.md`) ; le flow reste dans l'historique Git (commit `b772b20`, `archive/nifi/`).
 
 ## Structure du dépôt
 
