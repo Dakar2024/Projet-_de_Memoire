@@ -63,9 +63,35 @@ Le profil de génération en service (`RAG/config.yaml`, `generation_profile: es
 | G (gène) | 10 | 0,07 | 0,70 |
 | M (maladie) | 10 | 0,31 | 0,66 |
 
-Les questions à identifiant sont parfaites. Les questions par signification clinique ont un rappel faible :
-la recherche en ramène 10 documents quand beaucoup sont pertinents. C'est la piste d'amélioration la plus nette
-du RAG (limite à citer dans le mémoire).
+Les questions à identifiant sont parfaites. Les questions par signification clinique (S) ont un rappel faible ;
+c'est la piste d'amélioration la plus nette du RAG, analysée ci-dessous.
+
+### 3.1 Pourquoi le rappel S est faible (analyse du 02/12/2026)
+
+Une question S croise **trois critères exacts** : un gène, une signification clinique et une maladie précise,
+souvent rare (« Quels variants pathogènes de CHEK2 sont rapportés dans le thymome ? »). Le rappel vaut
+documents trouvés / min(documents pertinents, 10) : il n'est donc pas plafonné par les 10 documents
+renvoyés. 14 des 25 questions n'ont qu'**un seul** document pertinent (médiane : 1).
+
+Deux causes, vérifiées sur le texte indexé des documents pertinents :
+
+1. **La maladie est absente du texte indexé.** La fiche ne cite que les premières maladies associées, puis
+   « and N more ». Pour 8 questions sur 25, au moins un document pertinent ne contient pas le nom de la maladie ;
+   pour 3 d'entre elles (S06, S18, S22), aucun. Aucune recherche sur le texte ne peut les trouver.
+2. **La maladie est noyée.** Quand elle est présente, c'est une maladie parmi des dizaines (jusqu'à
+   « and 121 more ») et des phénotypes. Le vecteur de la fiche reflète surtout les maladies dominantes : la
+   maladie demandée ne fait pas remonter la fiche parmi les centaines de fiches du même gène et de la même
+   signification.
+
+**Piste : aiguiller ces questions vers une requête structurée.** Une question S est un filtre, pas une question
+de ressemblance. L'analyse extrait déjà le gène et la signification et traduit la question en anglais ; il lui
+faudrait aussi le nom de la maladie. La question serait alors envoyée à une requête SQL sur une table
+variant × maladie (toutes les maladies de ClinVar, Silver `clinvar_variant_disease`, sans troncature), qui
+renvoie la liste exacte et le nombre total ; les fiches trouvées sont ensuite données au modèle de génération.
+La recherche sémantique reste pour les questions libres. Points durs : rapprocher le nom de maladie demandé de
+celui de ClinVar (synonymes ; les identifiants MedGen ou OMIM aideraient) et tenir la table à jour à chaque run.
+Le gain se mesurerait sur la strate S de E3a, avec une règle fixée avant la mesure. Non réalisé : périmètre gelé
+jusqu'à la soutenance.
 
 ## 4. Fiabilité du juge
 
@@ -145,6 +171,7 @@ très large vient du petit nombre de réponses (40) et du regroupement par répo
 4. Offres gratuites : pas de zéro rétention chez Google ; trois candidats ouverts de taille moyenne, sans
    modèle fermé de pointe.
 5. Questions en français seulement ; corpus sans RefSeq.
+6. Rappel faible des questions S (§3.1) : maladie absente ou noyée dans le texte des fiches.
 
 ## 6. Ce qui permettrait de conclure officiellement
 
