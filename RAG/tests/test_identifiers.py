@@ -64,6 +64,14 @@ def test_identifier_fragments_are_not_genes():
     assert extract_identifiers("p.R1443* sur BRCA1").out_of_panel == ()
 
 
+def test_english_symbol_before_gene_is_reported():
+    """En anglais le symbole précède « gene » : « the APC gene » doit être signalé comme « le gène APC »."""
+    assert extract_identifiers("Is the APC gene involved in adenomatous polyposis?").out_of_panel == ("APC",)
+    assert extract_identifiers("Are APC genes tested?").out_of_panel == ("APC",)
+    assert extract_identifiers("What is the role of the BRCA1 gene?").out_of_panel == ()
+    assert extract_identifiers("Which DNA repair gene is involved?").out_of_panel == ()
+
+
 def test_lowercase_word_after_gene_is_not_a_gene():
     assert extract_identifiers("Le gène est-il impliqué dans la drépanocytose ?").out_of_panel == ()
 

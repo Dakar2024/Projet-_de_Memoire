@@ -27,6 +27,8 @@ _HGVS_P1 = re.compile(r"\bp\.\(?([ARNDCQEGHILKMFPSTWYV])(\d+)([ARNDCQEGHILKMFPST
 _C_POSITION = re.compile(r"(c\.[0-9_+\-*]+)(.*)", re.IGNORECASE)
 _TOKEN = re.compile(r"\b[A-Za-z][A-Za-z0-9]{1,9}\b")
 _AFTER_GENE_WORD = re.compile(r"\b[gG][eèEÈ]nes?\s+([A-Za-z][A-Za-z0-9]{1,9})\b")
+# En anglais le symbole précède le mot : « the APC gene ». « gene » sans accent : le français n'est pas touché.
+_BEFORE_GENE_WORD = re.compile(r"\b([A-Za-z][A-Za-z0-9]{1,9})\s+[gG][eE]nes?\b")
 _GENE_LIKE = re.compile(r"^[A-Z][A-Z0-9]{1,9}$")
 
 
@@ -99,10 +101,11 @@ def extract_identifiers(question: str) -> Identifiers:
     tokens = sorted([(match.start(), match.group()) for match in _TOKEN.finditer(rest)]
                     + [(match.start(1), match.group(1)) for match in coding if match.group(1)])
     genes = _unique(_PANEL[token.upper()] for _, token in tokens if token.upper() in _PANEL)
-    # Hors panel : majuscules avec chiffre (MLH1), majuscules après « gène » (APC), ou gène d'un transcrit.
+    # Hors panel : majuscules avec chiffre (MLH1), majuscules à côté de « gène » / « gene » (APC), ou gène d'un transcrit.
     suspects = [token for token in _TOKEN.findall(rest)
                 if _GENE_LIKE.match(token) and any(ch.isdigit() for ch in token)]
-    suspects += [token for token in _AFTER_GENE_WORD.findall(rest) if _GENE_LIKE.match(token)]
+    suspects += [token for pattern in (_AFTER_GENE_WORD, _BEFORE_GENE_WORD)
+                 for token in pattern.findall(rest) if _GENE_LIKE.match(token)]
     suspects += [match.group(1) for match in coding if match.group(1)]
     out_of_panel = _unique(token for token in suspects if token.upper() not in _PANEL)
     return Identifiers(rs=rs, hgvs_c=hgvs_c, hgvs_p=hgvs_p, genes=genes, out_of_panel=out_of_panel)
