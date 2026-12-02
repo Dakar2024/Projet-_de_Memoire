@@ -273,11 +273,20 @@ def check_complete_field(full_profiles: set[str], configured: set[str], runs_dir
 
 def cmd_verite_terrain(args) -> None:
     """Calcule les documents pertinents de chaque question depuis le Gold."""
+    relevant, gold_sha = ground_truth(_load_questions())
+    OUT.mkdir(parents=True, exist_ok=True)
+    manifest = {"questions_sha256": _sha256(QUESTIONS_PATH), "gold_doc_ids_sha256": gold_sha}
+    (OUT / "verite_terrain.json").write_text(json.dumps({"manifest": manifest, "relevant": relevant}),
+                                             encoding="utf-8")
+    print(f"vérité terrain : {len(relevant)} questions")
+
+
+def ground_truth(questions: list[dict]) -> tuple[dict[str, list[str]], str]:
+    """Renvoie les documents pertinents par question (lus dans le Gold via MinIO) et l'empreinte du Gold."""
     from RAG.experiments.comparaison_embeddings import _all_documents, _diseases_by_doc, _relevance
     from RAG.src.retrieval.identifiers import extract_identifiers
     from RAG.src.retrieval.retriever import doc_ids_sha256
 
-    questions = _load_questions()
     documents, diseases = _all_documents(), _diseases_by_doc()
     doc_ids = documents["doc_id"].to_list()
     relevant: dict[str, list[str]] = {}
@@ -297,12 +306,7 @@ def cmd_verite_terrain(args) -> None:
             relevant[q["id"]] = [doc_ids[i] for i in np.flatnonzero(mask)]
         else:
             relevant[q["id"]] = []
-    OUT.mkdir(parents=True, exist_ok=True)
-    manifest = {"questions_sha256": _sha256(QUESTIONS_PATH),
-                "gold_doc_ids_sha256": doc_ids_sha256(doc_ids)}
-    (OUT / "verite_terrain.json").write_text(json.dumps({"manifest": manifest, "relevant": relevant}),
-                                             encoding="utf-8")
-    print(f"vérité terrain : {len(relevant)} questions")
+    return relevant, doc_ids_sha256(doc_ids)
 
 
 def cmd_mesurer(args) -> None:

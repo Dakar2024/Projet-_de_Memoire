@@ -53,6 +53,17 @@ disponible mais le mémoire le présente comme moins performant, avec l'écart m
 | Contrôles : jeu de règles français identique, jeu anglais ajouté | verdicts identiques sur les 329 réponses françaises de E3a (ancien et nouveau module comparés). Les règles anglaises rejettent dans le doute (négation, atténuation, passé, « VUS »…) |
 | Détection par mots-outils | 238 questions des YAML classées sans erreur (179 françaises, 59 anglaises de E1) |
 
+## 6. Préparation de la mesure (02/12/2026, avant la ré-indexation)
+
+| Décision | Pourquoi |
+|---|---|
+| Jeu anglais `questions_recherche_en.yaml` : partie 1 = questions d'origine de E1, parties 2 et 3 traduites | la partie 1 française est la traduction de E1 (validée le 04/10) : reprendre l'original évite une seconde traduction. Seul le texte change, contrôlé par un test et par `verite-terrain` |
+| Correction : « the APC gene » signalé hors panel comme « le gène APC » | trouvée en comparant les identifiants extraits FR/EN ; aucune des 268 questions versionnées ne change, sauf P3-04 anglaise |
+| F1 = empreinte du verdict hors périmètre et des identifiants extraits des 238 questions, comparée à celle du code de `9239e55` | les contrôles des réponses françaises sont déjà prouvés identiques (329/329, §5) ; l'empreinte est identique au 02/12/2026 |
+| F2 : référence 0,815 (gpt-oss-20b, `reference/mesure_recherche_e2a.md` §3) | score arrondi publié ; seuil 0,805 |
+| E3 mesurée sur les réponses aux 89 questions dans chaque langue (178 générations Groq, gratuites) | vérifie aussi que le français reste en français |
+| Script séparé `RAG/experiments/mesure_bilingue.py`, sorties dans `data/experiments/bilingue` | la campagne E2a et sa vérité terrain du 20/11 ne sont pas touchées |
+
 Risque connu, à observer à la mesure : la ligne RefSeq ajoutée aux fiches peut amener le modèle à parler
 d'une « ancienne version » du transcrit dans une phrase qui donne aussi la signification ; les
 contrôles (« ancien », « obsolete », « outdated ») retiendraient alors la réponse (statut `unverifiable`).

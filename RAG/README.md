@@ -584,7 +584,7 @@ curl -s -H "X-API-Key: $RAG_API_KEY" -H 'Content-Type: application/json' \
 
 La réponse contient `status`, `language`, `answer`, `sources`, `disclaimer`, `request_id`, et les
 durées par étape. Chaque source porte `clinvar_url` et, pour une fiche variant, `refseq_url` (page
-`nuccore` du transcrit RefSeq, version courante).
+`nuccore` du transcrit RefSeq, version courante). Elle ne contient jamais de clé.
 
 **Langue (depuis le 01/12/2026, `reference/regle_mesure_bilingue.md`).** La langue de la réponse est
 celle de la question, détectée par le code d'après ses mots-outils (`RAG/src/generation/language.py`,
@@ -593,7 +593,23 @@ sans LLM) ; à défaut, celle de l'interface (`lang`), puis le français. En ang
 appliquent des règles anglaises (négation, atténuation, passé, qualificatifs hors table). Le prompt
 français et les contrôles français sont inchangés : même empreinte qu'en `generation-v6`, et mêmes
 verdicts sur les 329 réponses françaises de E3a (comparaison ancien/nouveau module). Le prompt
-d'analyse reste `analysis-v1`, qui accepte déjà une question anglaise. Elle ne contient jamais de clé. Erreurs (corps fixe `{"error", "message", "request_id"}`) :
+d'analyse reste `analysis-v1`, qui accepte déjà une question anglaise.
+
+**Mesure bilingue, après la ré-indexation du 10/12/2026** (`RAG/experiments/mesure_bilingue.py`, sorties
+dans `data/experiments/bilingue`). Jeu anglais : `questions_recherche_en.yaml`, mêmes id et même vérité
+terrain que le français (partie 1 : questions d'origine de E1 ; parties 2 et 3 : traduites le 02/12/2026).
+
+```bash
+# 1. Vérité terrain, sur l'hôte, avec les variables de la mesure E2a (§8.5, étape 1)
+venv/bin/python -m RAG.experiments.mesure_bilingue verite-terrain
+# 2. Recherche puis réponses, dans rag-search (Groq, offre gratuite ; repondre est reprenable)
+B="docker compose --env-file .env --profile outils run --rm rag-search -m RAG.experiments.mesure_bilingue"
+for L in fr en; do $B mesurer --langue $L && $B repondre --langue $L; done
+# 3. Règle F1, F2, E1, E2, E3 (reference/regle_mesure_bilingue.md)
+venv/bin/python -m RAG.experiments.mesure_bilingue evaluer
+```
+
+Erreurs de l'API (corps fixe `{"error", "message", "request_id"}`) :
 
 | Code | `error` | Cause |
 |---|---|---|

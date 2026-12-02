@@ -57,15 +57,27 @@ def test_an_undecided_question_follows_the_interface_then_french():
 
 
 def test_every_versioned_french_question_is_detected_as_french():
-    paths = [p for p in sorted(glob.glob("RAG/experiments/questions_*.yaml")) if "embeddings" not in p]
+    paths = [p for p in sorted(glob.glob("RAG/experiments/questions_*.yaml"))
+             if "embeddings" not in p and not p.endswith("_en.yaml")]
     questions = [q for path in paths for q in _questions(path)]
     assert len(questions) == 179
     assert {detect_language(q) for q in questions} == {"fr"}
 
 
-def test_every_english_question_of_e1_is_detected_as_english():
-    questions = _questions("RAG/experiments/questions_embeddings.yaml")
-    assert {detect_language(q) for q in questions} == {"en"}
+@pytest.mark.parametrize("path", ["RAG/experiments/questions_embeddings.yaml",
+                                  "RAG/experiments/questions_recherche_en.yaml"])
+def test_every_english_question_is_detected_as_english(path):
+    assert {detect_language(q) for q in _questions(path)} == {"en"}
+
+
+def test_the_english_e2a_set_only_changes_the_question_text():
+    # La vérité terrain ne dépend que des documents : tout champ autre que `question` reste celui du français.
+    def load(path):
+        return yaml.safe_load(open(path, encoding="utf-8"))
+
+    french, english = load("RAG/experiments/questions_recherche.yaml"), load("RAG/experiments/questions_recherche_en.yaml")
+    assert len(english) == 89
+    assert [{**q, "question": None} for q in english] == [{**q, "question": None} for q in french]
 
 
 # --- Contrôles en anglais ---------------------------------------------------------------------

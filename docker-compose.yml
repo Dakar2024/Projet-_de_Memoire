@@ -681,6 +681,7 @@ services:
       - ./data/experiments/e2a-groq:/opt/projet/data/experiments/e2a-groq
       - ./data/experiments/e2b-recette:/opt/projet/data/experiments/e2b-recette
       - ./data/experiments/e3a-groq:/opt/projet/data/experiments/e3a-groq
+      - ./data/experiments/bilingue:/opt/projet/data/experiments/bilingue
     entrypoint: ["python"]
     deploy:
       resources:
