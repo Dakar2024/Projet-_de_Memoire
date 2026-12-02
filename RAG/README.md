@@ -871,7 +871,8 @@ H juger --rejuger-echantillon
 PYTHONPATH=src:. venv/bin/python -m RAG.experiments.evaluation_generation evaluer
 ```
 
-Résultats du 01/12/2026 (mode indicatif, juge non validé) : `reference/resultats_e3a.md`.
+Résultats du 01/12/2026 (mode indicatif, juge non validé) : `reference/resultats_e3a.md`. Un contrôle humain
+sur 10 réponses (02/12/2026, §4.3 du rapport) trouve le juge trop indulgent : kappa de fidélité 0,24.
 
 Toutes les commandes reprennent là où elles se sont arrêtées (caches et écritures atomiques).
 `tirer` a servi une seule fois à produire `questions_evaluation_e3a.yaml` et refuse d'écraser un

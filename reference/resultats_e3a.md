@@ -3,7 +3,8 @@
 > Mesure terminée le 2026-12-01. **Juge non validé** : l'annotation humaine en aveugle prévue par le
 > protocole (spec E3a §7, `RAG/experiments/evaluation_e3a.yaml`) n'a pas été faite. Les scores du juge sont
 > donc **indicatifs** et la règle de choix fixée d'avance **n'est pas appliquée** : aucun modèle de génération
-> n'est désigné officiellement. Sorties : `data/experiments/e3a-groq/evaluation.json` (non versionné).
+> n'est désigné officiellement. Un contrôle humain sur 10 réponses (02/12/2026, §4.3) indique que le juge est
+> **trop indulgent**. Sorties : `data/experiments/e3a-groq/evaluation.json` (non versionné).
 
 ## 1. Ce qui a été fait
 
@@ -13,7 +14,7 @@
 | Recherche figée | 70 recherches ; les 70 questions appellent le LLM (aucun message fixe) |
 | Générations | 330/330 : 3 candidats × (70 questions au passage 1 + 20 reprises aux passages 2 et 3), Groq, 0 $ |
 | Jugements | 330/330 par `gemini-3.5-flash-lite` (offre gratuite), 0 $ ; plus 40 rejugements de l'échantillon |
-| Annotation humaine | **non faite** (voir §4) |
+| Annotation humaine | validation à 40 **non faite** ; contrôle ponctuel sur 10 réponses le 02/12/2026 (§4.3) |
 | Évaluation | `evaluer --indicatif` (mode ajouté le 01/12/2026 : refuse toujours une série incomplète ou divergente) |
 
 Le corpus est celui d'avant l'ajout de RefSeq au RAG, et les questions sont en français seulement
@@ -85,7 +86,38 @@ mais sa provenance (`annotation_papier/provenance_annotation_e3a.json`) montre q
 non retouché. Elle n'a donc pas été importée comme annotation humaine. L'utilisateur a choisi de conclure en mode
 indicatif plutôt que de refaire l'annotation sur une fiche vierge.
 
-### 4.3 Accord entre deux LLM (complément, pas une validation)
+### 4.3 Contrôle humain ponctuel sur 10 réponses (02/12/2026)
+
+L'utilisateur a annoté à la main, en aveugle (ni modèle ni note du juge affichés), les **10 premières réponses
+de l'échantillon** : son ordre a été tiré au hasard à sa création, et la règle « les 10 premières » a été fixée
+avant de lire les réponses. Fiche : `annotation_papier/fiche_humaine_10.txt` ; calcul :
+`data/experiments/e3a-groq/controle_humain_10.json`. Ce n'est pas la validation à 40 du protocole et elle
+n'est pas enregistrée comme telle.
+
+| Mesure | Valeur |
+|---|---|
+| Accord brut de fidélité (affirmations) | 38/52 |
+| Kappa de fidélité | **0,24** (IC 95 % par grappes : 0,00 à 0,77) |
+| Kappa de fidélité sans la réponse 5 | 0,61 (38/42) |
+| Part d'affirmations soutenues | juge **0,88**, humain **0,69** |
+| Pertinence | juge : 2 aux 10 réponses ; humain : 2 (×4), 1 (×5), 0 (×1) ; kappa pondéré 0 (le juge ne varie pas) |
+| Affirmations signalées mal découpées / réponses avec oubli | 15 / 3 |
+
+**Lecture.** L'écart vient surtout d'une réponse (question M sur CDH1 et les tumeurs de l'estomac) : le modèle
+présente dix variants comme associés à la « condition Stomach cancer », alors que ce terme n'apparaît que
+dans les phénotypes HPO liés (*Related phenotypes*), pas dans les maladies associées au variant
+(*Associated conditions*). Le juge a accepté les dix affirmations ; l'annotateur humain les a refusées.
+Le juge laisse donc passer une confusion de sens entre phénotype lié et maladie associée, et il note la
+pertinence sans nuance.
+
+Conséquences, à titre indicatif (10 réponses, une réponse pèse lourd) :
+
+- les fidélités du §2 sont **probablement surestimées** ; l'écart entre candidats n'est pas remis en cause par ce
+  contrôle, qui ne compare pas les modèles ;
+- le juge ne serait pas validé s'il fallait appliquer le seuil de kappa (0,6) à ces 10 réponses ;
+- piste d'amélioration : distinguer dans les fiches et le prompt « maladies associées » et « phénotypes liés ».
+
+### 4.4 Accord entre deux LLM (complément, pas une validation)
 
 La fiche entièrement remplie par Claude a été comparée au juge Gemini
 (`data/experiments/e3a-groq/accord_gemini_claude.json`) :
@@ -105,6 +137,7 @@ très large vient du petit nombre de réponses (40) et du regroupement par répo
 ## 5. Écarts au protocole et limites
 
 1. **Juge non validé** (§4) : c'est la limite principale. Les scores sont indicatifs et aucune désignation n'est officielle.
+   Le contrôle humain sur 10 réponses (§4.3) le trouve trop indulgent.
 2. **Changement de juge** le 22/11/2026 : `gemini-3.8-flash` (20 requêtes/jour gratuites) remplacé par
    `gemini-3.5-flash-lite`, avant tout jugement retenu (les 330 jugements sont tous du même juge).
 3. **Empreinte des réglages** : depuis le 30/11/2026, elle exclut le juge. Les manifestes existants ont été migrés
@@ -116,5 +149,6 @@ très large vient du petit nombre de réponses (40) et du regroupement par répo
 ## 6. Ce qui permettrait de conclure officiellement
 
 Annoter les 40 réponses à la main sur une fiche vierge (`annotation_papier/`, outil dans le dossier de
-travail de l'utilisateur), puis lancer `evaluer` sans `--indicatif`. Le rejugement et tout le reste
+travail de l'utilisateur ; la page interactive du §4.3 peut servir pour les 30 restantes), puis lancer
+`evaluer` sans `--indicatif`. Le rejugement et tout le reste
 sont déjà faits : seule l'annotation manque.
