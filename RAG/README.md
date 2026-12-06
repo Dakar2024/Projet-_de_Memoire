@@ -361,7 +361,7 @@ Spec : `docs/superpowers/specs/2026-10-08-sous-projet-e2b-generation-api-design.
 §10). L'API prend une question en français ou en anglais (depuis le 01/12/2026, §9.5) et renvoie une
 réponse **vérifiée**, dans la langue de la question : le texte du LLM
 n'est montré que s'il passe des contrôles faits par le code. Le modèle de génération est
-**provisoire** (§9.3) ; le choix officiel relève de la mesure E2a puis de RAGAS en E3.
+`groq-gpt-oss-120b`, choisi par la mesure E3a le 06/12/2026 (§9.3, §10).
 
 ### 9.1 Architecture
 
@@ -540,13 +540,14 @@ Un LLM injoignable ou hors quota, une sortie hors schéma ou une génération co
 jetons ne produisent pas de statut : l'API répond 503 (§9.5). La recette (§9.10) enregistre ce cas
 sous le nom `generation_unavailable`.
 
-### 9.3 Profils LLM provisoires
+### 9.3 Profils LLM
 
 `RAG/config.yaml`, section `llm` :
 
 - `analysis_profile` vaut `groq-gpt-oss-20b`, choisi par la mesure officielle de E2a le 20/11/2026.
-  `generation_profile` vaut encore `essai-groq-gpt-oss-120b`, **provisoire** jusqu'à E3a. API Groq,
-  offre gratuite, zéro rétention à activer dans *Data Controls*.
+  `generation_profile` vaut `groq-gpt-oss-120b`, choisi par la mesure officielle de E3a le 06/12/2026 sur la
+  fidélité humaine (`reference/resultats_e3a.md` §2.1). API Groq, offre gratuite, zéro rétention à activer
+  dans *Data Controls*.
 - Chaque réponse porte le modèle, le fournisseur et le coût réellement observés.
 - Le quota gratuit de Groq est quotidien : la recette (§9.10) est reprenable sur plusieurs jours.
 
@@ -887,8 +888,9 @@ H juger --rejuger-echantillon
 PYTHONPATH=src:. venv/bin/python -m RAG.experiments.evaluation_generation evaluer
 ```
 
-Résultats du 01/12/2026 (mode indicatif, juge non validé) : `reference/resultats_e3a.md`. Un contrôle humain
-sur 10 réponses (02/12/2026, §4.3 du rapport) trouve le juge trop indulgent : kappa de fidélité 0,24.
+Résultats : `reference/resultats_e3a.md`. Annotation humaine des 40 réponses le 06/12/2026 : kappa de fidélité
+0,28 < 0,6, le juge n'est pas validé ; décision sur la fidélité humaine, comme prévu d'avance :
+**`groq-gpt-oss-120b`**, seul candidat à passer tous les seuils.
 
 Toutes les commandes reprennent là où elles se sont arrêtées (caches et écritures atomiques).
 `tirer` a servi une seule fois à produire `questions_evaluation_e3a.yaml` et refuse d'écraser un

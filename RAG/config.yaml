@@ -26,8 +26,9 @@ search:
 llm:
   # Choisi par la mesure officielle de E2a le 20/11/2026 (reference/mesure_recherche_e2a.md).
   analysis_profile: groq-gpt-oss-20b
-  # PROVISOIRE : modèle de génération choisi par la mesure de E3a.
-  generation_profile: essai-groq-gpt-oss-120b
+  # Choisi par la mesure officielle de E3a le 06/12/2026, sur la fidélité humaine (juge non validé ;
+  # reference/resultats_e3a.md). Même modèle que le profil d'essai servi jusque-là.
+  generation_profile: groq-gpt-oss-120b
   # Réponse JSON (texte ≤ 4 000 caractères + citations) et réflexion interne comprises.
   generation_max_tokens: 3000
   request_timeout_s: 60

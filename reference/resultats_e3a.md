@@ -1,10 +1,11 @@
-# Résultats E3a — Évaluation de la génération (mode indicatif)
+# Résultats E3a — Évaluation de la génération
 
-> Mesure terminée le 2026-12-01. **Juge non validé** : l'annotation humaine en aveugle prévue par le
-> protocole (spec E3a §7, `RAG/experiments/evaluation_e3a.yaml`) n'a pas été faite. Les scores du juge sont
-> donc **indicatifs** et la règle de choix fixée d'avance **n'est pas appliquée** : aucun modèle de génération
-> n'est désigné officiellement. Un contrôle humain sur 10 réponses (02/12/2026, §4.3) indique que le juge est
-> **trop indulgent**. Sorties : `data/experiments/e3a-groq/evaluation.json` (non versionné).
+> **Décision du 06/12/2026 : `groq-gpt-oss-120b` est le modèle de génération officiel**, validé par
+> l'utilisateur. Les 40 réponses de l'échantillon ont été annotées à la main, en aveugle (02/12 et 06/12/2026).
+> L'accord avec le juge Gemini est insuffisant (kappa de fidélité 0,28 < 0,6) : comme prévu d'avance
+> (spec E3a §8.3), les scores du juge restent **indicatifs** et la décision repose sur la **fidélité humaine**
+> (§2.1). Sorties : `data/experiments/e3a-groq/evaluation.json` (non versionné) ; le résultat indicatif du
+> 01/12 est gardé dans `evaluation_indicative_2026-12-01.json`.
 
 ## 1. Ce qui a été fait
 
@@ -14,13 +15,13 @@
 | Recherche figée | 70 recherches ; les 70 questions appellent le LLM (aucun message fixe) |
 | Générations | 330/330 : 3 candidats × (70 questions au passage 1 + 20 reprises aux passages 2 et 3), Groq, 0 $ |
 | Jugements | 330/330 par `gemini-3.5-flash-lite` (offre gratuite), 0 $ ; plus 40 rejugements de l'échantillon |
-| Annotation humaine | validation à 40 **non faite** ; contrôle ponctuel sur 10 réponses le 02/12/2026 (§4.3) |
-| Évaluation | `evaluer --indicatif` (mode ajouté le 01/12/2026 : refuse toujours une série incomplète ou divergente) |
+| Annotation humaine | 40/40 réponses, en aveugle : 1 à 10 le 02/12, 11 à 40 le 06/12/2026 (§4.2) |
+| Évaluation | `evaluer` sans `--indicatif`, le 06/12/2026 (refuse toute série incomplète ou divergente) |
 
 Le corpus est celui d'avant l'ajout de RefSeq au RAG, et les questions sont en français seulement
 (`ecart-refseq`, `rag-bilingue-fr-en` : chantiers prévus après E3a).
 
-## 2. Résultats par candidat (indicatifs)
+## 2. Résultats par candidat (scores du juge : indicatifs)
 
 | Mesure | `groq-gpt-oss-120b` | `groq-qwen3.8-27b` | `groq-gpt-oss-20b` | Seuil (règle) |
 |---|---|---|---|---|
@@ -42,17 +43,32 @@ Statuts des 70 réponses brutes :
 | unverifiable | 3 | 6 | 6 |
 | out_of_scope | 0 | 7 | 0 |
 
-**Lecture, à titre indicatif seulement.** Si le juge avait été validé, les seuils fixés d'avance
-élimineraient `groq-qwen3.8-27b` (abstention à tort 11,4 % > 10 %) et `groq-gpt-oss-20b` (fidélité
-0,896 < 0,90), et retiendraient `groq-gpt-oss-120b`. Deux réserves :
+Le taux de rejet et l'abstention à tort sont calculés par le code (contrôles et vérité terrain par règles) :
+ils ne dépendent pas du juge. Qwen est le plus prudent : il s'abstient ou répond en partie plus souvent, ce qui
+protège sa fidélité au prix de réponses utiles.
 
-- l'élimination de `gpt-oss-20b` se joue à 0,004 du seuil, un écart du même ordre que l'imprécision d'une
-  moyenne sur 55 réponses ;
-- Qwen est le plus fidèle mais aussi le plus prudent : il s'abstient ou répond en partie plus souvent, ce
-  qui protège la fidélité au prix de réponses utiles.
+### 2.1 Décision sur la fidélité humaine (06/12/2026)
 
-Le profil de génération en service (`RAG/config.yaml`, `generation_profile: essai-groq-gpt-oss-120b`) reste
-**provisoire** ; cette mesure ne suffit pas à le rendre officiel.
+Règle appliquée (spec E3a §8, fixée le 14/10/2026) : mêmes seuils d'élimination, la fidélité étant celle de
+l'annotation humaine, puisque le juge n'est pas validé (§8.3).
+
+| Candidat | Fidélité humaine (IC 95 %) | Réponses annotées | Abstention à tort | Taux de rejet | Verdict |
+|---|---|---|---|---|---|
+| **`groq-gpt-oss-120b`** | **0,918** (0,825 à 1,000) | 14 | 2,9 % | 4,3 % | **retenu** |
+| `groq-qwen3.8-27b` | 0,991 (0,974 à 1,000) | 13 | **11,4 %** | 8,6 % | éliminé (abstention à tort > 10 %) |
+| `groq-gpt-oss-20b` | **0,877** (0,692 à 1,000) | 13 | 4,3 % | 8,6 % | éliminé (fidélité < 0,90) |
+
+Seul `groq-gpt-oss-120b` passe tous les seuils : il est retenu, sans classement à faire. Il était déjà en
+service ; `RAG/config.yaml` pointe désormais sur le profil officiel `groq-gpt-oss-120b` (même modèle que le
+profil d'essai utilisé jusque-là ; l'empreinte de configuration des mesures est inchangée).
+
+Réserves :
+
+- la fidélité humaine repose sur 13 ou 14 réponses par candidat : les intervalles sont larges, et la borne basse
+  de 120b (0,825) passe sous 0,90 ;
+- l'élimination de 20b se joue sur 13 réponses ; celle de Qwen ne dépend ni du juge ni de l'annotation ;
+- le juge et l'humain donnent le même verdict (élimination de Qwen et de 20b, choix de 120b) : la décision ne
+  dépend pas de la source de la fidélité.
 
 ## 3. Recherche (vérité terrain par règles, sans LLM)
 
@@ -104,15 +120,40 @@ Les 40 réponses de l'échantillon ont été jugées deux fois, hors cache :
 
 Le juge est stable sur la fidélité ; sa note de pertinence l'est moins.
 
-### 4.2 Pourquoi pas de validation humaine
+### 4.2 Validation par l'annotation humaine des 40 réponses (06/12/2026)
 
-L'annotation humaine en aveugle des 40 réponses n'a pas été faite. Une fiche a été remplie le 01/12/2026,
-mais sa provenance (`annotation_papier/provenance_annotation_e3a.json`) montre que 81 % des verdicts,
-37 réponses « oubliée » sur 40 et 39 pertinences sur 40 venaient d'un pré-remplissage par un LLM (Claude)
-non retouché. Elle n'a donc pas été importée comme annotation humaine. L'utilisateur a choisi de conclure en mode
-indicatif plutôt que de refaire l'annotation sur une fiche vierge.
+L'utilisateur a annoté les 40 réponses sur des pages locales qui n'affichent ni le modèle ni la note du juge :
+réponses 1 à 10 le 02/12 (§4.3), 11 à 40 le 06/12/2026 par groupes de 5. Les 7 fiches, contrôlées une à une
+sans comparaison au juge pendant l'annotation, ont été assemblées sans modification
+(`annotation_papier/fiche_humaine_40.txt`) puis importées par l'outil d'annotation.
 
-### 4.3 Contrôle humain ponctuel sur 10 réponses (02/12/2026)
+| Mesure | Valeur | Seuil |
+|---|---|---|
+| Accord brut de fidélité | 203/224 affirmations (90,6 %) | — |
+| Kappa de fidélité | **0,28** (IC 95 % par grappes : −0,04 à 0,66) | 0,6 |
+| Kappa de fidélité sans la réponse 5 (CDH1, §4.3) | 0,45 | — |
+| Désaccords | juge « soutenue » / humain « non » : 15 ; l'inverse : 6 | — |
+| Part d'affirmations soutenues | juge 0,95, humain 0,91 | — |
+| Kappa pondéré de pertinence | **0,01** | 0,6 |
+| Pertinence | juge : 2 à 39 réponses sur 40 ; humain : 2 (×6), 1 (×33), 0 (×1) | — |
+| Affirmations mal découpées / réponses avec oubli | 20 / 4 | — |
+
+**Lecture.**
+
+- **Le juge n'est pas validé.** L'accord brut est élevé (90,6 %), mais le kappa corrige l'accord dû au hasard :
+  quand presque toutes les affirmations sont soutenues, deux annotateurs s'accordent souvent par hasard, et
+  ce sont les rares affirmations non soutenues qui comptent. Là, le juge en laisse passer plus de deux fois plus
+  que l'humain (15 contre 6).
+- **Le juge note la pertinence sans nuance** (2 presque partout), alors que l'humain juge la plupart des
+  réponses partielles : les deux ne lisent pas « traite la question » de la même façon.
+- **Réserve sur l'aveugle.** Le 01/12, l'utilisateur avait vu une fiche pré-remplie par un LLM (§4.4) qui
+  couvrait aussi ces réponses ; il a annoté sans la rouvrir.
+
+Une fiche remplie le 01/12/2026 n'avait pas été importée : sa provenance
+(`annotation_papier/provenance_annotation_e3a.json`) montrait que 81 % des verdicts venaient d'un
+pré-remplissage par un LLM (Claude) non retouché.
+
+### 4.3 Contrôle humain ponctuel sur 10 réponses (02/12/2026, inclus dans les 40)
 
 L'utilisateur a annoté à la main, en aveugle (ni modèle ni note du juge affichés), les **10 premières réponses
 de l'échantillon** : son ordre a été tiré au hasard à sa création, et la règle « les 10 premières » a été fixée
@@ -162,8 +203,8 @@ très large vient du petit nombre de réponses (40) et du regroupement par répo
 
 ## 5. Écarts au protocole et limites
 
-1. **Juge non validé** (§4) : c'est la limite principale. Les scores sont indicatifs et aucune désignation n'est officielle.
-   Le contrôle humain sur 10 réponses (§4.3) le trouve trop indulgent.
+1. **Juge non validé** (§4.2, kappa 0,28) : c'est la limite principale. Les scores du juge sont indicatifs ;
+   la décision repose sur la fidélité humaine, mesurée sur 13 ou 14 réponses par candidat (§2.1).
 2. **Changement de juge** le 22/11/2026 : `gemini-3.8-flash` (20 requêtes/jour gratuites) remplacé par
    `gemini-3.5-flash-lite`, avant tout jugement retenu (les 330 jugements sont tous du même juge).
 3. **Empreinte des réglages** : depuis le 30/11/2026, elle exclut le juge. Les manifestes existants ont été migrés
@@ -173,9 +214,9 @@ très large vient du petit nombre de réponses (40) et du regroupement par répo
 5. Questions en français seulement ; corpus sans RefSeq.
 6. Rappel faible des questions S (§3.1) : maladie absente ou noyée dans le texte des fiches.
 
-## 6. Ce qui permettrait de conclure officiellement
+## 6. Pistes après la soutenance
 
-Annoter les 40 réponses à la main sur une fiche vierge (`annotation_papier/`, outil dans le dossier de
-travail de l'utilisateur ; la page interactive du §4.3 peut servir pour les 30 restantes), puis lancer
-`evaluer` sans `--indicatif`. Le rejugement et tout le reste
-sont déjà faits : seule l'annotation manque.
+- Resserrer les intervalles de fidélité humaine en annotant plus de réponses (mêmes pages, même outil).
+- Améliorer le juge avant de s'y fier : définition de la pertinence plus précise dans son prompt, et
+  distinction explicite entre maladies associées et phénotypes liés (§4.3).
+- Rappel des questions S : requête structurée (§3.1).

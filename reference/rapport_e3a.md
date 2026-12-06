@@ -16,7 +16,7 @@
 | Jeu de questions | **relu et validé tel quel par l'utilisateur** le 14/10, figé |
 | Base de la branche | rebasée le 14/10 sur `rag/e2b-correctifs` (5 correctifs post-recette des contrôles de E2b) : E3a mesurera les modèles avec les contrôles corrigés |
 | Mesure réelle | **pas encore lancée** : elle attend la mesure officielle de E2a et la fin de la recette E2b (plus les crédits OpenRouter : §1.1) |
-| Mesure réelle (mise à jour du 01/12/2026) | **faite en mode indicatif** : 330 générations et jugements, juge non validé faute d'annotation humaine ; un contrôle humain sur 10 réponses (02/12) le trouve trop indulgent ; résultats et limites dans `reference/resultats_e3a.md` |
+| Mesure réelle (mise à jour du 06/12/2026) | **faite** : 330 générations et jugements, 40 réponses annotées à la main ; juge non validé (kappa 0,28), décision sur la fidélité humaine : **`groq-gpt-oss-120b`** ; résultats et limites dans `reference/resultats_e3a.md` |
 
 Rien n'a été envoyé à OpenRouter : aucun appel payant n'a été fait. Le code de E2b, gelé à 751fae3
 pour la recette, n'a pas été touché. Le travail est fait dans une copie de travail séparée
