@@ -18,37 +18,37 @@
   --brand-dark: #2dd4bf;
   --brand-dark-ink: #04201d;
 
-  --background: #f6f8f8;
-  --foreground: #0d1a1b;
+  --background: #f7f8fa;
+  --foreground: #14161b;
   --card: #ffffff;
-  --card-foreground: #0d1a1b;
+  --card-foreground: #14161b;
   --popover: #ffffff;
-  --popover-foreground: #0d1a1b;
+  --popover-foreground: #14161b;
   --primary: var(--brand-light);
   --primary-foreground: #ffffff;
-  --secondary: #eef2f2;
-  --secondary-foreground: #0d1a1b;
-  --muted: #eef2f2;
-  --muted-foreground: #4f6164;
-  --faint: #7e8f91;
-  --accent: #eef2f2;
-  --accent-foreground: #0d1a1b;
+  --secondary: #eff1f5;
+  --secondary-foreground: #14161b;
+  --muted: #eff1f5;
+  --muted-foreground: #565c6b;
+  --faint: #6b7280;
+  --accent: #eff1f5;
+  --accent-foreground: #14161b;
   --destructive: #b42318;
   --destructive-foreground: #b42318;
   --success: #0f7a4e;
   --warning: #b54708;
-  --border: #dde5e5;
-  --input: #dde5e5;
+  --border: #e3e7ee;
+  --input: #e3e7ee;
   --ring: var(--primary);
   --radius: 0.75rem;
 
-  --sidebar: #f4f7f7;
-  --sidebar-foreground: #0d1a1b;
+  --sidebar: #f2f4f8;
+  --sidebar-foreground: #14161b;
   --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: var(--primary-foreground);
-  --sidebar-accent: #eef2f2;
-  --sidebar-accent-foreground: #0d1a1b;
-  --sidebar-border: #dde5e5;
+  --sidebar-accent: #eff1f5;
+  --sidebar-accent-foreground: #14161b;
+  --sidebar-border: #e3e7ee;
   --sidebar-ring: var(--primary);
 
   --sig-p: #b4380c;
@@ -60,37 +60,44 @@
   --sig-p-text: #b4380c;
   --sig-lb-text: #2f6fc0;
 
-  --elevated: 0 1px 2px rgb(13 26 27 / 0.05), 0 12px 32px rgb(13 26 27 / 0.07);
+  /* Admin chart series: fixed (never the accent, which can be graphite); validated as a pair for CVD. */
+  --chart-1: #0d9488;
+  --chart-2: #8b46c4;
+
+  --ambient-1: rgb(56 189 248 / 0.05);
+  --ambient-2: rgb(139 92 246 / 0.04);
+
+  --elevated: 0 1px 2px rgb(20 22 27 / 0.05), 0 12px 32px rgb(20 22 27 / 0.07);
 }
 
 .dark {
-  --background: #090e0f;
-  --foreground: #e6eeee;
-  --card: #101718;
-  --card-foreground: #e6eeee;
-  --popover: #121a1b;
-  --popover-foreground: #e6eeee;
+  --background: #090d16;
+  --foreground: #f3f4f6;
+  --card: #0f1521;
+  --card-foreground: #f3f4f6;
+  --popover: #121827;
+  --popover-foreground: #f3f4f6;
   --primary: var(--brand-dark);
   --primary-foreground: var(--brand-dark-ink);
-  --secondary: #162022;
-  --secondary-foreground: #e6eeee;
-  --muted: #162022;
-  --muted-foreground: #9aaaac;
-  --faint: #6f8082;
-  --accent: #1a2426;
-  --accent-foreground: #e6eeee;
+  --secondary: #1a2132;
+  --secondary-foreground: #f3f4f6;
+  --muted: #1a2132;
+  --muted-foreground: #a3a9b6;
+  --faint: #7d8596;
+  --accent: #1a2132;
+  --accent-foreground: #f3f4f6;
   --destructive: #f97066;
   --destructive-foreground: #f97066;
   --success: #47cd89;
   --warning: #fdb022;
-  --border: #223033;
-  --input: #223033;
+  --border: #1e2433;
+  --input: #1e2433;
 
-  --sidebar: #0f1617;
-  --sidebar-foreground: #e6eeee;
-  --sidebar-accent: #1a2426;
-  --sidebar-accent-foreground: #e6eeee;
-  --sidebar-border: #223033;
+  --sidebar: #0b1019;
+  --sidebar-foreground: #f3f4f6;
+  --sidebar-accent: #1a2132;
+  --sidebar-accent-foreground: #f3f4f6;
+  --sidebar-border: #1e2433;
 
   --sig-p: #d9531c;
   --sig-lp: #e8a56a;
@@ -101,7 +108,13 @@
   --sig-p-text: #f2793f;
   --sig-lb-text: #8ec0f5;
 
-  --elevated: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 40px rgb(0 0 0 / 0.4);
+  --chart-1: #12a594;
+  --chart-2: #a066e8;
+
+  --ambient-1: rgb(56 189 248 / 0.07);
+  --ambient-2: rgb(139 92 246 / 0.06);
+
+  --elevated: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 40px rgb(0 0 0 / 0.45);
 }
 
 /* Accent palettes: a light step (AA on white) and a dark step with its own ink. */
@@ -178,6 +191,7 @@
   }
   html {
     scroll-behavior: smooth;
+    scroll-padding-top: 4.5rem;
   }
   body {
     @apply m-0 bg-background font-sans text-foreground antialiased;
@@ -187,6 +201,35 @@
   }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-primary;
+  }
+}
+
+/* ---------- Luna look: ambient background, brand button, scrollbars ---------- */
+
+@layer components {
+  .ambient-bg {
+    background-color: var(--background);
+    background-image:
+      radial-gradient(900px 420px at 85% -10%, var(--ambient-1), transparent 60%),
+      radial-gradient(700px 380px at 0% 0%, var(--ambient-2), transparent 60%);
+    background-attachment: fixed;
+  }
+
+  .btn-brand {
+    background: linear-gradient(135deg, color-mix(in oklab, var(--primary) 86%, white), var(--primary));
+    color: var(--primary-foreground);
+    box-shadow: 0 4px 14px -4px color-mix(in oklab, var(--primary) 65%, transparent);
+  }
+
+  .logo-glow {
+    filter: drop-shadow(0 0 22px color-mix(in oklab, var(--primary) 38%, transparent));
+  }
+}
+
+@layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--foreground) 22%, transparent) transparent;
   }
 }
 
@@ -475,4 +518,43 @@
   .auth-draw path {
     stroke-dashoffset: 0;
   }
+  .dna-rung .dna-a {
+    transform: translateX(-60px);
+  }
+  .dna-rung .dna-b {
+    transform: translateX(60px);
+  }
+  .dna-rung .dna-bar {
+    transform: scaleX(0.75);
+    opacity: 0.5;
+  }
+}
+
+@media (max-width: 767px) {
+  .dna-rung .dna-tip {
+    left: 50%;
+    right: auto;
+    top: -34px;
+    transform: translate(-50%, 4px);
+  }
+  .dna-float {
+    width: 16px;
+    height: 16px;
+  }
+  .dna-rung:hover .dna-tip,
+  .dna-rung[data-hot='true'] .dna-tip {
+    transform: translate(-50%, 0);
+  }
+}
+
+@media (max-width: 640px) {
+  .dna-float {
+    opacity: 0.12;
+  }
+}
+
+/* Conversation report (/report/…): A4 pages with margins, links kept clickable in the saved PDF. */
+@page {
+  size: A4;
+  margin: 16mm 14mm;
 }

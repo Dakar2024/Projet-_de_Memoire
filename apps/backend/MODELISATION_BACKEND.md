@@ -179,7 +179,8 @@ atomique (§ 4.3). On ne recompte pas `usage_events` à chaque question.
 (`admin_review|open_domains|invite_only`), `allowed_email_domains` (Array), `default_daily_quota`
 (20), `monthly_budget_usd` (50), `conversation_retention_days` (null = conservé jusqu'à suppression par
 l'utilisateur, décision du 23/10/2026),
-`admin_trace_visible` (bool), `banner_message`, `updated_by`, `updated_at`.
+`admin_trace_visible` (colonne historique, non exposée par les routes admin), `banner_message`,
+`updated_by`, `updated_at`.
 
 **`audit_log`** : `actor` FK, `action` (`user.approve`, `user.reject`, `user.suspend`,
 `user.role_change`, `settings.update`…), `target_type`, `target_id`, `details` (JSONB, sans
@@ -231,8 +232,9 @@ Règles :
   l'utilisateur (ou un cache Redis de quelques secondes) et refuse si `status != active` ou si
   `tv` ne correspond plus. Sans cela, un compte suspendu garde l'accès jusqu'à l'expiration du
   jeton (24 h dans le starter [vérifié, `ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24`]).
-- **Garde admin à créer** : le starter n'a que `auth_guard` [vérifié, `core/guards.py`]. Ajouter
-  `active_user_guard` et `admin_guard` (rôle `admin` lu en base, pas seulement dans le jeton).
+- **Gardes de rôle** : les routes d'administration exigent un compte `admin` actif ; les routes
+  Assistant et quota exigent un compte utilisateur actif. Le rôle est relu en base à chaque requête.
+  L'administrateur utilise l'espace `/admin` et ne peut pas appeler les routes Assistant.
 - **E-mails** (Huey) : vérification, « demande reçue » à l'admin, approbation, refus.
 
 ### 4.2 Poser une question — le flux complet
@@ -273,8 +275,8 @@ Règles :
    « Rendu » = la réservation est annulée : l'utilisateur ne paie pas une panne.
 7. **Enregistrement** dans une transaction : message `assistant`, `message_sources` (dans l'ordre
    des citations), `usage_events`, mise à jour de `conversations.updated_at`.
-8. **Réponse au navigateur** : DTO **sans la trace**, sauf rôle admin **et**
-   `admin_trace_visible`. Le coût n'est jamais montré à un utilisateur ordinaire.
+8. **Réponse au navigateur** : DTO sans trace interne. Les traces et coûts ne sont jamais exposés
+   dans l'espace Assistant.
 
 Les quatre statuts sont des **réponses**, pas des erreurs [vérifié :
 `STATUSES = ("answered", "partial", "not_in_sources", "out_of_scope")`]. Ils consomment le quota,
