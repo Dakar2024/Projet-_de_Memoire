@@ -1,7 +1,7 @@
 from litestar import Controller, get
 from litestar.di import NamedDependency, Provide
 
-from core.guards import active_user_guard, provide_current_user
+from core.guards import provide_current_user, regular_user_guard
 from features.app_settings.service import get_settings
 from features.assistant.schemas import UsageResponse
 from features.auth.tables import User
@@ -11,7 +11,7 @@ from features.usage.service import quota_of
 class UsageController(Controller):
     path = "/me/usage"
     tags = ["Me"]
-    guards = [active_user_guard]
+    guards = [regular_user_guard]
     dependencies = {"current_user": Provide(provide_current_user)}
 
     @get("/")
