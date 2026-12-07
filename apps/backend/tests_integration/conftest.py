@@ -174,36 +174,34 @@ def login(client: TestClient, email: str, password: str = PASSWORD, remember: bo
     return client.post("/api/auth/login", json={"email": email, "password": password, "remember": remember})
 
 
-FULL_NAME = "Awa Diop"
-
-
 def register(client: TestClient, email: str, password: str = PASSWORD):
     return client.post(
         "/api/auth/register",
-        json={
-            "fullName": FULL_NAME,
-            "email": email,
-            "password": password,
-            "termsAccepted": True,
-            "noPatientDataPledge": True,
-        },
+        json={"email": email, "password": password, "termsAccepted": True, "noPatientDataPledge": True},
     )
 
 
-def verify(client: TestClient, mailer: RecordingMailer, email: str):
+def activate(client: TestClient, mailer: RecordingMailer, email: str):
+    """Click the link of the last approval e-mail received by `email`."""
     return client.post("/api/auth/verify-email", json={"token": mailer.token_for(email)})
 
 
 def requested_user(client: TestClient, mailer: RecordingMailer, email: str) -> None:
-    """Register and confirm the address: the request waits for the admin (`pending_review`)."""
+    """Submit the sign-up form: the request waits for the admin (`pending_review`)."""
     assert register(client, email).status_code == 202
-    assert verify(client, mailer, email).status_code == 200
 
 
-def active_user(client: TestClient, mailer: RecordingMailer, email: str) -> None:
-    """Full path to `active` through an admin approval; the user is left signed in."""
+def approved_user(client: TestClient, mailer: RecordingMailer, email: str) -> None:
+    """Request approved by the admin: the account waits for its activation link (`pending_activation`)."""
     requested_user(client, mailer, email)
     user_id = sql("SELECT id FROM users WHERE email = $1", email)[0]["id"]
     assert login(client, ADMIN_EMAIL, ADMIN_PASSWORD).status_code == 200
     assert client.post(f"/api/admin/requests/{user_id}/approve").status_code == 200
+    client.cookies.clear()
+
+
+def active_user(client: TestClient, mailer: RecordingMailer, email: str) -> None:
+    """Full path to `active`: request, admin approval, activation link; the user is left signed in."""
+    approved_user(client, mailer, email)
+    assert activate(client, mailer, email).status_code == 200
     assert login(client, email).status_code == 200

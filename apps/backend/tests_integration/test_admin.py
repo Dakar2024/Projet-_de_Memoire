@@ -177,10 +177,11 @@ def test_admin_sees_the_exact_step_of_a_waiting_account(client, mailer):
 
     waiting = client.get("/api/admin/users?status=pending").json()["items"]
     listed = next(item for item in waiting if item["email"] == email)
-    assert (listed["status"], listed["accountStatus"]) == ("pending", "pending_email")
-    assert client.get(f"/api/admin/users/{user_id}").json()["accountStatus"] == "pending_email"
-    # Not in the validation queue until the address is confirmed and the profile completed.
-    assert all(item["email"] != email for item in client.get("/api/admin/requests").json())
+    assert (listed["status"], listed["accountStatus"]) == ("pending", "pending_review")
+    assert any(item["email"] == email for item in client.get("/api/admin/requests").json())
+    # Approved: still "pending" for the admin, until the user clicks the activation link.
+    assert client.post(f"/api/admin/requests/{user_id}/approve").status_code == 200
+    assert client.get(f"/api/admin/users/{user_id}").json()["accountStatus"] == "pending_activation"
 
 
 def test_an_admin_cannot_suspend_or_delete_their_own_account_even_with_another_admin(client):
@@ -205,3 +206,74 @@ def test_last_active_admin_cannot_be_suspended_or_deleted(client):
     row = sql("SELECT status FROM users WHERE id = $1", admin_id)[0]
     assert row["status"] == "active"
 
+
+
+def _personal_tester(client, mailer, email: str) -> UUID:
+    """A Gmail account approved while gmail.com was listed by the admin."""
+    set_registration("admin_review", ["gmail.com"])
+    active_user(client, mailer, email)
+    return sql("SELECT id FROM users WHERE email = $1", email)[0]["id"]
+
+
+def test_personal_mailboxes_are_flagged_and_filterable(client, mailer):
+    _personal_tester(client, mailer, "tester@gmail.com")
+    active_user(client, mailer, "doctor@chu-fann.sn")
+    _admin_login(client)
+
+    personal = client.get("/api/admin/users?mailbox=personal").json()["items"]
+    assert [(u["email"], u["personalEmail"]) for u in personal] == [("tester@gmail.com", True)]
+    listed = client.get("/api/admin/users?mailbox=institutional").json()["items"]
+    institutional = {u["email"]: u["personalEmail"] for u in listed}
+    assert institutional["doctor@chu-fann.sn"] is False
+    assert "tester@gmail.com" not in institutional
+    assert client.get("/api/admin/users?mailbox=other").status_code == 422
+
+
+def test_closing_a_domain_keeps_accounts_until_the_admin_suspends_them(client, mailer):
+    tester_id = _personal_tester(client, mailer, "tester@gmail.com")
+    active_user(client, mailer, "doctor@chu-fann.sn")
+    admin_id = _admin_login(client)
+
+    # Still listed: suspending in bulk is refused, the domain must be closed first.
+    assert client.post("/api/admin/domains/gmail.com/suspend").json()["error"] == "domain_still_allowed"
+
+    set_registration("admin_review", [])  # domain closed: new Gmail requests are refused...
+    assert client.get("/api/admin/domains/gmail.com/accounts").json() == {
+        "domain": "gmail.com",
+        "active": 1,
+        "pending": 0,
+    }
+    # ...but the existing account keeps working until the admin decides otherwise.
+    assert sql("SELECT status FROM users WHERE id = $1", tester_id)[0]["status"] == "active"
+
+    assert client.post("/api/admin/domains/gmail.com/suspend").json() == {"domain": "gmail.com", "suspended": 1}
+    statuses = {r["email"]: r["status"] for r in sql("SELECT email, status FROM users")}
+    assert statuses["tester@gmail.com"] == "suspended"
+    assert statuses["doctor@chu-fann.sn"] == "active"
+    assert statuses[ADMIN_EMAIL] == "active"
+    entry = sql("SELECT actor, details FROM audit_log WHERE action = 'user.suspend'")[0]
+    assert entry["actor"] == admin_id and entry["details"] == '{"closed_domain": "gmail.com"}'
+
+
+@pytest.mark.parametrize(
+    ("domain", "status"),
+    [("chu-fann.sn", 422), ("not_a_domain", 422)],
+    ids=["institutional", "malformed"],
+)
+def test_bulk_suspension_is_limited_to_personal_mailbox_domains(client, domain: str, status: int):
+    _admin_login(client)
+    assert client.post(f"/api/admin/domains/{domain}/suspend").status_code == status
+
+
+def test_the_journal_can_be_read_for_one_user(client, mailer):
+    """History tab of a user page: only the entries about that account, newest first."""
+    register(client, "awa.diop@chu-fann.sn")
+    register(client, "m.sow@ucad.edu.sn")
+    user_id = sql("SELECT id FROM users WHERE email = $1", "awa.diop@chu-fann.sn")[0]["id"]
+    _admin_login(client)
+    assert client.post(f"/api/admin/requests/{user_id}/approve").status_code == 200
+
+    page = client.get(f"/api/admin/audit?target={user_id}").json()
+    assert [item["action"] for item in page["items"]] == ["user.approve", "user.register"]
+    assert page["total"] == 2
+    assert client.get("/api/admin/audit?target=not-a-uuid").status_code == 422

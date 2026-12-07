@@ -4,11 +4,12 @@ from re import fullmatch
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import ConfigDict, Field, field_validator, model_validator
+from pydantic import ConfigDict, Field, computed_field, field_validator, model_validator
 
 from core.exceptions import ValidationError
 from core.schemas import CamelModel
 from features.app_settings.service import RegistrationMode
+from features.auth.email_domains import is_professional_email
 from features.auth.schemas import Profession
 from features.auth.status import AccountStatus
 
@@ -16,6 +17,9 @@ AdminDays = 30
 # Same choices as PeriodDays in apps/frontend/src/features/admin/hooks.ts; 1 means today.
 ADMIN_PERIOD_DAYS = (1, 7, 30, 90, 365)
 AdminUserStatus = Literal["active", "inactive", "pending", "suspended", "rejected"]
+# Personal = consumer mailbox (gmail.com…), only possible while the admin listed its domain.
+MailboxKind = Literal["personal", "institutional"]
+DOMAIN_PATTERN = r"^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$"
 
 
 class UserSummary(CamelModel):
@@ -32,6 +36,12 @@ class UserSummary(CamelModel):
     login_count: int
     daily_quota_override: int | None
 
+    @computed_field
+    @property
+    def personal_email(self) -> bool:
+        """Shown as a badge: these accounts exist because a consumer domain was opened by the admin."""
+        return not is_professional_email(self.email)
+
 
 class UserDetail(UserSummary):
     intended_use: str | None
@@ -39,6 +49,20 @@ class UserDetail(UserSummary):
     approved_at: datetime | None
     approved_by: UUID | None
     rejection_reason: str | None
+    avatar: str | None = None  # preset icon id or photo data URL, chosen by the user
+
+
+class DomainAccounts(CamelModel):
+    """Accounts of one personal mailbox domain, asked when the admin closes that domain."""
+
+    domain: str
+    active: int
+    pending: int
+
+
+class DomainSuspension(CamelModel):
+    domain: str
+    suspended: int
 
 
 class UserPage(CamelModel):

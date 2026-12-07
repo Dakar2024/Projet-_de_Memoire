@@ -6,7 +6,7 @@ Modèle de données et logique métier : [`MODELISATION_BACKEND.md`](MODELISATIO
 
 **Écarts avec le starter** : uv au lieu de `requirements.txt` ; PyJWT au lieu de `python-jose`
 (GHSA-3qf3-8w2g-rqmx, sans correctif) ; routes métier sous `/api` ; erreurs `{"error", "message"}` ;
-JSON en camelCase (`core/schemas.py`) ; compteurs de débit dans Redis ; plus de MinIO public ni d'avatar.
+JSON en camelCase (`core/schemas.py`) ; compteurs de débit dans Redis ; plus de MinIO public ; la photo de profil est réencodée par Pillow et stockée en base.
 
 ---
 
@@ -42,7 +42,7 @@ api-starter/
 │   ├── settings.py         # Variables d'environnement (pydantic-settings)
 │   ├── database.py         # Connexion PostgreSQL + registre des migrations Piccolo
 │   ├── exceptions.py       # Hiérarchie d'erreurs + handlers HTTP
-│   ├── guards.py           # session_guard, active_user_guard, onboarding_guard, admin_guard
+│   ├── guards.py           # session_guard, active_user_guard, admin_guard
 │   ├── security.py         # contrôle d'Origin (CSRF), IP du client, limites par e-mail/IP
 │   ├── redis.py            # client Redis partagé
 │   ├── mail.py             # send_email() — transport SMTP générique
@@ -187,17 +187,17 @@ Corps JSON en camelCase ; erreurs au format `{"error": <code>, "message": <texte
 
 | Méthode | Route | Garde | Description |
 |---|---|---|---|
-| `POST` | `/auth/register` | public, limité | demande d'accès (réponse neutre, 202) |
-| `POST` | `/auth/verify-email` | public, limité | consomme le lien, passe à `onboarding` |
-| `POST` | `/auth/resend-verification` | public, limité | nouveau lien (réponse neutre) |
+| `POST` | `/auth/register` | public, limité | demande d'accès, e-mail aux admins (réponse neutre, 202) |
+| `POST` | `/auth/verify-email` | public, limité | lien d'activation de l'e-mail « Compte validé » : le compte devient `active` |
+| `POST` | `/auth/resend-verification` | public, limité | nouveau lien d'activation pour un compte validé (réponse neutre) |
 | `POST` | `/auth/login` | public, limité | cookie de session ; `remember` → cookie de 30 jours |
 | `DELETE` | `/auth/logout` | — | supprime le cookie |
-| `GET` | `/auth/me` | `active` ou `onboarding` | profil, dont `status` |
+| `GET` | `/auth/me` | `active` | profil, dont `status` |
 | `PATCH` | `/auth/me` | `active` | nom, fonction, établissement |
+| `GET` · `PUT` · `DELETE` | `/auth/me/avatar` | `active`, limité | photo (JPEG/PNG/WebP ≤ 2 Mo, réencodée) ou icône |
 | `PATCH` | `/auth/me/password` | `active` | ferme les autres sessions |
 | `POST` | `/auth/forgot-password` · `/auth/reset-password` | public, limité | lien valable 60 min |
-| `PUT` | `/me/onboarding` | `onboarding` | profil complété → examen (ou actif en `open_domains`) |
-| `DELETE` | `/me` | `active` ou `onboarding` | effacement du compte (mot de passe requis) |
+| `DELETE` | `/me` | `active` | effacement du compte (mot de passe requis) |
 
 ## Administration — routes
 
@@ -210,9 +210,11 @@ alimente les compteurs du tableau de bord, les filtres de comptes et le résumé
 | Méthode | Route | Description |
 |---|---|---|
 | `GET` | `/api/admin/dashboard?days=30` | Compteurs, inscriptions, activité quotidienne et derniers événements plateforme + audit |
-| `GET` | `/api/admin/users?query=&status=&limit=50&offset=0` | Recherche paginée; statuts `active`, `inactive`, `pending`, `suspended`, `rejected` |
-| `GET` | `/api/admin/users/{uuid}` | Détail d'un compte |
-| `PATCH` | `/api/admin/users/{uuid}` | Modifie nom, profession, organisation ou quota quotidien |
+| `GET` | `/api/admin/users?query=&status=&mailbox=&limit=50&offset=0` | Recherche paginée; statuts `active`, `inactive`, `pending`, `suspended`, `rejected`; `mailbox` = `personal` ou `institutional` |
+| `GET` | `/api/admin/users/{uuid}` | Détail d'un compte, photo comprise (lecture seule) |
+| `PATCH` | `/api/admin/users/{uuid}` | Quota quotidien uniquement : l'identité appartient à l'utilisateur |
+| `GET` | `/api/admin/domains/{domaine}/accounts` | Comptes actifs et en attente d'un domaine personnel |
+| `POST` | `/api/admin/domains/{domaine}/suspend` | Suspend les comptes actifs d'un domaine personnel déjà retiré de la liste (choix explicite, audité) |
 | `POST` | `/api/admin/users/{uuid}/suspend` · `/activate` | Transition de statut contrôlée |
 | `DELETE` | `/api/admin/users/{uuid}` | Effacement de compte et de son historique; conserve l'audit |
 | `GET` | `/api/admin/activity?days=30` | Événements `login`, `logout`, `question`, résumé des sessions et comptes inactifs, sans IP ni contenu |
@@ -229,10 +231,10 @@ connexions réussies enregistrées. `inactiveUsers` liste jusqu'à 100 comptes s
 | Méthode | Route | Description |
 |---|---|---|
 | `GET` | `/api/admin/requests` | Profils en attente d'examen |
-| `POST` | `/api/admin/requests/{id}/approve` · `/reject` | Décision auditée et e-mail au demandeur |
+| `POST` | `/api/admin/requests/{id}/approve` · `/reject` | Décision auditée ; e-mail au demandeur (lien d'activation, ou refus) |
 
-Codes d'erreur propres aux comptes : `invalid_credentials`, `account_pending_email`,
-`account_pending_review`, `account_rejected`, `account_suspended`, `email_not_professional`,
+Codes d'erreur propres aux comptes : `invalid_credentials`, `account_pending_review`,
+`account_pending_activation`, `account_rejected`, `account_suspended`, `email_not_professional`,
 `registration_closed`, `invalid_token`, `invalid_password`, `invalid_transition`, `last_admin`.
 
 ---

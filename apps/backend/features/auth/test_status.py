@@ -15,9 +15,8 @@ S = AccountStatus
 # The diagram of MODELISATION_BACKEND.md § 4.1, written out independently of the implementation:
 # (from, to) -> (audit action, performed by an admin).
 EXPECTED: dict[tuple[AccountStatus, AccountStatus], tuple[str, bool]] = {
-    (S.PENDING_EMAIL, S.PENDING_REVIEW): ("user.verify_email", False),
-    (S.PENDING_EMAIL, S.ACTIVE):         ("user.auto_approve", False),
-    (S.PENDING_REVIEW, S.ACTIVE):      ("user.approve", True),
+    (S.PENDING_REVIEW, S.PENDING_ACTIVATION): ("user.approve", True),
+    (S.PENDING_ACTIVATION, S.ACTIVE):     ("user.activate", False),
     (S.PENDING_REVIEW, S.REJECTED):    ("user.reject", True),
     (S.ACTIVE, S.SUSPENDED):           ("user.suspend", True),
     (S.SUSPENDED, S.ACTIVE):           ("user.reactivate", True),
@@ -38,7 +37,7 @@ def test_every_transition_pair(current: AccountStatus, target: AccountStatus, by
 
 def test_status_values_match_the_frontend_contract():
     assert {s.value for s in S} == {
-        "pending_email", "pending_review", "active", "rejected", "suspended",
+        "pending_review", "pending_activation", "active", "rejected", "suspended",
     }
 
 

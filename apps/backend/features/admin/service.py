@@ -5,7 +5,7 @@ from uuid import UUID
 
 from piccolo.columns import Column
 
-from core.exceptions import ForbiddenError
+from core.exceptions import AlreadyExistsError, ForbiddenError, ValidationError
 from features.admin.schemas import (
     ActivityDay,
     ActivityPage,
@@ -18,6 +18,9 @@ from features.admin.schemas import (
     AuditEntry,
     AuditPage,
     DashboardUserCounts,
+    DomainAccounts,
+    DomainSuspension,
+    MailboxKind,
     RegistrationDay,
     SettingsPatch,
     SettingsResponse,
@@ -35,6 +38,8 @@ from features.assistant.threads import escape_like
 from features.audit import service as audit
 from features.audit.tables import AuditLog
 from features.auth import emails
+from features.auth.avatar import avatar_value
+from features.auth.email_domains import CONSUMER_DOMAINS
 from features.auth.emails import Mailer
 from features.auth.exceptions import LastAdminError, UserNotFoundError
 from features.auth.schemas import Profession, Role
@@ -44,6 +49,15 @@ from features.auth.tables import User
 from features.usage.tables import UsageEvent, UserActivity
 
 ACTIVE_DAYS = 30
+_DOMAIN_SQL = "split_part(u.email, '@', 2)"
+_CONSUMER_DOMAINS = sorted(CONSUMER_DOMAINS)
+
+
+class DomainStillAllowedError(AlreadyExistsError):
+    code = "domain_still_allowed"
+
+    def __init__(self) -> None:
+        super().__init__("Retirez d'abord ce domaine de la liste des domaines autorisés")
 
 
 def _now() -> datetime:
@@ -82,20 +96,23 @@ def _display_status(
     if status == AccountStatus.ACTIVE.value:
         return "active" if last_login_at is not None and last_login_at >= _cutoff(ACTIVE_DAYS, now=now) else "inactive"
     if status in {
-        AccountStatus.PENDING_EMAIL.value,
         AccountStatus.PENDING_REVIEW.value,
+        AccountStatus.PENDING_ACTIVATION.value,
     }:
         return "pending"
     # Remaining stored values (suspended, rejected) are already display statuses.
     return cast(AdminUserStatus, status)
 
 
-async def _audit_rows(limit: int, offset: int = 0) -> list[AuditEntry]:
+async def _audit_rows(limit: int, offset: int = 0, target: UUID | None = None) -> list[AuditEntry]:
+    # The target filter feeds the history tab of a user page; without it, the whole journal.
+    where, args = ("WHERE a.target_id = {} ", [str(target)]) if target else ("", [])
     rows = await AuditLog.raw(
         "SELECT a.id, a.actor AS actor_id, u.email AS actor_email, a.action, a.target_type, "
         "a.target_id, a.details, a.created_at FROM audit_log a "
         "LEFT JOIN users u ON u.id = a.actor "
-        "ORDER BY a.created_at DESC, a.id DESC LIMIT {} OFFSET {}",
+        f"{where}ORDER BY a.created_at DESC, a.id DESC LIMIT {{}} OFFSET {{}}",
+        *args,
         limit,
         offset,
     )
@@ -170,7 +187,9 @@ class AdminService:
             active_within_days=ACTIVE_DAYS,
         )
 
-    async def list_users(self, query: str | None, status: str | None, limit: int, offset: int) -> UserPage:
+    async def list_users(
+        self, query: str | None, status: str | None, limit: int, offset: int, mailbox: MailboxKind | None = None
+    ) -> UserPage:
         status = validate_account_status(status)
         cutoff = _cutoff(ACTIVE_DAYS)
         clauses: list[str] = []
@@ -188,11 +207,15 @@ class AdminService:
             args.append(cutoff)
             clauses.append("(u.status = 'active' AND (u.last_login_at IS NULL OR u.last_login_at < {}))")
         elif status == "pending":
-            clauses.append("u.status IN ('pending_email', 'pending_review')")
+            clauses.append("u.status IN ('pending_review', 'pending_activation')")
         elif status == "suspended":
             clauses.append("u.status = 'suspended'")
         elif status == "rejected":
             clauses.append("u.status = 'rejected'")
+        if mailbox is not None:
+            args.append(_CONSUMER_DOMAINS)
+            match = f"{_DOMAIN_SQL} = ANY({{}})"
+            clauses.append(match if mailbox == "personal" else f"NOT {match}")
         where_sql = f" WHERE {' AND '.join(clauses)}" if clauses else ""
         count_rows = await User.raw(f"SELECT COUNT(*) AS total FROM users u{where_sql}", *args)
         page_args = [*args, limit, offset]
@@ -247,6 +270,7 @@ class AdminService:
             approved_at=user.approved_at,
             approved_by=user.approved_by,
             rejection_reason=user.rejection_reason,
+            avatar=avatar_value(user.avatar_preset, user.avatar_image),
         )
 
     async def update_user(self, actor: User, user_id: UUID, data: UserUpdate) -> UserDetail:
@@ -306,6 +330,34 @@ class AdminService:
                 target_id=user.id,
             )
             await User.delete().where(User.id == user.id).run()
+
+    async def domain_accounts(self, domain: str) -> DomainAccounts:
+        """Accounts left on a personal domain; asked before the admin decides to keep or suspend them."""
+        rows = await User.raw(
+            f"SELECT COUNT(*) FILTER (WHERE u.status = 'active') AS active, "
+            f"COUNT(*) FILTER (WHERE u.status IN ('pending_review', 'pending_activation')) AS pending "
+            f"FROM users u WHERE u.role = 'user' AND {_DOMAIN_SQL} = {{}}",
+            domain,
+        )
+        return DomainAccounts(domain=domain, active=int(rows[0]["active"]), pending=int(rows[0]["pending"]))
+
+    async def suspend_domain(self, actor: User, domain: str) -> DomainSuspension:
+        """Suspend the active user accounts of a closed personal domain; each one is audited like a manual suspension.
+
+        Never automatic: closing a domain keeps existing accounts, this runs only when the admin asks for it.
+        """
+        if domain not in CONSUMER_DOMAINS:
+            raise ValidationError("Seuls les domaines de messagerie personnelle peuvent être suspendus en bloc")
+        if domain in (await current_settings()).allowed_email_domains:
+            raise DomainStillAllowedError()
+        users = await User.objects().where(
+            (User.role == "user") & (User.status == AccountStatus.ACTIVE.value) & User.email.like(f"%@{domain}")
+        )
+        for user in users:
+            await self._auth.transition(
+                user, AccountStatus.SUSPENDED, actor_id=actor.id, by_admin=True, details={"closed_domain": domain}
+            )
+        return DomainSuspension(domain=domain, suspended=len(users))
 
     async def activity(self, days: int) -> ActivityPage:
         days = validate_admin_days(days)
@@ -418,10 +470,13 @@ class AdminService:
             ],
         )
 
-    async def list_audit(self, limit: int, offset: int) -> AuditPage:
+    async def list_audit(self, limit: int, offset: int, target: UUID | None = None) -> AuditPage:
+        count = AuditLog.count()
+        if target:
+            count = count.where(AuditLog.target_id == str(target))
         return AuditPage(
-            items=await _audit_rows(limit, offset),
-            total=await AuditLog.count().run(),
+            items=await _audit_rows(limit, offset, target),
+            total=await count.run(),
             limit=limit,
             offset=offset,
         )
@@ -477,7 +532,7 @@ class AdminService:
 
 
 class AccessRequestService:
-    """Admin decisions on completed profiles (MODELISATION § 4.5), through AuthService.transition."""
+    """Admin decisions on access requests (MODELISATION § 4.5), through AuthService.transition."""
 
     def __init__(self, auth: AuthService, mailer: Mailer) -> None:
         self._auth = auth
@@ -495,12 +550,13 @@ class AccessRequestService:
         user = await self._get(user_id)
         user = await self._auth.transition(
             user,
-            AccountStatus.ACTIVE,
+            AccountStatus.PENDING_ACTIVATION,
             actor_id=admin.id,
             by_admin=True,
             changes={User.approved_at: datetime.now(UTC), User.approved_by: admin.id},
         )
-        await self._mailer.send(user.email, emails.approved_email())
+        # The account opens when the applicant clicks the link of this e-mail.
+        await self._auth.send_activation(user)
         return user
 
     async def reject(self, admin: User, user_id: UUID, reason: str) -> User:

@@ -28,7 +28,8 @@ class Settings(BaseSettings):
     SECRET_KEY:                  str
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24  # 1 day, session cookie
     SESSION_REMEMBER_DAYS:       int = 30       # "remember me" checked: persistent cookie
-    VERIFICATION_TOKEN_HOURS:    int = 48
+    # The activation link arrives with the approval e-mail, maybe days after the request: a week to use it.
+    ACTIVATION_TOKEN_HOURS:      int = 7 * 24
     RESET_TOKEN_MINUTES:         int = 60
 
     # Client IP for rate limits. The frontend server calls this API for every user, so the socket

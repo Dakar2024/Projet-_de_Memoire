@@ -1,6 +1,6 @@
 from collections.abc import Callable
 
-from litestar import Controller, Request, Response, delete, get, patch, post
+from litestar import Controller, Request, Response, delete, get, patch, post, put
 from litestar.datastructures import Cookie
 from litestar.di import NamedDependency, Provide
 from litestar.params import JSONBody
@@ -19,6 +19,8 @@ from core.settings import settings
 from features.auth.emails import Mailer
 from features.auth.helpers import decode_token, session_lifetime, user_to_response
 from features.auth.schemas import (
+    AvatarRequest,
+    AvatarResponse,
     ChangePasswordRequest,
     DeleteAccountRequest,
     EmailRequest,
@@ -45,6 +47,7 @@ REGISTER_BY_IP    = Limit("register-ip", 10, 60 * 60)
 MAIL_BY_EMAIL     = Limit("mail-email", 3, 60 * 60)  # forgot-password, resend-verification
 MAIL_BY_IP        = Limit("mail-ip", 20, 60 * 60)
 TOKEN_BY_IP       = Limit("token-ip", 30, 60 * 60)   # verify-email, reset-password
+AVATAR_BY_USER    = Limit("avatar-user", 20, 60 * 60)  # each photo is decoded and re-encoded: CPU bound
 
 NEUTRAL_REGISTER = "Si cette adresse peut ouvrir un compte, un e-mail vient de lui être envoyé."
 NEUTRAL_MAIL     = "Si un compte correspond à cette adresse, un e-mail vient de lui être envoyé."
@@ -122,7 +125,8 @@ class AuthController(Controller):
         rate_limiter: NamedDependency[RateLimiter],
     ) -> VerifyEmailResponse:
         await rate_limiter.enforce(TOKEN_BY_IP, client_ip(request))
-        return VerifyEmailResponse(status=await auth_service.verify_email(data.token))
+        await auth_service.activate(data.token)
+        return VerifyEmailResponse()
 
     @post("/resend-verification", status_code=HTTP_202_ACCEPTED)
     async def resend_verification(
@@ -134,7 +138,7 @@ class AuthController(Controller):
     ) -> MessageResponse:
         await rate_limiter.enforce(MAIL_BY_IP, client_ip(request))
         await rate_limiter.enforce(MAIL_BY_EMAIL, data.email)
-        await auth_service.resend_verification(data.email)
+        await auth_service.resend_activation(data.email)
         return MessageResponse(message=NEUTRAL_MAIL)
 
     @post("/login", status_code=HTTP_200_OK)
@@ -180,6 +184,30 @@ class AuthController(Controller):
         auth_service: NamedDependency[AuthService],
     ) -> UserResponse:
         return user_to_response(await auth_service.update_profile(current_user, data))
+
+    @get("/me/avatar", guards=[active_user_guard])
+    async def get_avatar(
+        self, current_user: NamedDependency[User], auth_service: NamedDependency[AuthService]
+    ) -> AvatarResponse:
+        return AvatarResponse(avatar=await auth_service.avatar(current_user))
+
+    @put("/me/avatar", guards=[active_user_guard])
+    async def set_avatar(
+        self,
+        data: JSONBody[AvatarRequest],
+        current_user: NamedDependency[User],
+        auth_service: NamedDependency[AuthService],
+        rate_limiter: NamedDependency[RateLimiter],
+    ) -> AvatarResponse:
+        await rate_limiter.enforce(AVATAR_BY_USER, str(current_user.id))
+        return AvatarResponse(avatar=await auth_service.set_avatar(current_user, data))
+
+    @delete("/me/avatar", guards=[active_user_guard], status_code=HTTP_200_OK)
+    async def remove_avatar(
+        self, current_user: NamedDependency[User], auth_service: NamedDependency[AuthService]
+    ) -> AvatarResponse:
+        await auth_service.remove_avatar(current_user)
+        return AvatarResponse(avatar=None)
 
     @patch("/me/password", guards=[active_user_guard])
     async def change_password(

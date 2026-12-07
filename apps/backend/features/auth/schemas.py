@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import EmailStr, StringConstraints
+from pydantic import EmailStr, StringConstraints, model_validator
 
 from core.schemas import CamelModel
 from features.auth.status import AccountStatus
@@ -30,7 +30,6 @@ Profession = Literal[
 
 
 class RegisterRequest(CamelModel):
-    full_name:              ShortText
     email:                  EmailStr
     password:               Password
     # One checkbox on the form; both dates are stored as proof.
@@ -72,6 +71,24 @@ class UpdateProfileRequest(CamelModel):
     organization: ShortText | None = None
 
 
+class AvatarRequest(CamelModel):
+    """Exactly one of: a preset icon id, or a photo as a data URL (re-encoded by the server)."""
+
+    preset: Annotated[str, StringConstraints(pattern=r"^[a-z][a-z-]{0,39}$")] | None = None
+    # 2 MB of image is about 2.8 M characters of base64.
+    image: Annotated[str, StringConstraints(max_length=3_000_000)] | None = None
+
+    @model_validator(mode="after")
+    def exactly_one(self) -> "AvatarRequest":
+        if (self.preset is None) == (self.image is None):
+            raise ValueError("Send either preset or image")
+        return self
+
+
+class AvatarResponse(CamelModel):
+    avatar: str | None  # preset id, photo data URL, or nothing
+
+
 class UserResponse(CamelModel):
     id:           UUID
     email:        str
@@ -104,10 +121,7 @@ class MessageResponse(CamelModel):
     message: str
 
 
-RequestOutcome = Literal[AccountStatus.PENDING_REVIEW, AccountStatus.ACTIVE]
-
-
 class VerifyEmailResponse(CamelModel):
-    """The next step after confirming: wait for the admin, or sign in when the institution is listed."""
+    """The activation link was valid: the account is open, the user can sign in."""
 
-    status: RequestOutcome
+    status: Literal[AccountStatus.ACTIVE] = AccountStatus.ACTIVE

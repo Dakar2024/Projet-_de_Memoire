@@ -13,10 +13,10 @@ class AccountBlockedError(ForbiddenError):
     """Correct password, but the account cannot sign in yet (or any more)."""
 
     _MESSAGES = {
-        AccountStatus.PENDING_EMAIL:  "Confirmez d'abord votre adresse avec le lien reçu par e-mail.",
-        AccountStatus.PENDING_REVIEW: "Votre demande d'accès est en cours d'examen.",
-        AccountStatus.REJECTED:       "Votre demande d'accès n'a pas été acceptée.",
-        AccountStatus.SUSPENDED:      "Ce compte est suspendu.",
+        AccountStatus.PENDING_REVIEW:     "Votre demande d'accès est en cours d'examen.",
+        AccountStatus.PENDING_ACTIVATION: "Votre compte est validé : activez-le avec le lien reçu par e-mail.",
+        AccountStatus.REJECTED:           "Votre demande d'accès n'a pas été acceptée.",
+        AccountStatus.SUSPENDED:          "Ce compte est suspendu.",
     }
 
     def __init__(self, status: AccountStatus) -> None:

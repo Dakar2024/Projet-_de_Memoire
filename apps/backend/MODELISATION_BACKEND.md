@@ -71,7 +71,7 @@ erDiagram
     USERS {
         uuid id PK
         varchar email UK
-        varchar status "pending_email|onboarding|pending_review|active|rejected|suspended"
+        varchar status "pending_review|pending_activation|active|rejected|suspended"
         varchar role "user|admin"
         varchar profession
         varchar organization
@@ -125,8 +125,8 @@ phone, location, profile_picture, is_active, created_at`].
 
 | Colonne | Type | Pourquoi |
 |---|---|---|
-| `status` | Varchar, défaut `pending_email` | remplace le booléen `is_active` : six états (§ 4.1) |
-| `profession` | Varchar null | biologiste, généticien, bioinformaticien… (renseigné à l'onboarding) |
+| `status` | Varchar, défaut `pending_review` | remplace le booléen `is_active` : cinq états (§ 4.1) |
+| `profession` | Varchar null | biologiste, généticien, bioinformaticien… (renseigné par l'utilisateur depuis son profil, après validation) |
 | `organization`, `intended_use` | Varchar / Text | examen de la demande par l'admin |
 | `email_verified_at`, `approved_at`, `last_login_at` | Timestamptz null | traçabilité |
 | `approved_by` | FK `users` null | qui a validé |
@@ -200,12 +200,11 @@ donnée sensible), `created_at`. Append-only.
 
 ```mermaid
 stateDiagram-v2
-    [*] --> pending_email : POST /auth/register
-    pending_email --> onboarding : clic sur le lien de vérification
-    onboarding --> pending_review : profil complété (mode admin_review)
-    onboarding --> active : profil complété (mode open_domains + domaine autorisé)
-    pending_review --> active : admin approuve
-    pending_review --> rejected : admin refuse
+    [*] --> pending_review : POST /auth/register (l'admin est prévenu par e-mail)
+    [*] --> pending_activation : POST /auth/register (open_domains + domaine institutionnel autorisé)
+    pending_review --> pending_activation : admin valide (e-mail « Compte validé » + lien d'activation)
+    pending_review --> rejected : admin refuse (e-mail au demandeur)
+    pending_activation --> active : clic sur le lien d'activation
     active --> suspended : admin suspend
     suspended --> active : admin réactive
 ```
@@ -219,11 +218,24 @@ Règles :
 - **Inscription minimale** : l'écran ne demande que l'e-mail professionnel, le mot de passe (et sa
   confirmation, côté navigateur seulement) et une case qui vaut acceptation des conditions et engagement
   « aucune donnée patient » (les deux dates sont stockées). Les domaines de messageries grand public
-  (Gmail, Outlook.com, Orange…) sont refusés côté serveur, en plus de `allowed_email_domains`.
-  Nom, fonction et établissement sont demandés à l'étape `onboarding`, après la vérification de
-  l'e-mail : l'administrateur n'examine que des profils complets.
-- **SSO Microsoft (Entra ID)** : un compte créé par SSO arrive directement à `onboarding` (e-mail
-  déjà vérifié par Microsoft) ; même règle de domaine professionnel.
+  (Gmail, Outlook.com, Orange…) sont refusés côté serveur, sauf si l'administrateur liste leur domaine
+  dans `allowed_email_domains` (ouverture temporaire à des testeurs ; toujours avec examen).
+  Nom, fonction, établissement et photo sont renseignés par l'utilisateur depuis son profil, une fois
+  le compte validé ; l'administrateur les consulte sans pouvoir les modifier (décision du 08/12/2026).
+- **La demande part dès l'envoi du formulaire** : les administrateurs reçoivent aussitôt un e-mail avec
+  l'adresse du demandeur et un lien vers la page Validations (décision du 08/12/2026).
+- **Preuve de la boîte aux lettres après la validation** : l'e-mail « Compte validé » contient un lien
+  d'activation à usage unique (7 jours). Sans ce clic, quelqu'un qui aurait saisi l'adresse d'un tiers
+  obtiendrait un compte à son nom ; le clic prouve que le titulaire de la boîte est bien le demandeur.
+  Lien expiré : `resend-verification` en envoie un nouveau (réponse neutre).
+- **Refus** : un e-mail court informe le demandeur, avec le motif s'il est saisi ; ne pas répondre
+  laisserait la personne attendre indéfiniment.
+- **Retrait d'un domaine personnel** : il ferme les nouvelles inscriptions, pas les comptes existants
+  (pratique courante des listes de domaines d'inscription). L'administrateur voit ces comptes (badge
+  « Adresse personnelle », filtre) et peut, par un choix explicite, suspendre en bloc les comptes actifs
+  du domaine fermé ; chaque suspension est journalisée avec le domaine.
+- **SSO Microsoft (Entra ID)** : prévu ; un compte créé par SSO aura déjà son e-mail vérifié par
+  Microsoft et suivra la même règle de domaine.
 - **Connexion** : refusée hors `active`, avec un message par état (« vérifiez votre e-mail »,
   « demande en cours d'examen », « compte suspendu »).
 - **Réponses neutres** sur `/register` et `/forgot-password` : même réponse que l'e-mail existe ou
@@ -416,10 +428,11 @@ dans ce fuseau. Requête paramétrée, jamais de f-string.
 
 | Méthode et chemin | Garde | Rôle |
 |---|---|---|
-| `POST /api/auth/register` | public, limité | crée un compte `pending_email` (e-mail professionnel, mot de passe, consentement) |
-| `PUT /api/me/onboarding` | e-mail vérifié | nom, fonction, établissement, usage prévu ; passe à l'examen |
+| `POST /api/auth/register` | public, limité | crée la demande `pending_review` et prévient les admins (e-mail professionnel, mot de passe, consentement) |
+| `PATCH /api/auth/me` | actif | nom, fonction, établissement (renseignés par l'utilisateur) |
+| `GET` · `PUT` · `DELETE /api/auth/me/avatar` | actif | photo (réencodée en WebP 256 px, EXIF supprimé) ou icône |
 | `GET /api/auth/microsoft/start` · `/callback` | public | SSO Entra ID ; `next` validé comme une redirection sûre |
-| `POST /api/auth/verify-email` | public | consomme le jeton, passe à l'état suivant |
+| `POST /api/auth/verify-email` | public | consomme le lien d'activation : `pending_activation` → `active` |
 | `POST /api/auth/login` · `DELETE /api/auth/logout` | public / auth | session |
 | `POST /api/auth/forgot-password` · `/reset-password` | public, limité | starter |
 | `GET /api/auth/me` · `PATCH /api/auth/me` · `DELETE /api/me` | actif | profil, effacement |
@@ -434,7 +447,8 @@ dans ce fuseau. Requête paramétrée, jamais de f-string.
 | `PUT /api/assistant/messages/{id}/feedback` | propriétaire | +1 / −1, commentaire |
 | `GET /api/analytics/*` | actif | § 4.4 |
 | `GET /api/admin/requests` · `POST …/{id}/approve` · `…/reject` | admin | § 4.5 |
-| `GET /api/admin/users` · `PATCH /api/admin/users/{id}` | admin | rôle, statut, quota |
+| `GET /api/admin/users` · `PATCH /api/admin/users/{id}` | admin | statut, quota ; filtre `mailbox` |
+| `GET /api/admin/domains/{d}/accounts` · `POST …/suspend` | admin | comptes d'un domaine personnel fermé |
 | `GET /api/admin/metrics` · `GET /api/admin/health` · `GET /api/admin/feedback` | admin | tableau de bord |
 | `GET /api/admin/settings` · `PATCH /api/admin/settings` | admin | réglages |
 

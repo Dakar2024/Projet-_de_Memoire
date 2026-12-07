@@ -11,6 +11,7 @@ from core.settings import settings
 from features.app_settings.service import RegistrationMode, get_settings
 from features.audit.service import record
 from features.auth import emails
+from features.auth.avatar import avatar_value, normalize_photo
 from features.auth.email_domains import may_register, may_skip_review, normalize_email
 from features.auth.emails import Mailer
 from features.auth.exceptions import (
@@ -29,10 +30,10 @@ from features.auth.helpers import (
     verify_password,
 )
 from features.auth.schemas import (
+    AvatarRequest,
     ChangePasswordRequest,
     LoginRequest,
     RegisterRequest,
-    RequestOutcome,
     UpdateProfileRequest,
 )
 from features.auth.status import LOGIN_STATUSES, AccountStatus, InvalidTransitionError, plan_transition
@@ -117,7 +118,10 @@ class AuthService:
     # ── Registration ─────────────────────────────────────────────────────────
 
     async def register(self, data: RegisterRequest) -> None:
-        """Same outcome whether the address is new or known: nobody learns who has an account."""
+        """File an access request and e-mail the admins; a listed institution gets its activation link at once.
+
+        Same outcome whether the address is new or known: nobody learns who has an account.
+        """
         email = normalize_email(data.email)
         config = await get_settings()
         if not may_register(email, config.allowed_email_domains):
@@ -133,10 +137,14 @@ class AuthService:
             return
 
         now = _now()
+        auto = config.registration_mode is RegistrationMode.OPEN_DOMAINS and may_skip_review(
+            email, config.allowed_email_domains
+        )
         user = User(
             email=email,
-            full_name=data.full_name,
             hashed_password=hashed,
+            status=(AccountStatus.PENDING_ACTIVATION if auto else AccountStatus.PENDING_REVIEW).value,
+            approved_at=now if auto else None,
             terms_accepted_at=now,
             no_patient_data_pledge_at=now,
         )
@@ -147,33 +155,39 @@ class AuthService:
             if existing is not None:  # gone again since: nothing to answer, the reply stays neutral
                 await self._answer_known_address(existing)
             return
-        await record(actor_id=None, action="user.register", target_type="user", target_id=user.id)
-        await self._send_verification(user)
+        await record(
+            actor_id=None,
+            action="user.register",
+            target_type="user",
+            target_id=user.id,
+            details={"auto_approved": auto},
+        )
+        if auto:
+            await self.send_activation(user)
+            return
+        message = emails.access_request_email(user.email)
+        for admin_email in await self._active_admin_emails():
+            await self._mailer.send(admin_email, message)
 
-    async def resend_verification(self, email: str) -> None:
+    async def resend_activation(self, email: str) -> None:
+        """New activation link for an approved account whose link expired or got lost; silent otherwise."""
         user = await User.objects().where(User.email == normalize_email(email)).first()
-        if user is not None and user.status == AccountStatus.PENDING_EMAIL:
-            await self._send_verification(user)
+        if user is not None and user.status == AccountStatus.PENDING_ACTIVATION:
+            await self.send_activation(user)
 
-    async def verify_email(self, token: str) -> RequestOutcome:
-        """Confirming the address files the request: the admins are e-mailed, unless the institution is listed."""
+    async def send_activation(self, user: User) -> None:
+        """E-mail the approval with a one-time activation link (on approval, or at sign-up for a listed institution)."""
+        lifetime = timedelta(hours=settings.ACTIVATION_TOKEN_HOURS)
+        token = await self._issue_token(EmailVerificationToken, user.id, lifetime)
+        await self._mailer.send(user.email, emails.approved_email(token))
+
+    async def activate(self, token: str) -> None:
+        """The link from the approval e-mail: it proves the mailbox is the applicant's and opens the account."""
         user_id = await self._consume_token(EmailVerificationToken, token)
         user = await _reload(user_id)
-        config = await get_settings()
-        auto = config.registration_mode is RegistrationMode.OPEN_DOMAINS and may_skip_review(
-            user.email, config.allowed_email_domains
+        await self.transition(
+            user, AccountStatus.ACTIVE, actor_id=user.id, by_admin=False, changes={User.email_verified_at: _now()}
         )
-        now = _now()
-        changes: dict[Column | str, Any] = {User.email_verified_at: now}
-        if auto:
-            changes[User.approved_at] = now
-        target: RequestOutcome = AccountStatus.ACTIVE if auto else AccountStatus.PENDING_REVIEW
-        user = await self.transition(user, target, actor_id=user.id, by_admin=False, changes=changes)
-        if not auto:
-            message = emails.access_request_email(user.email, user.full_name)
-            for admin_email in await self._active_admin_emails():
-                await self._mailer.send(admin_email, message)
-        return target
 
     # ── Session ──────────────────────────────────────────────────────────────
 
@@ -210,6 +224,18 @@ class AuthService:
             await User.update(changes).where(User.id == user.id).run()
         return await _reload(user.id)
 
+    async def avatar(self, user: User) -> str | None:
+        return avatar_value(user.avatar_preset, user.avatar_image)
+
+    async def set_avatar(self, user: User, data: AvatarRequest) -> str | None:
+        """Store a preset or a photo; a new choice replaces the previous one."""
+        image = await asyncio.to_thread(normalize_photo, data.image) if data.image is not None else None
+        await User.update({User.avatar_preset: data.preset, User.avatar_image: image}).where(User.id == user.id).run()
+        return avatar_value(data.preset, image)
+
+    async def remove_avatar(self, user: User) -> None:
+        await User.update({User.avatar_preset: None, User.avatar_image: None}).where(User.id == user.id).run()
+
     async def change_password(self, user: User, data: ChangePasswordRequest, *, remember: bool) -> str:
         """Sign out every other session; return a fresh token for the current one."""
         if not await _verify(data.current_password, user.hashed_password):
@@ -244,15 +270,11 @@ class AuthService:
     # ── Internals ────────────────────────────────────────────────────────────
 
     async def _answer_known_address(self, user: User) -> None:
-        if user.status == AccountStatus.PENDING_EMAIL:
-            await self._send_verification(user)
-        else:
+        # Only the mailbox owner reads this: a second request neither notifies the admins again nor tells the caller.
+        if user.status == AccountStatus.PENDING_ACTIVATION:
+            await self.send_activation(user)
+        elif user.status != AccountStatus.PENDING_REVIEW:
             await self._mailer.send(user.email, emails.already_registered_email())
-
-    async def _send_verification(self, user: User) -> None:
-        lifetime = timedelta(hours=settings.VERIFICATION_TOKEN_HOURS)
-        token = await self._issue_token(EmailVerificationToken, user.id, lifetime)
-        await self._mailer.send(user.email, emails.verification_email(token))
 
     async def _issue_token(self, table: TokenTable, user_id: UUID, lifetime: timedelta) -> str:
         """New single-use token; the previous unused ones of the same kind stop working."""

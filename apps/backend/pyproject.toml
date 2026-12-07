@@ -15,6 +15,7 @@ dependencies = [
     "huey>=2.5",
     "redis>=6.0",
     "httpx>=0.28",  # RAG gateway client
+    "pillow>=13.0",  # re-encodes profile photos (drops EXIF, bounds size)
 ]
 
 [dependency-groups]

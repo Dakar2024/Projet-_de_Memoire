@@ -11,8 +11,8 @@ from core.exceptions import AlreadyExistsError
 
 
 class AccountStatus(StrEnum):
-    PENDING_EMAIL  = "pending_email"
-    PENDING_REVIEW = "pending_review"
+    PENDING_REVIEW     = "pending_review"
+    PENDING_ACTIVATION = "pending_activation"
     ACTIVE         = "active"
     REJECTED       = "rejected"
     SUSPENDED      = "suspended"
@@ -31,13 +31,14 @@ class _Rule:
 _S = AccountStatus
 
 _RULES: dict[tuple[AccountStatus, AccountStatus], _Rule] = {
-    # The confirmed address is the request: the admin is told at once, or the account opens (listed institution).
-    (_S.PENDING_EMAIL, _S.PENDING_REVIEW): _Rule("user.verify_email", by_admin=False),
-    (_S.PENDING_EMAIL, _S.ACTIVE):         _Rule("user.auto_approve", by_admin=False),
-    (_S.PENDING_REVIEW, _S.ACTIVE):     _Rule("user.approve", by_admin=True),
-    (_S.PENDING_REVIEW, _S.REJECTED):   _Rule("user.reject", by_admin=True),
-    (_S.ACTIVE, _S.SUSPENDED):          _Rule("user.suspend", by_admin=True),
-    (_S.SUSPENDED, _S.ACTIVE):          _Rule("user.reactivate", by_admin=True),
+    # A request is created in `pending_review` and the admin is e-mailed at once (or, for a listed
+    # institution, directly in `pending_activation`). Approval sends a one-time link: clicking it proves
+    # the applicant owns the mailbox, so nobody can obtain an account with someone else's address.
+    (_S.PENDING_REVIEW, _S.PENDING_ACTIVATION): _Rule("user.approve", by_admin=True),
+    (_S.PENDING_REVIEW, _S.REJECTED):           _Rule("user.reject", by_admin=True),
+    (_S.PENDING_ACTIVATION, _S.ACTIVE):         _Rule("user.activate", by_admin=False),
+    (_S.ACTIVE, _S.SUSPENDED):                  _Rule("user.suspend", by_admin=True),
+    (_S.SUSPENDED, _S.ACTIVE):                  _Rule("user.reactivate", by_admin=True),
 }
 
 

@@ -1,4 +1,4 @@
-from piccolo.columns import UUID, ForeignKey, Integer, Text, Timestamptz, Varchar
+from piccolo.columns import UUID, Bytea, ForeignKey, Integer, Text, Timestamptz, Varchar
 from piccolo.columns.base import OnDelete
 from piccolo.table import Table
 
@@ -12,7 +12,7 @@ class User(Table, tablename="users"):
     full_name                 = Varchar(length=255, default="")
     role                      = Varchar(length=16, default="user")  # admin | user
     # Single source of truth for access; only AuthService.transition() writes it.
-    status                    = Varchar(length=32, default=AccountStatus.PENDING_EMAIL.value, index=True)
+    status                    = Varchar(length=32, default=AccountStatus.PENDING_REVIEW.value, index=True)
     profession                = Varchar(length=64, null=True, default=None)
     organization              = Varchar(length=255, null=True, default=None)
     intended_use              = Text(null=True, default=None)
@@ -24,6 +24,9 @@ class User(Table, tablename="users"):
     terms_accepted_at         = Timestamptz(null=True, default=None)
     no_patient_data_pledge_at = Timestamptz(null=True, default=None)
     daily_quota_override      = Integer(null=True, default=None)
+    # Either a preset icon id or a 256 px WebP photo (features/auth/avatar.py); a photo wins when both are set.
+    avatar_preset             = Varchar(length=40, null=True, default=None)
+    avatar_image              = Bytea(null=True, default=None)
     # Copied into the session token as `tv`; bumping it signs out every existing session.
     token_version             = Integer(default=0)
     created_at                = Timestamptz()

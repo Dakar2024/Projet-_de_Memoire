@@ -10,8 +10,8 @@ def _links(email: emails.Email) -> list[str]:
     return [word for word in email.text.split() if word.startswith("http")]
 
 
-def test_verification_link_points_to_the_frontend():
-    (link,) = _links(emails.verification_email("tok-123"))
+def test_the_approval_link_activates_the_account_on_the_frontend():
+    (link,) = _links(emails.approved_email("tok-123"))
     url = urlparse(link)
     assert link.startswith(settings.FRONTEND_URL)
     assert url.path == "/fr/verify-email"
@@ -26,10 +26,9 @@ def test_reset_link_points_to_the_frontend():
 @pytest.mark.parametrize(
     "email",
     [
-        emails.verification_email("t"),
         emails.already_registered_email(),
-        emails.access_request_email("a@aphp.fr", "AP-HP"),
-        emails.approved_email(),
+        emails.access_request_email("a@aphp.fr"),
+        emails.approved_email("t"),
         emails.rejected_email("Usage hors périmètre"),
         emails.rejected_email(None),
         emails.reset_password_email("t"),
@@ -52,7 +51,7 @@ def test_logo_is_embedded_inline():
 
     from core.mail import LOGO_CID, build_message
 
-    email = emails.approved_email()
+    email = emails.approved_email("t")
     assert f'src="cid:{LOGO_CID}"' in email.html
     raw = build_message(to="a@aphp.fr", subject=email.subject, text=email.text, html=email.html).as_bytes()
     parts = {part.get_content_type(): part for part in message_from_bytes(raw, policy=policy.default).walk()}

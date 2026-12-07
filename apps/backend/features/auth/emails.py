@@ -61,21 +61,6 @@ def _compose(
     return Email(subject=f"{subject} — {settings.APP_NAME}", text="\n".join(lines), html=html)
 
 
-def verification_email(token: str) -> Email:
-    return _compose(
-        "Confirmez votre adresse",
-        "Confirmez votre adresse e-mail",
-        [
-            "Vous avez demandé un accès à l'application. Confirmez votre adresse pour continuer :",
-            "votre demande sera ensuite transmise à un administrateur.",
-        ],
-        button_url=frontend_url("verify-email", token=token),
-        button_label="Confirmer mon adresse",
-        footnote=f"Ce lien est valable {settings.VERIFICATION_TOKEN_HOURS} h. "
-        "Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.",
-    )
-
-
 def already_registered_email() -> Email:
     return _compose(
         "Demande d'inscription",
@@ -90,31 +75,38 @@ def already_registered_email() -> Email:
     )
 
 
-def access_request_email(applicant_email: str, full_name: str) -> Email:
+def access_request_email(applicant_email: str) -> Email:
     return _compose(
         "Nouvelle demande d'accès",
         "Nouvelle demande d'accès à examiner",
-        [f"{full_name} ({applicant_email}) demande un accès et a confirmé son adresse e-mail."],
+        [f"{applicant_email} a fait une demande d'accès à la plateforme."],
         button_url=frontend_url("admin/requests"),
-        button_label="Examiner la demande",
+        button_label="Voir la demande",
     )
 
 
-def approved_email() -> Email:
+def approved_email(token: str) -> Email:
+    """Sent on approval: the button activates the account, which also proves the mailbox belongs to the applicant."""
     return _compose(
-        "Accès accordé",
-        "Votre accès est accordé",
-        ["Votre demande a été acceptée. Connectez-vous, puis complétez votre profil (fonction, établissement)."],
-        button_url=frontend_url("sign-in"),
-        button_label="Se connecter",
+        "Compte validé",
+        "Votre compte a été validé",
+        [
+            "Bonne nouvelle : votre demande d'accès a été acceptée.",
+            "Cliquez sur le bouton ci-dessous pour activer votre compte, puis connectez-vous.",
+        ],
+        button_url=frontend_url("verify-email", token=token),
+        button_label="Activer mon compte",
+        footnote=f"Ce lien est valable {settings.ACTIVATION_TOKEN_HOURS // 24} jours. "
+        "S'il a expiré, essayez de vous connecter : un nouveau lien vous sera proposé.",
     )
 
 
 def rejected_email(reason: str | None) -> Email:
-    paragraphs = ["Votre demande d'accès n'a pas été acceptée."]
+    paragraphs = ["Votre demande d'accès à la plateforme n'a pas été acceptée."]
     if reason:
         paragraphs.append(f"Motif : {reason}")
-    return _compose("Demande d'accès", "Votre demande d'accès", paragraphs)
+    paragraphs.append("Aucune autre action n'est nécessaire de votre part.")
+    return _compose("Demande d'accès", "Votre demande d'accès n'a pas été acceptée", paragraphs)
 
 
 def reset_password_email(token: str) -> Email:
