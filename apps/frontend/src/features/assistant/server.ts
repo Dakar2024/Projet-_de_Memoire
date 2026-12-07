@@ -2,7 +2,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { getCookie } from '@tanstack/react-start/server'
 import type { ApiErrorCode, AskQuestionResponse, Conversation, ConversationSummary } from '@/shared/api/contracts'
 import { USE_MOCKS, backendFetch, errorCode } from '@/shared/api/backend'
-import { mockUserForToken } from '@/shared/mocks/auth-store'
+import { mockRecordQuestion, mockUserForToken } from '@/shared/mocks/auth-store'
 import {
   mockAsk,
   mockDeleteConversation,
@@ -32,7 +32,9 @@ export const askQuestionFn = createServerFn({ method: 'POST' })
       if (!userId) return { ok: false, code: 'unauthorized' }
       // Rough RAG latency, so the waiting state is visible during development.
       await new Promise((resolve) => setTimeout(resolve, 1400))
-      return mockAsk(userId, data)
+      const result = mockAsk(userId, data)
+      if (result.ok) mockRecordQuestion(userId)
+      return result
     }
     const response = await backendFetch('/api/assistant/questions', { method: 'POST', json: data })
     if (!response.ok) return { ok: false, code: await errorCode(response) }

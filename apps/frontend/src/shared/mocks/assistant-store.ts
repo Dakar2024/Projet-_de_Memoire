@@ -49,6 +49,7 @@ function source(
     stars: STARS[reviewStatus] ?? 0,
     clinvarVariationId: variationId,
     clinvarUrl: `https://www.ncbi.nlm.nih.gov/clinvar/variation/${variationId}/`,
+    refseqUrl: null,
     archive: ARCHIVE,
     previousSignificanceFr: null,
     previousUntil: null,
@@ -67,7 +68,7 @@ const OUT_OF_SCOPE: Record<ScopeReason, string> = {
     "Cet outil ne donne pas de conseil de prise en charge ni d'interprétation clinique : il restitue ce que ClinVar documente.",
   other: 'Cette question sort du périmètre de l’outil, limité aux données ClinVar du panel de 18 gènes.',
   gene_out_of_panel:
-    "Ce gène ne fait pas partie du panel de l'outil (12 gènes du cancer du sein héréditaire, 6 gènes de la drépanocytose et des modificateurs de l'hémoglobine fœtale) : aucune fiche n'est disponible.",
+    "Ce gène ne fait pas partie du panel de l'outil (12 gènes du cancer du sein, 6 gènes de la drépanocytose et des modificateurs de l'hémoglobine fœtale) : aucune fiche n'est disponible.",
 }
 
 const NO_DOCUMENT = 'Aucune fiche ClinVar du panel ne correspond à cette question.'
@@ -196,6 +197,7 @@ export function mockAsk(userId: string, input: AskQuestionInput, now = new Date(
     createdAt: at,
     history: [],
     disclaimer: DISCLAIMER,
+    model: 'openai/gpt-oss-120b',
     ...cannedAnswer(input.question),
   }
   stored.messages.push({ id: crypto.randomUUID(), role: 'user', content: input.question, createdAt: at }, message)

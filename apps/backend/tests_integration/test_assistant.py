@@ -46,6 +46,7 @@ def test_answer_is_relayed_and_stored(client: TestClient, mailer: RecordingMaile
     assert message["sources"][0]["stars"] == 3
     assert message["sources"][0]["significanceFr"] == "Pathogène"
     assert message["sources"][0]["refseqUrl"] == "https://www.ncbi.nlm.nih.gov/nuccore/NM_007294.4"
+    assert message["model"] == "llama"  # named in the report, so a reader knows which model wrote the answer
 
     # One question, alone, with the trace for the costs.
     (request,) = rag.requests
@@ -57,6 +58,13 @@ def test_answer_is_relayed_and_stored(client: TestClient, mailer: RecordingMaile
     )
     assert event["message"] is not None
     assert sql("SELECT count(*) FROM message_sources")[0]["count"] == 2
+    assert [
+        row["event_type"]
+        for row in sql(
+            "SELECT event_type FROM user_activity "
+            "WHERE event_type = 'question' ORDER BY event_type"
+        )
+    ] == ["question"]
 
 
 def test_history_survives_sign_out(client: TestClient, mailer: RecordingMailer, rag: FakeRag):
@@ -84,6 +92,7 @@ def test_history_survives_sign_out(client: TestClient, mailer: RecordingMailer, 
         ("assistant", answer),
     ]
     assert len(thread["messages"][1]["sources"]) == 2
+    assert [m.get("model") for m in thread["messages"]] == [None, "llama", None, "llama"]
 
 
 def test_conversations_are_private(client: TestClient, mailer: RecordingMailer, rag: FakeRag):
@@ -129,6 +138,7 @@ def test_failures_cost_nothing(client, mailer, rag: FakeRag, reply, code, retry_
     assert sql("SELECT count(*) FROM conversations")[0]["count"] == 0
     assert client.get("/api/me/usage").json()["used"] == 0
     assert sql("SELECT error_code FROM usage_events")[0]["error_code"] == code
+    assert sql("SELECT count(*) FROM user_activity WHERE event_type = 'question'")[0]["count"] == 0
 
 
 def test_daily_quota(client: TestClient, mailer: RecordingMailer, rag: FakeRag):
@@ -196,14 +206,11 @@ def test_unverifiable_answers_are_stored(client: TestClient, mailer: RecordingMa
     assert response.json()["message"]["status"] == "unverifiable"
 
 
-def test_trace_for_admins_when_enabled(client: TestClient, mailer: RecordingMailer, rag: FakeRag):
+def test_admins_cannot_access_assistant_even_when_traces_are_enabled(client: TestClient):
     login(client, ADMIN_EMAIL, ADMIN_PASSWORD)
-    assert ask(client).json().get("trace") is None
-    sql(
-        "INSERT INTO app_settings (id, admin_trace_visible) VALUES (1, true) "
-        "ON CONFLICT (id) DO UPDATE SET admin_trace_visible = true"
-    )
-    assert ask(client).json()["trace"]["generation"]["cost_usd"] == 0.0012
+    assert ask(client).status_code == 403
+    assert client.get("/api/assistant/conversations").status_code == 403
+    assert client.get("/api/me/usage").status_code == 403
 
 
 def test_rename_pin_and_feedback(client: TestClient, mailer: RecordingMailer, rag: FakeRag):

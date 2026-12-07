@@ -7,6 +7,7 @@ export const askQuestionSchema = z.object({
   conversationId: z.string().min(1).max(64).optional(),
   question: z.string().trim().min(1).max(QUESTION_MAX),
   panel: z.enum(['brca', 'sickle']).optional(),
+  lang: z.enum(['fr', 'en']).optional(),
 })
 
 export const conversationIdSchema = z.object({ id: z.string().min(1).max(64) })

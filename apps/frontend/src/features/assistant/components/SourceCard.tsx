@@ -3,6 +3,7 @@ import { ArrowUpRight, Star } from 'lucide-react'
 import type { AnswerSource } from '@/shared/api/contracts'
 import { cn } from '@/lib/utils'
 import { significanceTone, type SignificanceTone } from '../significance'
+import { clinvarLink, refseqAccession, refseqLink } from '../links'
 
 const DOT: Record<SignificanceTone, string> = {
   p: 'bg-sig-p',
@@ -49,10 +50,15 @@ function ReviewStars({ stars, reviewStatus }: { stars: number; reviewStatus: str
   )
 }
 
+const LINK_CLASS = 'inline-flex min-h-8 items-center gap-1 rounded-md text-xs font-medium text-primary hover:underline'
+
 export function SourceCard({ source }: { source: AnswerSource }) {
   const { t } = useLingui()
+  const clinvarUrl = clinvarLink(source.clinvarUrl)
+  const refseqUrl = refseqLink(source.refseqUrl)
+  const accession = refseqUrl ? refseqAccession(refseqUrl) : null
   return (
-    <li className="flex min-w-0 flex-col gap-2.5 rounded-xl border border-border bg-card p-3.5">
+    <li className="flex min-w-0 flex-col gap-2.5 rounded-xl border border-border bg-card/70 p-3.5 transition-colors hover:border-primary/30 hover:bg-card">
       <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
         <span>
           [{source.rank}] ClinVar{source.clinvarVariationId ? ` · VCV ${source.clinvarVariationId}` : ''}
@@ -65,18 +71,32 @@ export function SourceCard({ source }: { source: AnswerSource }) {
       </p>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <SignificanceChip significance={source.significance} label={source.significanceFr} />
-        {source.clinvarUrl && (
-          <a
-            href={source.clinvarUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-8 items-center gap-1 rounded-md text-xs font-medium text-primary hover:underline"
-            aria-label={t`Ouvrir la fiche ClinVar ${source.clinvarVariationId ?? ''} dans un nouvel onglet`}
-          >
-            ClinVar
-            <ArrowUpRight className="size-3.5" aria-hidden="true" />
-          </a>
-        )}
+        <div className="flex flex-wrap items-center gap-3">
+          {refseqUrl && (
+            <a
+              href={refseqUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={LINK_CLASS}
+              aria-label={t`Ouvrir le transcrit RefSeq ${accession ?? ''} dans un nouvel onglet`}
+            >
+              {accession ? <span className="font-mono">{accession}</span> : 'RefSeq'}
+              <ArrowUpRight className="size-3.5" aria-hidden="true" />
+            </a>
+          )}
+          {clinvarUrl && (
+            <a
+              href={clinvarUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={LINK_CLASS}
+              aria-label={t`Ouvrir la fiche ClinVar ${source.clinvarVariationId ?? ''} dans un nouvel onglet`}
+            >
+              ClinVar
+              <ArrowUpRight className="size-3.5" aria-hidden="true" />
+            </a>
+          )}
+        </div>
       </div>
     </li>
   )

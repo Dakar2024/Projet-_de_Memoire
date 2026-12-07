@@ -1,4 +1,5 @@
 import asyncio
+import json
 
 import httpx
 import pytest
@@ -23,6 +24,20 @@ def test_a_source_keeps_its_refseq_link():
     rag = RagClient(httpx.AsyncClient(transport=transport, base_url="http://rag"))
     answer = asyncio.run(rag.ask("question"))
     assert answer.sources[0].refseq_url == "https://www.ncbi.nlm.nih.gov/nuccore/NM_007294.4"
+
+
+def test_the_interface_language_is_sent_only_when_known():
+    bodies: list[bytes] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        bodies.append(request.content)
+        return httpx.Response(200, json={"status": "answered", "answer": "a", "disclaimer": "d"})
+
+    rag = RagClient(httpx.AsyncClient(transport=httpx.MockTransport(handler), base_url="http://rag"))
+    asyncio.run(rag.ask("question", "en"))
+    asyncio.run(rag.ask("question"))
+    assert json.loads(bodies[0]) == {"question": "question", "trace": True, "lang": "en"}
+    assert json.loads(bodies[1]) == {"question": "question", "trace": True}
 
 
 def test_unexpected_answer_shape_is_an_internal_error():

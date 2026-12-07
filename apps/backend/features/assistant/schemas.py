@@ -7,7 +7,7 @@ from uuid import UUID
 from pydantic import Field, StringConstraints
 
 from core.schemas import CamelModel
-from features.assistant.rag_client import AnswerStatus
+from features.assistant.rag_client import AnswerStatus, Lang
 
 PanelId = Literal["brca", "sickle"]
 
@@ -19,6 +19,7 @@ class AskQuestionRequest(CamelModel):
     conversation_id: UUID | None = None
     question:        Question
     panel:           PanelId | None = None
+    lang:            Lang | None = None
 
 
 class SourceResponse(CamelModel):
@@ -55,6 +56,7 @@ class AssistantMessageResponse(CamelModel):
     history:      list[str]
     sources:      list[SourceResponse]
     disclaimer:   str
+    model:        str | None = None  # generation model, from the usage event; None if the event was purged
 
 
 ChatMessage = Annotated[UserMessageResponse | AssistantMessageResponse, Field(discriminator="role")]
@@ -64,7 +66,7 @@ class AskQuestionResponse(CamelModel):
     conversation_id: UUID
     message:         AssistantMessageResponse
     quota_remaining: int
-    # Admins only, and only when the admin_trace_visible setting is on: never the cost to a user.
+    # Kept for wire compatibility; user-facing assistant routes never expose internal traces.
     trace:           dict[str, Any] | None = None
 
 

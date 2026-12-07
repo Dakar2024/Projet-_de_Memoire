@@ -12,6 +12,7 @@ from features.assistant.rag_errors import AssistantError, assistant_unavailable,
 logger = logging.getLogger(__name__)
 
 AnswerStatus = Literal["answered", "partial", "not_in_sources", "out_of_scope", "unverifiable"]
+Lang = Literal["fr", "en"]
 
 
 class RagSource(BaseModel):
@@ -80,10 +81,14 @@ class RagClient:
     def __init__(self, http: httpx.AsyncClient) -> None:
         self._http = http
 
-    async def ask(self, question: str) -> RagAnswer:
+    async def ask(self, question: str, lang: Lang | None = None) -> RagAnswer:
         """One question, alone: the RAG has no memory and must judge each question by itself."""
+        payload: dict[str, Any] = {"question": question, "trace": True}
+        # The RAG uses the interface language only when the question's own language is unclear.
+        if lang is not None:
+            payload["lang"] = lang
         try:
-            response = await self._http.post("/v1/questions", json={"question": question, "trace": True})
+            response = await self._http.post("/v1/questions", json=payload)
         except httpx.TimeoutException:
             raise assistant_unavailable() from None
         except httpx.TransportError as exc:

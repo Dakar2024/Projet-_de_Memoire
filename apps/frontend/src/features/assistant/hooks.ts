@@ -1,5 +1,6 @@
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 import type { AskQuestionInput, Conversation } from '@/shared/api/contracts'
+import { useLocale } from '@/lib/i18n-utils'
 import { askQuestionFn, deleteConversationFn, getConversationFn, listConversationsFn } from './server'
 
 export const conversationsQuery = queryOptions({
@@ -17,13 +18,14 @@ export const conversationQuery = (id: string) =>
   })
 
 /**
- * Sends a question. On success the thread and the sidebar are refetched before the mutation
+ * Sends a question with the interface language. On success the thread and the sidebar are refetched before the mutation
  * settles, so the pending bubble is only removed once the stored answer is on screen.
  */
 export function useAskQuestion() {
   const queryClient = useQueryClient()
+  const lang = useLocale()
   return useMutation({
-    mutationFn: (input: AskQuestionInput) => askQuestionFn({ data: input }),
+    mutationFn: (input: Omit<AskQuestionInput, 'lang'>) => askQuestionFn({ data: { ...input, lang } }),
     onSuccess: async (result) => {
       if (!result.ok) return
       await Promise.all([

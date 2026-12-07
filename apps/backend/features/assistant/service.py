@@ -30,6 +30,7 @@ from features.assistant.tables import Conversation, Feedback, Message, MessageSo
 from features.assistant.threads import conversation_title, decode_cursor, encode_cursor, escape_like
 from features.auth.tables import User
 from features.usage import service as usage
+from features.usage.activity import record_activity
 from features.usage.tables import UsageEvent
 
 PAGE_SIZE = 30
@@ -78,7 +79,7 @@ class AssistantService:
         asked_at = _now()
         started = time.perf_counter()
         try:
-            answer = await self._rag.ask(data.question)
+            answer = await self._rag.ask(data.question, data.lang)
         except AssistantError as error:
             await usage.release(user.id, day)
             await UsageEvent(
@@ -117,13 +118,13 @@ class AssistantService:
                 latency_ms=latency_ms,
                 rag_request_id=answer.request_id,
             ).save().run()
+            await record_activity(user.id, "question")
 
-        show_trace = user.role == "admin" and config.admin_trace_visible
         return AskQuestionResponse(
             conversation_id=conversation.id,
             message=await self._assistant_message(reply),
             quota_remaining=max(limit - used, 0),
-            trace=answer.trace if show_trace else None,
+            trace=None,
         )
 
     async def _save_answer(self, conversation_id: UUID, answer: RagAnswer, at: datetime) -> Message:
@@ -182,7 +183,9 @@ class AssistantService:
             .order_by(Message.created_at, Message.id)
             .run()
         )
-        sources = await self._sources_by_message([m.id for m in messages if m.role == "assistant"])
+        answer_ids = [m.id for m in messages if m.role == "assistant"]
+        sources = await self._sources_by_message(answer_ids)
+        models = await self._models_by_message(answer_ids)
         return ConversationResponse(
             id=conversation.id,
             title=conversation.title,
@@ -192,7 +195,7 @@ class AssistantService:
             messages=[
                 UserMessageResponse(id=m.id, content=m.content, created_at=m.created_at)
                 if m.role == "user"
-                else self._to_response(m, sources.get(m.id, []))
+                else self._to_response(m, sources.get(m.id, []), models.get(m.id))
                 for m in messages
             ],
         )
@@ -265,13 +268,27 @@ class AssistantService:
             grouped.setdefault(row.message, []).append(row)
         return grouped
 
+    @staticmethod
+    async def _models_by_message(message_ids: list[UUID]) -> dict[UUID, str]:
+        # The usage event already records the model of each answer: no copy on the message, and older answers have it.
+        if not message_ids:
+            return {}
+        rows = await (
+            UsageEvent.select(UsageEvent.message, UsageEvent.model)
+            .where(UsageEvent.message.is_in(message_ids) & UsageEvent.model.is_not_null())
+            .run()
+        )
+        return {row["message"]: row["model"] for row in rows}
+
     async def _assistant_message(self, message: Message) -> AssistantMessageResponse:
-        return self._to_response(message, (await self._sources_by_message([message.id])).get(message.id, []))
+        sources = (await self._sources_by_message([message.id])).get(message.id, [])
+        return self._to_response(message, sources, (await self._models_by_message([message.id])).get(message.id))
 
     @staticmethod
-    def _to_response(message: Message, sources: list[MessageSource]) -> AssistantMessageResponse:
+    def _to_response(message: Message, sources: list[MessageSource], model: str | None) -> AssistantMessageResponse:
         return AssistantMessageResponse(
             id=message.id,
+            model=model,
             content=message.content,
             created_at=message.created_at,
             status=cast(AnswerStatus, message.status),

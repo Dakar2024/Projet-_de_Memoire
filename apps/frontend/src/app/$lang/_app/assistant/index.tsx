@@ -37,9 +37,9 @@ function NewConversation() {
 
   if (!sent) {
     return (
-      <main className="flex flex-1 flex-col items-center justify-center gap-8 overflow-y-auto px-5 py-10">
+      <main className="flex min-h-0 flex-1 flex-col items-center justify-center gap-6 overflow-y-auto px-4 py-8 sm:gap-8 sm:px-5 sm:py-10">
         <EmptyState name={user.fullName} onPick={(question) => send(question, undefined)} />
-        <div className="w-full max-w-[760px]">
+        <div className="w-full max-w-[680px]">
           <Composer onSubmit={send} autoFocus />
         </div>
         <AssistantFooter />
@@ -49,7 +49,7 @@ function NewConversation() {
 
   return (
     <>
-      <main className="flex-1 overflow-y-auto">
+      <main className="min-h-0 flex-1 overflow-y-auto">
         <Thread
           messages={[]}
           pending={failed ? undefined : sent.question}
@@ -57,7 +57,7 @@ function NewConversation() {
           onRetry={() => send(sent.question, sent.panel)}
         />
       </main>
-      <div className="mx-auto w-full max-w-[820px] px-5 pb-4">
+      <div className="mx-auto w-full max-w-[680px] shrink-0 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-5">
         <Composer onSubmit={send} disabled={ask.isPending} />
         <AssistantFooter />
       </div>

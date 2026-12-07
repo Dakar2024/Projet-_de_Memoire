@@ -21,7 +21,12 @@ type ComposerProps = {
   initialValue?: string
 }
 
-export function Composer({ onSubmit, disabled = false, autoFocus = false, initialValue = '' }: ComposerProps) {
+export function Composer({
+  onSubmit,
+  disabled = false,
+  autoFocus = false,
+  initialValue = '',
+}: ComposerProps) {
   const { t, i18n } = useLingui()
   const [value, setValue] = useState(initialValue)
   const [panel, setPanel] = useState<PanelId | undefined>(undefined)
@@ -38,6 +43,7 @@ export function Composer({ onSubmit, disabled = false, autoFocus = false, initia
 
   const question = value.trim()
   const tooLong = value.length > QUESTION_MAX
+  const showCount = value.length > QUESTION_MAX * 0.8
   const canSend = !disabled && question.length > 0 && !tooLong
 
   function submit(event?: FormEvent) {
@@ -58,64 +64,62 @@ export function Composer({ onSubmit, disabled = false, autoFocus = false, initia
   return (
     <form
       onSubmit={submit}
-      className="flex flex-col gap-2 rounded-[22px] border border-border bg-card p-2.5 shadow-elevated transition-colors focus-within:border-primary/60"
+      className="mx-auto flex w-full max-w-[880px] flex-col gap-2 rounded-[24px] border border-border bg-card/85 p-2 shadow-elevated backdrop-blur-xl transition-[border-color,box-shadow] focus-within:border-primary/60 focus-within:ring-4 focus-within:ring-primary/10"
     >
       <label htmlFor="question" className="sr-only">
         <Trans>Votre question</Trans>
       </label>
-      <textarea
-        id="question"
-        ref={textarea}
-        rows={1}
-        value={value}
-        autoFocus={autoFocus}
-        onChange={(e) => setValue(e.target.value)}
-        onKeyDown={onKeyDown}
-        placeholder={t`Posez votre question sur un variant`}
-        aria-describedby="question-hint"
-        aria-invalid={tooLong || undefined}
-        className="min-h-11 w-full resize-none overflow-hidden bg-transparent px-2.5 py-2 text-[15px] leading-relaxed outline-none placeholder:text-faint"
-      />
-      <div className="flex items-center gap-2 pl-1">
-        {PANEL_FILTER && (
-          <div role="radiogroup" aria-label={t`Panel interrogé`} className="flex flex-wrap gap-1">
-            {([undefined, 'brca', 'sickle'] as const).map((id) => (
-              <button
-                key={id ?? 'all'}
-                type="button"
-                role="radio"
-                aria-checked={panel === id}
-                onClick={() => setPanel(id)}
-                className={cn(
-                  'min-h-8 rounded-full border px-3 text-xs transition-colors',
-                  panel === id
-                    ? 'border-primary bg-primary/10 text-foreground'
-                    : 'border-border text-muted-foreground hover:bg-muted',
-                )}
-              >
-                {id ? i18n._(PANEL_LABELS[id]) : t`Tous les panels`}
-              </button>
-            ))}
-          </div>
-        )}
-        <p id="question-hint" className={cn('ml-auto text-xs', tooLong ? 'text-destructive' : 'text-faint')}>
-          {value.length > QUESTION_MAX * 0.8 ? (
-            `${value.length} / ${QUESTION_MAX}`
-          ) : (
-            <span className="max-sm:sr-only">
-              <Trans>Identifiant rs, notation HGVS ou phrase libre · Maj + Entrée pour aller à la ligne</Trans>
-            </span>
+      <div className="flex items-center gap-1 rounded-[20px] bg-transparent px-1 py-1 sm:gap-2 sm:px-2">
+        <textarea
+          id="question"
+          ref={textarea}
+          rows={1}
+          value={value}
+          autoFocus={autoFocus}
+          onChange={(e) => setValue(e.target.value)}
+          onKeyDown={onKeyDown}
+          placeholder={t`Poser votre question à Genomica`}
+          aria-describedby={showCount ? 'question-hint' : undefined}
+          aria-invalid={tooLong || undefined}
+          className="min-h-11 max-h-60 min-w-0 flex-1 resize-none overflow-hidden bg-transparent px-1 py-2 text-[15px] leading-relaxed outline-none placeholder:text-faint"
+        />
+        <div className="flex shrink-0 items-center gap-1">
+          {showCount && (
+            <p id="question-hint" className={cn('mr-1 text-xs text-faint', tooLong && 'text-destructive')}>
+              {value.length} / {QUESTION_MAX}
+            </p>
           )}
-        </p>
-        <button
-          type="submit"
-          disabled={!canSend}
-          className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-opacity disabled:opacity-35"
-          aria-label={t`Envoyer la question`}
-        >
-          <ArrowUp className="size-5" aria-hidden="true" />
-        </button>
+          <button
+            type="submit"
+            disabled={!canSend}
+            className="btn-brand inline-flex size-10 shrink-0 items-center justify-center rounded-full transition-opacity hover:brightness-105 disabled:opacity-35"
+            aria-label={t`Envoyer la question`}
+          >
+            <ArrowUp className="size-5" aria-hidden="true" />
+          </button>
+        </div>
       </div>
+      {PANEL_FILTER && (
+        <div role="radiogroup" aria-label={t`Panel interrogé`} className="flex flex-wrap gap-1 px-2">
+          {([undefined, 'brca', 'sickle'] as const).map((id) => (
+            <button
+              key={id ?? 'all'}
+              type="button"
+              role="radio"
+              aria-checked={panel === id}
+              onClick={() => setPanel(id)}
+              className={cn(
+                'min-h-8 rounded-full border px-3 text-xs transition-colors',
+                panel === id
+                  ? 'border-primary bg-primary/10 text-foreground'
+                  : 'border-border text-muted-foreground hover:bg-muted',
+              )}
+            >
+              {id ? i18n._(PANEL_LABELS[id]) : t`Tous les panels`}
+            </button>
+          ))}
+        </div>
+      )}
     </form>
   )
 }
