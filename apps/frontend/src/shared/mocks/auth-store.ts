@@ -13,12 +13,15 @@ import type {
   AdminUserStatus,
   AdminUsersResponse,
   ApiErrorCode,
+  DomainAccounts,
+  MailboxKind,
   VerifyEmailOutcome,
   ProfileUpdateInput,
   SignInInput,
   SignUpInput,
   User,
 } from '@/shared/api/contracts'
+import { isPersonalDomain, isProfessionalEmail } from '@/features/auth/email'
 
 /**
  * In-memory stand-in for the backend `auth` feature, used only when VITE_USE_MOCKS=true.
@@ -38,6 +41,7 @@ type StoredUser = User & {
   approvedAt: string | null
   approvedBy: string | null
   rejectionReason: string | null
+  avatar?: string | null
 }
 
 const DEMO_PASSWORD = 'genomica-demo-2026'
@@ -168,8 +172,8 @@ const resetTokens = new Map<string, string>()
 const SIGN_IN_STATUSES: ReadonlySet<User['status']> = new Set(['active'])
 
 const STATUS_ERRORS: Partial<Record<User['status'], ApiErrorCode>> = {
-  pending_email: 'account_pending_email',
   pending_review: 'account_pending_review',
+  pending_activation: 'account_pending_activation',
   rejected: 'account_rejected',
   suspended: 'account_suspended',
 }
@@ -199,14 +203,18 @@ export function mockSignUp(input: SignUpInput): MockResult<null> {
   if (adminSettings.registrationMode === 'invite_only') {
     return { ok: false, code: 'registration_closed' }
   }
+  const domain = email.slice(email.lastIndexOf('@') + 1)
+  // Same rule as the backend: a listed institution skips the review, a personal mailbox never does.
+  const autoApproved = adminSettings.registrationMode === 'open_domains' &&
+    adminSettings.allowedEmailDomains.includes(domain) && !isPersonalDomain(domain)
   // Same answer whether the address exists or not, as the real backend does.
   if (!users.has(email)) {
     users.set(email, {
       id: crypto.randomUUID(),
       email,
-      fullName: input.fullName.trim(),
+      fullName: '',
       role: 'user',
-      status: 'pending_email',
+      status: autoApproved ? 'pending_activation' : 'pending_review',
       profession: null,
       organization: null,
       password: input.password,
@@ -216,12 +224,12 @@ export function mockSignUp(input: SignUpInput): MockResult<null> {
       dailyQuotaOverride: null,
       intendedUse: null,
       emailVerifiedAt: null,
-      approvedAt: null,
+      approvedAt: autoApproved ? new Date().toISOString() : null,
       approvedBy: null,
       rejectionReason: null,
     })
   }
-  if (users.get(email)?.status === 'pending_email') issueLink(verificationTokens, email, 'verify-email')
+  if (users.get(email)?.status === 'pending_activation') issueLink(verificationTokens, email, 'verify-email')
   return { ok: true, value: null }
 }
 
@@ -230,6 +238,34 @@ export function mockUserForToken(token: string | undefined): User | null {
   const email = sessions.get(token)
   const stored = email ? users.get(email) : undefined
   return stored && SIGN_IN_STATUSES.has(stored.status) ? publicUser(stored) : null
+}
+
+function activeSessionUser(token: string | undefined): StoredUser | undefined {
+  const email = token ? sessions.get(token) : undefined
+  const stored = email ? users.get(email) : undefined
+  return stored?.status === 'active' ? stored : undefined
+}
+
+export function mockGetAvatar(token: string | undefined): string | null {
+  return activeSessionUser(token)?.avatar ?? null
+}
+
+/** Kept as sent: the real backend re-encodes photos, the mock only stores them. */
+export function mockSetAvatar(
+  token: string | undefined,
+  input: { preset: string } | { image: string },
+): MockResult<string> {
+  const stored = activeSessionUser(token)
+  if (!stored) return { ok: false, code: 'forbidden' }
+  stored.avatar = 'image' in input ? input.image : input.preset
+  return { ok: true, value: stored.avatar }
+}
+
+export function mockRemoveAvatar(token: string | undefined): MockResult<null> {
+  const stored = activeSessionUser(token)
+  if (!stored) return { ok: false, code: 'forbidden' }
+  stored.avatar = null
+  return { ok: true, value: null }
 }
 
 export function mockUpdateProfile(
@@ -260,21 +296,17 @@ function consume(store: Map<string, string>, token: string): StoredUser | undefi
 
 export function mockResendVerification(email: string): void {
   const normalized = email.trim().toLowerCase()
-  if (users.get(normalized)?.status === 'pending_email') issueLink(verificationTokens, normalized, 'verify-email')
+  if (users.get(normalized)?.status === 'pending_activation') issueLink(verificationTokens, normalized, 'verify-email')
 }
 
-/** Same rule as the backend: the confirmed address files the request, or opens the account when the domain is listed. */
+/** Same rule as the backend: the link of the approval e-mail opens the account, once. */
 export function mockVerifyEmail(token: string): MockResult<VerifyEmailOutcome> {
   const stored = consume(verificationTokens, token)
-  if (!stored || stored.status !== 'pending_email') return { ok: false, code: 'invalid_token' }
-  const domain = stored.email.slice(stored.email.lastIndexOf('@') + 1)
-  const autoApproved = adminSettings.registrationMode === 'open_domains' &&
-    adminSettings.allowedEmailDomains.includes(domain)
-  const now = new Date().toISOString()
-  stored.status = autoApproved ? 'active' : 'pending_review'
-  stored.emailVerifiedAt = now
-  stored.approvedAt = autoApproved ? now : null
-  return { ok: true, value: stored.status }
+  if (!stored || stored.status !== 'pending_activation') return { ok: false, code: 'invalid_token' }
+  stored.status = 'active'
+  stored.emailVerifiedAt = new Date().toISOString()
+  recordAudit(stored.id, 'user.activate', stored.id, {})
+  return { ok: true, value: 'active' }
 }
 
 export function mockForgotPassword(email: string): void {
@@ -310,10 +342,11 @@ export function mockDecide(id: string, decision: 'approve' | 'reject', actorId =
   const stored = [...users.values()].find((u) => u.id === id)
   if (!stored) return { ok: false, code: 'not_found' }
   if (stored.status !== 'pending_review') return { ok: false, code: 'invalid_transition' }
-  stored.status = decision === 'approve' ? 'active' : 'rejected'
+  stored.status = decision === 'approve' ? 'pending_activation' : 'rejected'
   if (decision === 'approve') {
     stored.approvedAt = new Date().toISOString()
     stored.approvedBy = actorId
+    issueLink(verificationTokens, stored.email, 'verify-email')
   }
   recordAudit(actorId, `user.${decision}`, stored.id, { withReason: decision === 'reject' })
   return { ok: true, value: null }
@@ -335,12 +368,14 @@ export function mockRecordQuestion(userId: string): void {
 export function mockAdminListUsers(input: {
   query: string
   status?: AdminUserStatus
+  mailbox?: MailboxKind
   limit: number
   offset: number
 }): AdminUsersResponse {
   const query = input.query.toLocaleLowerCase()
   const filtered = [...users.values()]
     .filter((user) => !input.status || toAdminUser(user).status === input.status)
+    .filter((user) => !input.mailbox || toAdminUser(user).personalEmail === (input.mailbox === 'personal'))
     .filter((user) => !query || `${user.fullName} ${user.email}`.toLocaleLowerCase().includes(query))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   return {
@@ -502,8 +537,10 @@ export function mockAdminAnalytics(days: 1 | 7 | 30 | 90 | 365): AdminAnalyticsR
   }
 }
 
-export function mockAdminAudit(input: { limit: number; offset: number }): AdminAuditResponse {
-  const sorted = [...auditEvents].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+export function mockAdminAudit(input: { limit: number; offset: number; target?: string }): AdminAuditResponse {
+  const sorted = auditEvents
+    .filter((event) => !input.target || event.targetId === input.target)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   return {
     items: sorted.slice(input.offset, input.offset + input.limit),
     total: sorted.length,
@@ -546,6 +583,7 @@ function toAdminUser(user: StoredUser): AdminUser {
     lastLoginAt: user.lastLoginAt,
     loginCount: user.loginCount,
     dailyQuotaOverride: user.dailyQuotaOverride,
+    personalEmail: !isProfessionalEmail(user.email),
   }
 }
 
@@ -554,7 +592,7 @@ function adminUserStatus(user: StoredUser): AdminUserStatus {
     const activeCutoff = Date.now() - 30 * dayMs
     return user.lastLoginAt !== null && Date.parse(user.lastLoginAt) >= activeCutoff ? 'active' : 'inactive'
   }
-  if (user.status === 'pending_email' || user.status === 'pending_review') {
+  if (user.status === 'pending_review' || user.status === 'pending_activation') {
     return 'pending'
   }
   return user.status
@@ -568,7 +606,33 @@ function toAdminUserDetails(user: StoredUser): AdminUserDetails {
     approvedAt: user.approvedAt,
     approvedBy: user.approvedBy,
     rejectionReason: user.rejectionReason,
+    avatar: user.avatar ?? null,
   }
+}
+
+const domainOf = (email: string) => email.slice(email.lastIndexOf('@') + 1)
+
+export function mockDomainAccounts(domain: string): DomainAccounts {
+  const accounts = [...users.values()].filter((user) => user.role === 'user' && domainOf(user.email) === domain)
+  return {
+    domain,
+    active: accounts.filter((user) => user.status === 'active').length,
+    pending: accounts.filter((user) => user.status === 'pending_review' || user.status === 'pending_activation').length,
+  }
+}
+
+/** Same rules as AdminService.suspend_domain: personal domains only, and only once the domain is closed. */
+export function mockSuspendDomain(domain: string, actorId: string): MockResult<number> {
+  if (!isPersonalDomain(domain)) return { ok: false, code: 'validation_error' }
+  if (adminSettings.allowedEmailDomains.includes(domain)) return { ok: false, code: 'domain_still_allowed' }
+  const targets = [...users.values()].filter(
+    (user) => user.role === 'user' && user.status === 'active' && domainOf(user.email) === domain,
+  )
+  for (const user of targets) {
+    user.status = 'suspended'
+    recordAudit(actorId, 'user.suspend', user.id, { closed_domain: domain })
+  }
+  return { ok: true, value: targets.length }
 }
 
 function activeAdminCount(): number {

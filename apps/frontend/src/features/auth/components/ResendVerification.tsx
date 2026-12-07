@@ -7,7 +7,7 @@ import { useResendVerification } from '../hooks'
 import { emailSchema } from '../schemas'
 import { Field, inputClass } from './FormBits'
 
-/** Asks for a fresh verification link; the answer is the same whether the address is known or not. */
+/** Asks for a fresh activation link (approved accounts); the answer is the same whether the address is known or not. */
 export function ResendVerification() {
   // Before hydration a click would submit the native form and reload the page with the fields emptied.
   const hydrated = useHydrated()
@@ -30,14 +30,14 @@ export function ResendVerification() {
   if (resend.data?.ok) {
     return (
       <p role="status" className="rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
-        <Trans>Si une demande est en attente pour cette adresse, un nouveau lien vient d'être envoyé.</Trans>
+        <Trans>Si un compte validé attend son activation pour cette adresse, un nouveau lien vient d'être envoyé.</Trans>
       </p>
     )
   }
 
   return (
     <form noValidate method="post" onSubmit={onSubmit} className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5">
-      <Field label={<Trans>Pas reçu l'e-mail ? Recevoir un nouveau lien</Trans>} error={error}>
+      <Field label={<Trans>Lien expiré ou e-mail introuvable ? Recevoir un nouveau lien d’activation</Trans>} error={error}>
         {(a11y) => (
           <input
             {...a11y}

@@ -8,11 +8,11 @@ import { PASSWORD_MIN_LENGTH, signUpFormSchema } from '../schemas'
 import { AuthHeading, AuthTabs, Field, FormAlert, PasswordInput, PasswordStrength, inputClass } from './FormBits'
 import { SsoBlock } from './SsoBlock'
 
-type FieldName = 'fullName' | 'email' | 'password' | 'passwordConfirm' | 'consent'
+type FieldName = 'email' | 'password' | 'passwordConfirm' | 'consent'
 
 /**
- * Access request kept to the essentials: name, professional e-mail, password and one consent.
- * Profession and institution are completed from the profile once the admin has approved the account.
+ * Access request kept to the essentials: professional e-mail, password and one consent.
+ * Name, profession and institution are completed from the profile once the admin has approved the account.
  */
 export function SignUpForm() {
   // Before hydration a click would submit the native form and reload the page with the fields emptied.
@@ -32,7 +32,6 @@ export function SignUpForm() {
     const form = new FormData(event.currentTarget)
     const consent = form.get('consent') === 'on'
     const parsed = signUpFormSchema.safeParse({
-      fullName: String(form.get('fullName') ?? ''),
       email: String(form.get('email') ?? '').trim(),
       password: String(form.get('password') ?? ''),
       passwordConfirm: String(form.get('passwordConfirm') ?? ''),
@@ -43,8 +42,7 @@ export function SignUpForm() {
       const next: Partial<Record<FieldName, string>> = {}
       for (const issue of parsed.error.issues) {
         const name = String(issue.path[0])
-        if (name === 'fullName') next.fullName = t`Indiquez votre nom et prénom.`
-        else if (name === 'email') next.email = t`Saisissez une adresse e-mail valide.`
+        if (name === 'email') next.email = t`Saisissez une adresse e-mail valide.`
         else if (name === 'password') next.password = t`${PASSWORD_MIN_LENGTH} caractères minimum.`
         else if (name === 'passwordConfirm') next.passwordConfirm = t`Les mots de passe ne correspondent pas.`
         else next.consent = t`Vous devez accepter ces conditions pour continuer.`
@@ -56,7 +54,7 @@ export function SignUpForm() {
     const { passwordConfirm: _confirm, ...request } = parsed.data
     signUp.mutate(request, {
       onSuccess: (result) => {
-        if (result.ok) return navigate({ to: '/$lang/pending', params: { lang }, search: { reason: 'pending_email' } })
+        if (result.ok) return navigate({ to: '/$lang/pending', params: { lang }, search: { reason: 'pending_review' } })
         const message = i18n._(errorMessage(new ApiError(result.code, 400)))
         // The refusal concerns the address: show it under the field, where the user will correct it.
         if (result.code === 'email_not_professional') setErrors({ email: message })
@@ -76,19 +74,6 @@ export function SignUpForm() {
       <form noValidate method="post" onSubmit={onSubmit} className="flex flex-col gap-5">
         <SsoBlock />
         {formError && <FormAlert>{formError}</FormAlert>}
-        <Field label={<Trans>Nom et prénom</Trans>} error={errors.fullName}>
-          {(a11y) => (
-            <input
-              {...a11y}
-              name="fullName"
-              type="text"
-              autoComplete="name"
-              maxLength={255}
-              placeholder="Awa Diop"
-              className={inputClass}
-            />
-          )}
-        </Field>
         <Field
           label={<Trans>E-mail professionnel</Trans>}
           error={errors.email}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isProfessionalEmail } from './email'
+import { isPersonalDomain, isProfessionalEmail } from './email'
 
 describe('isProfessionalEmail', () => {
   it.each(['a.diop@chu-exemple.fr', 'x@inserm.fr', 'lab@univ-dakar.sn', 'A.Diop@CHU-Exemple.FR'])('accepts %s', (email) => {
@@ -12,4 +12,12 @@ describe('isProfessionalEmail', () => {
       expect(isProfessionalEmail(email)).toBe(false)
     },
   )
+})
+
+describe('isPersonalDomain', () => {
+  it('recognises consumer mailbox domains only', () => {
+    expect(isPersonalDomain('gmail.com')).toBe(true)
+    expect(isPersonalDomain(' Hotmail.FR ')).toBe(true)
+    expect(isPersonalDomain('chu-fann.sn')).toBe(false)
+  })
 })

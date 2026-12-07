@@ -3,7 +3,7 @@
  * institution's address. Client-side hint only; the backend enforces its own allow/deny lists
  * (`allowed_email_domains` in the admin settings).
  */
-const CONSUMER_DOMAINS = new Set([
+export const CONSUMER_DOMAINS: ReadonlySet<string> = new Set([
   'gmail.com',
   'googlemail.com',
   'yahoo.com',
@@ -38,6 +38,11 @@ const CONSUMER_DOMAINS = new Set([
   'laposte.net',
   'bbox.fr',
 ])
+
+/** A consumer mailbox domain (gmail.com…): only admitted while the admin lists it. */
+export function isPersonalDomain(domain: string): boolean {
+  return CONSUMER_DOMAINS.has(domain.trim().toLowerCase())
+}
 
 export function isProfessionalEmail(email: string): boolean {
   const at = email.lastIndexOf('@')

@@ -24,6 +24,16 @@ msgstr ""
 msgid "{0} : {1} variants au total, dont {pathogenicPct} pathogènes ou probablement pathogènes."
 msgstr ""
 
+#. placeholder {0}: item.active
+#: src/features/admin/components/DomainClosingDialog.tsx:60
+msgid "{0} compte(s) actif(s)"
+msgstr ""
+
+#. placeholder {0}: item.pending
+#: src/features/admin/components/DomainClosingDialog.tsx:61
+msgid "{0} demande(s) en attente, toujours à examiner"
+msgstr ""
+
 #. placeholder {0}: i18n.number(requests.length)
 #: src/features/admin/components/PendingRequests.tsx:35
 msgid "{0} en attente"
@@ -84,7 +94,7 @@ msgstr ""
 #. placeholder {0}: offset + 1
 #. placeholder {1}: Math.min(offset + PAGE_SIZE, data.total)
 #. placeholder {2}: data.total
-#: src/features/admin/components/AdminUsers.tsx:141
+#: src/features/admin/components/AdminUsers.tsx:181
 #: src/features/admin/components/AuditPage.tsx:66
 msgid "{0}–{1} sur {2}"
 msgstr ""
@@ -94,18 +104,31 @@ msgstr ""
 msgid "{0}/4 étoiles"
 msgstr ""
 
+#: src/features/admin/components/AccessRequests.tsx:332
+msgid "{active} compte(s) déjà actif(s) avec une adresse @{domain}"
+msgstr ""
+
+#. placeholder {0}: decisions.length - approved
+#: src/features/admin/components/AccessRequests.tsx:397
+msgid "{approved} validée(s) · {0} refusée(s)"
+msgstr ""
+
 #: src/features/auth/components/ResetPasswordForm.tsx:93
-#: src/features/auth/components/SignUpForm.tsx:115
+#: src/features/auth/components/SignUpForm.tsx:100
 msgid "{PASSWORD_MIN_LENGTH} caractères minimum"
 msgstr ""
 
 #: src/features/auth/components/ResetPasswordForm.tsx:35
-#: src/features/auth/components/SignUpForm.tsx:48
+#: src/features/auth/components/SignUpForm.tsx:46
 msgid "{PASSWORD_MIN_LENGTH} caractères minimum."
 msgstr ""
 
 #: src/features/assistant/components/SourceCard.tsx:35
 msgid "{stars} étoiles sur 4"
+msgstr ""
+
+#: src/features/admin/components/DomainClosingDialog.tsx:32
+msgid "{suspended} compte(s) suspendu(s). Ils restent réactivables un par un depuis leur fiche."
 msgstr ""
 
 #: src/features/landing/components/AnswerPreview.tsx:103
@@ -120,17 +143,21 @@ msgstr ""
 msgid "12 caractères minimum, avec majuscules, chiffres et symboles."
 msgstr ""
 
-#: src/features/admin/components/AdminUi.tsx:47
+#: src/features/admin/components/AdminUi.tsx:48
 msgid "30 derniers jours"
 msgstr ""
 
-#: src/features/admin/components/AdminUi.tsx:46
+#: src/features/admin/components/AdminUi.tsx:47
 #: src/features/assistant/components/AppSidebar.tsx:33
 msgid "7 derniers jours"
 msgstr ""
 
-#: src/features/admin/components/AdminUi.tsx:48
+#: src/features/admin/components/AdminUi.tsx:49
 msgid "90 derniers jours"
+msgstr ""
+
+#: src/features/admin/components/AccessRequests.tsx:209
+msgid "À savoir avant de décider"
 msgstr ""
 
 #: src/features/admin/components/AdminDashboard.tsx:40
@@ -142,21 +169,13 @@ msgstr ""
 msgid "Abstention plutôt qu'invention"
 msgstr ""
 
-#: src/features/admin/components/useAccessDecision.ts:23
-msgid "Accès accordé à {name}."
-msgstr ""
-
 #: src/app/$lang/admin.tsx:232
 #: src/app/$lang/admin.tsx:239
 msgid "Accès sécurisé"
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:104
+#: src/features/assistant/components/ProfileSettings.tsx:105
 msgid "Accompagnement"
-msgstr ""
-
-#: src/features/admin/components/useAccessDecision.ts:17
-msgid "Accorder l’accès à {name} ?"
 msgstr ""
 
 #: src/app/$lang/admin.tsx:89
@@ -167,14 +186,14 @@ msgstr ""
 msgid "Accueil Genomica"
 msgstr ""
 
-#: src/features/admin/components/AdminUi.tsx:110
-#: src/features/admin/components/AdminUi.tsx:132
+#: src/features/admin/components/AdminUi.tsx:111
+#: src/features/admin/components/AdminUi.tsx:133
 #: src/features/admin/components/AdminUsers.tsx:17
 msgid "Actif"
 msgstr ""
 
 #: src/features/admin/components/AdminDashboard.tsx:179
-#: src/features/admin/components/AdminUi.tsx:38
+#: src/features/admin/components/AdminUi.tsx:39
 msgid "Actif maintenant"
 msgstr ""
 
@@ -186,15 +205,15 @@ msgstr ""
 msgid "Actifs · 12 mois"
 msgstr ""
 
-#: src/features/admin/components/AdminUi.tsx:40
+#: src/features/admin/components/AdminUi.tsx:41
 msgid "Actifs · 30 jours"
 msgstr ""
 
-#: src/features/admin/components/AdminUi.tsx:39
+#: src/features/admin/components/AdminUi.tsx:40
 msgid "Actifs · 7 jours"
 msgstr ""
 
-#: src/features/admin/components/AdminUi.tsx:41
+#: src/features/admin/components/AdminUi.tsx:42
 msgid "Actifs · 90 jours"
 msgstr ""
 
@@ -202,12 +221,35 @@ msgstr ""
 msgid "Action"
 msgstr ""
 
+#: src/features/admin/components/AdminUserDetails.tsx:166
+msgid "Actions"
+msgstr ""
+
 #. placeholder {0}: item.title
 #: src/features/assistant/components/AppSidebar.tsx:158
 msgid "Actions pour « {0} »"
 msgstr ""
 
+#: src/features/admin/components/AdminUserDetails.tsx:164
+msgid "Actions sur le compte"
+msgstr ""
+
+#: src/features/auth/components/VerifyEmailStatus.tsx:46
+msgid "Activation de votre compte…"
+msgstr ""
+
+#: src/features/auth/components/PendingStatus.tsx:52
+msgid "Activation du compte"
+msgstr ""
+
+#: src/features/admin/components/AccessRequests.tsx:53
+#: src/features/admin/components/AdminUi.tsx:110
+#: src/features/admin/components/AdminUi.tsx:128
+msgid "Activation en attente"
+msgstr ""
+
 #: src/app/$lang/admin.tsx:40
+#: src/features/admin/components/AdminUserDetails.tsx:65
 msgid "Activité"
 msgstr ""
 
@@ -232,7 +274,7 @@ msgid "actualisation des sources"
 msgstr ""
 
 #: src/app/$lang/admin.tsx:111
-#: src/features/admin/components/AdminUserDetails.tsx:112
+#: src/features/admin/components/AdminUserDetails.tsx:95
 #: src/features/admin/components/AuditPage.tsx:40
 msgid "Administrateur"
 msgstr ""
@@ -245,22 +287,36 @@ msgstr ""
 msgid "Administration"
 msgstr ""
 
-#: src/features/auth/components/PendingStatus.tsx:44
-#: src/features/auth/components/VerifyEmailStatus.tsx:56
-msgid "Adresse confirmée"
-msgstr ""
-
-#: src/features/auth/components/SignUpForm.tsx:95
+#: src/features/auth/components/SignUpForm.tsx:80
 msgid "Adresse de votre établissement ou laboratoire. Un lien de vérification vous sera envoyé."
 msgstr ""
 
-#: src/features/admin/components/AccessRequests.tsx:107
-#: src/features/admin/components/AdminUserDetails.tsx:154
+#: src/features/admin/components/AdminUserDetails.tsx:237
 msgid "Adresse e-mail"
 msgstr ""
 
-#: src/features/admin/components/AdminUserDetails.tsx:231
-msgid "Adresse e-mail confirmée : la demande d’accès attend votre décision."
+#: src/features/admin/components/AdminUserDetails.tsx:358
+msgid "Adresse e-mail confirmée"
+msgstr ""
+
+#: src/features/admin/components/AccessRequests.tsx:23
+msgid "Adresse e-mail non reconnue par notre équipe."
+msgstr ""
+
+#: src/features/admin/components/AdminUi.tsx:196
+msgid "Adresse personnelle"
+msgstr ""
+
+#: src/features/admin/components/AccessRequests.tsx:213
+msgid "Adresse personnelle ({domain}) : acceptée parce que ce domaine figure dans vos domaines autorisés."
+msgstr ""
+
+#: src/features/admin/components/AdminUsers.tsx:27
+msgid "Adresses institutionnelles"
+msgstr ""
+
+#: src/features/admin/components/AdminUsers.tsx:26
+msgid "Adresses personnelles"
 msgstr ""
 
 #: src/features/auth/components/FormBits.tsx:86
@@ -292,9 +348,9 @@ msgstr ""
 msgid "Analytique ClinVar"
 msgstr ""
 
-#: src/features/admin/components/AccessRequests.tsx:184
-#: src/features/assistant/components/ProfileSettings.tsx:434
-#: src/features/assistant/components/ProfileSettings.tsx:558
+#: src/features/admin/components/AccessRequests.tsx:284
+#: src/features/assistant/components/ProfileSettings.tsx:428
+#: src/features/assistant/components/ProfileSettings.tsx:552
 msgid "Annuler"
 msgstr ""
 
@@ -306,12 +362,6 @@ msgstr ""
 msgid "Approbation"
 msgstr ""
 
-#: src/features/admin/components/AccessRequests.tsx:44
-msgid "Approuvées"
-msgstr ""
-
-#: src/features/admin/components/AccessRequests.tsx:192
-#: src/features/admin/components/AdminUserDetails.tsx:236
 #: src/features/admin/components/PendingRequests.tsx:73
 msgid "Approuver"
 msgstr ""
@@ -351,6 +401,10 @@ msgstr ""
 msgid "Aucun appel enregistré pour cette période."
 msgstr ""
 
+#: src/features/admin/components/AccessRequests.tsx:350
+msgid "Aucun compte en attente d’activation."
+msgstr ""
+
 #: src/features/admin/components/ActivityPage.tsx:41
 msgid "Aucun compte inactif."
 msgstr ""
@@ -361,6 +415,10 @@ msgstr ""
 
 #: src/features/admin/components/ActivityPage.tsx:65
 msgid "Aucun contenu de conversation n’est affiché ici."
+msgstr ""
+
+#: src/features/admin/components/AdminUserDetails.tsx:384
+msgid "Aucun événement enregistré pour ce compte."
 msgstr ""
 
 #: src/features/analytics/components/GeneStackedBars.tsx:45
@@ -379,7 +437,7 @@ msgstr ""
 msgid "Aucun phénotype HPO associé."
 msgstr ""
 
-#: src/features/admin/components/AdminUsers.tsx:141
+#: src/features/admin/components/AdminUsers.tsx:181
 #: src/features/admin/components/AuditPage.tsx:66
 msgid "Aucun résultat"
 msgstr ""
@@ -388,7 +446,7 @@ msgstr ""
 msgid "Aucun type de variation disponible."
 msgstr ""
 
-#: src/features/admin/components/AdminUsers.tsx:90
+#: src/features/admin/components/AdminUsers.tsx:113
 msgid "Aucun utilisateur trouvé."
 msgstr ""
 
@@ -412,13 +470,17 @@ msgstr ""
 msgid "Aucune connexion réussie au cours des 30 derniers jours."
 msgstr ""
 
-#: src/features/admin/components/AccessRequests.tsx:80
+#: src/features/admin/components/AccessRequests.tsx:402
 msgid "Aucune décision enregistrée pour le moment."
 msgstr ""
 
-#: src/features/admin/components/AccessRequests.tsx:63
+#: src/features/admin/components/AccessRequests.tsx:135
 #: src/features/admin/components/PendingRequests.tsx:43
 msgid "Aucune demande en attente."
+msgstr ""
+
+#: src/features/admin/components/AccessRequests.tsx:135
+msgid "Aucune demande ne correspond à cette recherche."
 msgstr ""
 
 #: src/features/analytics/components/VariantTypes.tsx:83
@@ -441,10 +503,6 @@ msgstr ""
 msgid "Aucune fiche correspondante dans les sources."
 msgstr ""
 
-#: src/features/admin/components/AccessRequests.tsx:210
-msgid "Aucune inscription en cours."
-msgstr ""
-
 #: src/features/analytics/components/Diseases.tsx:27
 msgid "Aucune maladie associée pour ces filtres."
 msgstr ""
@@ -457,7 +515,7 @@ msgstr ""
 msgid "Aucune question sur la période"
 msgstr ""
 
-#: src/features/admin/components/AdminUi.tsx:45
+#: src/features/admin/components/AdminUi.tsx:46
 #: src/features/assistant/components/AppSidebar.tsx:32
 msgid "Aujourd'hui"
 msgstr ""
@@ -485,15 +543,19 @@ msgstr ""
 msgid "avant : {0}"
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:511
+#: src/features/assistant/components/ProfileSettings.tsx:505
 msgid "Avatars médicaux"
 msgstr ""
 
-#: src/features/admin/components/AdminSettings.tsx:130
+#: src/features/admin/components/AdminUserDetails.tsx:425
+msgid "avec motif"
+msgstr ""
+
+#: src/features/admin/components/AdminSettings.tsx:145
 msgid "Bannière d’information"
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:72
+#: src/features/assistant/components/ProfileSettings.tsx:73
 msgid "Bécher"
 msgstr ""
 
@@ -509,11 +571,11 @@ msgstr ""
 msgid "Bio-informaticien"
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:100
+#: src/features/assistant/components/ProfileSettings.tsx:101
 msgid "Biochimie"
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:96
+#: src/features/assistant/components/ProfileSettings.tsx:97
 msgid "Biologie médicale"
 msgstr ""
 
@@ -521,7 +583,7 @@ msgstr ""
 msgid "Biologiste médical (laboratoire de génétique, d'hématologie)"
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:99
+#: src/features/assistant/components/ProfileSettings.tsx:100
 msgid "Biosécurité"
 msgstr ""
 
@@ -533,7 +595,7 @@ msgstr ""
 msgid "Bonjour {name}"
 msgstr ""
 
-#: src/features/admin/components/AdminSettings.tsx:121
+#: src/features/admin/components/AdminSettings.tsx:136
 msgid "Budget mensuel de l’assistant (USD)"
 msgstr ""
 
@@ -548,35 +610,27 @@ msgstr ""
 msgid "Cancer du sein"
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:75
+#: src/features/assistant/components/ProfileSettings.tsx:76
 msgid "Cardiologie"
-msgstr ""
-
-#: src/features/admin/components/AccessRequests.tsx:104
-msgid "Ce compte a été supprimé depuis la décision : son profil n’est plus disponible."
 msgstr ""
 
 #: src/shared/api/errors.ts:25
 msgid "Ce compte est suspendu. Contactez un administrateur."
 msgstr ""
 
-#: src/shared/api/errors.ts:28
+#: src/shared/api/errors.ts:30
 msgid "Ce lien n'est plus valable : il a expiré ou a déjà servi."
 msgstr ""
 
-#: src/shared/api/errors.ts:31
+#: src/shared/api/errors.ts:33
 msgid "Certains champs sont invalides."
 msgstr ""
 
-#: src/features/admin/components/AccessRequests.tsx:217
-msgid "Ces personnes doivent encore confirmer leur adresse e-mail. Leur demande passera dans « En attente » dès la confirmation, et vous serez prévenu par e-mail."
-msgstr ""
-
-#: src/shared/api/errors.ts:33
+#: src/shared/api/errors.ts:35
 msgid "Cette conversation n'existe pas ou a été supprimée."
 msgstr ""
 
-#: src/shared/api/errors.ts:29
+#: src/shared/api/errors.ts:31
 msgid "Cette demande a déjà été traitée."
 msgstr ""
 
@@ -596,12 +650,16 @@ msgstr ""
 msgid "Chaque affirmation reliée à sa fiche"
 msgstr ""
 
-#: src/features/admin/components/AdminSettings.tsx:57
+#: src/features/admin/components/AdminSettings.tsx:60
 msgid "Chaque domaine doit être un nom de domaine valide, par exemple chu-exemple.fr."
 msgstr ""
 
 #: src/features/landing/components/Features.tsx:29
 msgid "Chaque réponse liste ses fiches ClinVar : Variation ID, statut de revue en étoiles, archive consultée."
+msgstr ""
+
+#: src/features/admin/components/AdminUserDetails.tsx:372
+msgid "Chargement de l’historique…"
 msgstr ""
 
 #: src/features/analytics/components/KpiCards.tsx:21
@@ -612,16 +670,11 @@ msgstr ""
 msgid "Chargement du bloc"
 msgstr ""
 
-#: src/features/admin/components/AccessRequests.tsx:100
-#: src/features/admin/components/AccessRequests.tsx:113
-msgid "Chargement…"
-msgstr ""
-
 #: src/features/auth/professions.ts:10
 msgid "Chercheur en génétique ou en santé publique"
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:550
+#: src/features/assistant/components/ProfileSettings.tsx:544
 msgid "Choisir au hasard"
 msgstr ""
 
@@ -629,21 +682,21 @@ msgstr ""
 msgid "Choisir l'archive ClinVar"
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:372
-#: src/features/assistant/components/ProfileSettings.tsx:504
+#: src/features/assistant/components/ProfileSettings.tsx:366
+#: src/features/assistant/components/ProfileSettings.tsx:498
 msgid "Choisir un avatar"
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:407
+#: src/features/assistant/components/ProfileSettings.tsx:401
 msgid "Choisir une fonction"
-msgstr ""
-
-#: src/features/assistant/components/ProfileSettings.tsx:245
-msgid "Choisissez un fichier image."
 msgstr ""
 
 #: src/features/auth/components/ResetPasswordForm.tsx:75
 msgid "Choisissez un mot de passe que vous n'utilisez pas ailleurs."
+msgstr ""
+
+#: src/features/assistant/components/ProfileSettings.tsx:239
+msgid "Choisissez une photo JPEG, PNG ou WebP."
 msgstr ""
 
 #: src/features/analytics/components/VariantTypes.tsx:75
@@ -681,7 +734,7 @@ msgstr ""
 msgid "ClinVar, NCBI Gene, MedGen, HPO et RefSeq, téléchargés chaque mois. La copie brute est conservée telle quelle."
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:380
+#: src/features/assistant/components/ProfileSettings.tsx:374
 msgid "Cliquez sur l'avatar pour importer une photo ou choisir un avatar médical."
 msgstr ""
 
@@ -697,34 +750,53 @@ msgstr ""
 msgid "Comptage ou liste exhaustive"
 msgstr ""
 
+#: src/features/admin/components/AdminUserDetails.tsx:361
+msgid "Compte activé par l’utilisateur"
+msgstr ""
+
 #: src/features/admin/components/AdminUserDetails.tsx:118
 msgid "Compte administrateur : il ne peut être ni suspendu ni supprimé."
 msgstr ""
 
-#: src/features/admin/components/AdminUserDetails.tsx:53
-msgid "Compte mis à jour."
+#: src/features/admin/components/useAccessDecision.ts:31
+msgid "Compte de {name} validé : l’e-mail d’activation est parti."
 msgstr ""
 
-#: src/features/admin/components/AdminUserDetails.tsx:70
+#: src/features/admin/components/AdminUserDetails.tsx:364
+msgid "Compte réactivé"
+msgstr ""
+
+#: src/features/admin/components/AdminUserDetails.tsx:135
 msgid "Compte réactivé."
 msgstr ""
 
-#: src/features/admin/components/AccessRequests.tsx:100
 #: src/features/admin/components/ActivityPage.tsx:91
 #: src/features/admin/components/ActivityPage.tsx:94
 #: src/features/admin/components/AdminDashboard.tsx:147
 msgid "Compte supprimé"
 msgstr ""
 
-#: src/features/admin/components/AdminUserDetails.tsx:82
+#: src/features/admin/components/AdminUserDetails.tsx:147
 msgid "Compte supprimé."
 msgstr ""
 
-#: src/features/admin/components/AdminUserDetails.tsx:70
+#: src/features/admin/components/AdminUserDetails.tsx:363
+msgid "Compte suspendu"
+msgstr ""
+
+#: src/features/admin/components/AdminUserDetails.tsx:135
 msgid "Compte suspendu."
 msgstr ""
 
-#: src/features/admin/components/AdminUsers.tsx:82
+#: src/features/auth/components/PendingStatus.tsx:47
+msgid "Compte validé"
+msgstr ""
+
+#: src/features/admin/components/AdminUserDetails.tsx:223
+msgid "Compte validé. L’utilisateur n’a pas encore cliqué sur le lien d’activation reçu par e-mail : il pourra se connecter dès ce clic."
+msgstr ""
+
+#: src/features/admin/components/AdminUsers.tsx:105
 msgid "comptes"
 msgstr ""
 
@@ -734,6 +806,10 @@ msgstr ""
 
 #: src/features/admin/components/ActivityPage.tsx:37
 msgid "Comptes inactifs"
+msgstr ""
+
+#: src/features/admin/components/AccessRequests.tsx:357
+msgid "Comptes validés dont le titulaire n’a pas encore cliqué sur le lien d’activation reçu par e-mail. Le compte s’ouvre dès ce clic."
 msgstr ""
 
 #: src/features/admin/components/AdminDashboard.tsx:52
@@ -748,25 +824,17 @@ msgstr ""
 msgid "Confidentialité"
 msgstr ""
 
-#: src/features/admin/components/AdminSettings.tsx:89
+#: src/features/admin/components/AdminSettings.tsx:104
 msgid "Configuration globale des inscriptions, des quotas et de la conservation des conversations."
 msgstr ""
 
 #: src/features/auth/components/ResetPasswordForm.tsx:101
-#: src/features/auth/components/SignUpForm.tsx:123
+#: src/features/auth/components/SignUpForm.tsx:108
 msgid "Confirmer le mot de passe"
 msgstr ""
 
-#: src/features/admin/components/AccessRequests.tsx:181
+#: src/features/admin/components/AccessRequests.tsx:281
 msgid "Confirmer le refus"
-msgstr ""
-
-#: src/shared/api/errors.ts:22
-msgid "Confirmez d'abord votre adresse avec le lien reçu par e-mail."
-msgstr ""
-
-#: src/features/auth/components/PendingStatus.tsx:31
-msgid "Confirmez d'abord votre adresse avec le lien reçu par e-mail. Vous serez prévenu dès que votre accès sera activé."
 msgstr ""
 
 #: src/features/assistant/significance.ts:72
@@ -775,6 +843,10 @@ msgstr ""
 
 #: src/features/analytics/components/KpiCards.tsx:102
 msgid "Conflictuels"
+msgstr ""
+
+#: src/features/auth/components/VerifyEmailStatus.tsx:59
+msgid "Connectez-vous pour accéder à votre espace et poser vos questions à l’assistant."
 msgstr ""
 
 #: src/features/auth/components/SignInForm.tsx:76
@@ -820,7 +892,7 @@ msgstr ""
 msgid "Conseiller en génétique"
 msgstr ""
 
-#: src/features/admin/components/AdminSettings.tsx:125
+#: src/features/admin/components/AdminSettings.tsx:140
 msgid "Conservation des conversations (jours)"
 msgstr ""
 
@@ -870,44 +942,53 @@ msgstr ""
 msgid "De la base publique à la réponse, chaque étape est tracée."
 msgstr ""
 
-#: src/features/admin/components/AdminUserDetails.tsx:146
-msgid "Déclarées par l’utilisateur (nom à l’inscription, le reste depuis son profil) ; lui seul peut les modifier."
-msgstr ""
-
 #: src/features/admin/components/ActivityPage.tsx:122
 #: src/features/admin/components/AdminDashboard.tsx:195
 msgid "Déconnexion"
 msgstr ""
 
-#: src/features/admin/components/AccessRequests.tsx:87
-msgid "Demande approuvée"
+#: src/features/admin/components/AccessRequests.tsx:199
+msgid "Demande d’accès"
 msgstr ""
 
-#: src/features/admin/components/useAccessDecision.ts:23
-msgid "Demande de {name} refusée."
+#: src/features/admin/components/AdminUserDetails.tsx:357
+msgid "Demande d’accès envoyée"
 msgstr ""
 
-#: src/features/admin/components/AccessRequests.tsx:162
-msgid "Demande du"
+#. placeholder {0}: request.email
+#: src/features/admin/components/AccessRequests.tsx:195
+msgid "Demande de {0}"
 msgstr ""
 
-#: src/features/auth/components/PendingStatus.tsx:25
-msgid "Demande en cours d'examen"
+#: src/features/admin/components/useAccessDecision.ts:32
+msgid "Demande de {name} refusée : le demandeur est prévenu par e-mail."
 msgstr ""
 
-#: src/features/auth/components/PendingStatus.tsx:25
+#: src/features/auth/components/PendingStatus.tsx:42
 msgid "Demande envoyée"
 msgstr ""
 
-#: src/features/auth/components/PendingStatus.tsx:39
-msgid "Demande reçue"
+#. placeholder {0}: formatRelative(user.createdAt, i18n.locale)
+#: src/features/admin/components/AccessRequests.tsx:374
+msgid "Demande envoyée {0}"
 msgstr ""
 
-#: src/features/admin/components/AccessRequests.tsx:87
+#. placeholder {0}: formatDate(user.createdAt, i18n.locale)
+#: src/features/admin/components/AdminUserDetails.tsx:97
+msgid "Demande envoyée le {0}"
+msgstr ""
+
+#: src/features/admin/components/AccessRequests.tsx:420
+#: src/features/admin/components/AdminUserDetails.tsx:362
 msgid "Demande refusée"
 msgstr ""
 
-#: src/features/auth/components/SignUpForm.tsx:72
+#: src/features/admin/components/AccessRequests.tsx:420
+#: src/features/admin/components/AdminUserDetails.tsx:359
+msgid "Demande validée"
+msgstr ""
+
+#: src/features/auth/components/SignUpForm.tsx:70
 #: src/features/landing/components/Hero.tsx:37
 #: src/features/landing/components/SiteHeader.tsx:62
 #: src/features/landing/components/SiteHeader.tsx:101
@@ -927,22 +1008,34 @@ msgstr ""
 msgid "Demandes d'accès"
 msgstr ""
 
-#: src/features/admin/components/AccessRequests.tsx:33
+#: src/features/admin/components/AccessRequests.tsx:60
+#: src/features/admin/components/AccessRequests.tsx:76
 msgid "Demandes d’accès"
+msgstr ""
+
+#: src/features/admin/components/AccessRequests.tsx:103
+msgid "Demandes en attente"
 msgstr ""
 
 #: src/features/admin/components/AdminDashboard.tsx:43
 msgid "Demandes en attente de votre décision"
 msgstr ""
 
+#: src/features/admin/components/AccessRequests.tsx:62
+msgid "Demandes envoyées depuis le formulaire d’inscription. Validez ou refusez : le demandeur est prévenu par e-mail."
+msgstr ""
+
+#: src/features/admin/components/AdminUsers.tsx:124
+msgid "Dernière activité"
+msgstr ""
+
 #: src/features/admin/components/ActivityPage.tsx:53
-#: src/features/admin/components/AdminUserDetails.tsx:200
-#: src/features/admin/components/AdminUsers.tsx:102
+#: src/features/admin/components/AdminUserDetails.tsx:311
 msgid "Dernière connexion"
 msgstr ""
 
 #. placeholder {0}: formatDateTime(data.updatedAt, i18n.locale)
-#: src/features/admin/components/AdminSettings.tsx:137
+#: src/features/admin/components/AdminSettings.tsx:152
 msgid "Dernière modification : {0}"
 msgstr ""
 
@@ -974,7 +1067,23 @@ msgstr ""
 msgid "Disponible à partir de la prochaine archive mensuelle"
 msgstr ""
 
-#: src/features/admin/components/AdminSettings.tsx:106
+#: src/features/admin/components/AdminUserDetails.tsx:422
+msgid "domaine {closedDomain} fermé"
+msgstr ""
+
+#: src/features/admin/components/AccessRequests.tsx:219
+msgid "Domaine d’établissement : {domain}"
+msgstr ""
+
+#: src/features/admin/components/DomainClosingDialog.tsx:46
+msgid "Domaine retiré : que faire des comptes existants ?"
+msgstr ""
+
+#: src/features/admin/components/AdminSettings.tsx:92
+msgid "Domaine retiré, mais le nombre de comptes concernés n’a pas pu être chargé."
+msgstr ""
+
+#: src/features/admin/components/AdminSettings.tsx:121
 msgid "Domaines e-mail autorisés"
 msgstr ""
 
@@ -986,7 +1095,7 @@ msgstr ""
 msgid "Données issues de ClinVar (archive du mois indiqué). Ces chiffres décrivent des variants publiés, pas des patients, et ne constituent pas un diagnostic."
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:90
+#: src/features/assistant/components/ProfileSettings.tsx:91
 msgid "Dossier clinique"
 msgstr ""
 
@@ -1003,42 +1112,35 @@ msgstr ""
 msgid "Drépanocytose et modificateurs"
 msgstr ""
 
-#: src/features/admin/components/AdminUi.tsx:108
-#: src/features/admin/components/AdminUi.tsx:126
-msgid "E-mail à confirmer"
-msgstr ""
-
-#: src/features/admin/components/AdminUserDetails.tsx:196
-msgid "E-mail confirmé"
-msgstr ""
-
 #: src/shared/api/errors.ts:20
 msgid "E-mail ou mot de passe incorrect."
 msgstr ""
 
 #: src/features/auth/components/ForgotPasswordForm.tsx:51
 #: src/features/auth/components/SignInForm.tsx:82
-#: src/features/auth/components/SignUpForm.tsx:93
+#: src/features/auth/components/SignUpForm.tsx:78
 msgid "E-mail professionnel"
+msgstr ""
+
+#: src/features/admin/components/AccessRequests.tsx:266
+msgid "Écrire un motif…"
 msgstr ""
 
 #: src/features/assistant/components/ConversationReport.tsx:75
 msgid "Édité le"
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:84
+#: src/features/assistant/components/ProfileSettings.tsx:85
 msgid "Électrocardiogramme"
 msgstr ""
 
-#: src/features/admin/components/AccessRequests.tsx:38
+#: src/features/admin/components/AccessRequests.tsx:70
 msgid "en attente"
 msgstr ""
 
-#: src/features/admin/components/AccessRequests.tsx:43
-#: src/features/admin/components/AccessRequests.tsx:49
-#: src/features/admin/components/AccessRequests.tsx:145
+#: src/features/admin/components/AccessRequests.tsx:52
 #: src/features/admin/components/AdminUi.tsx:109
-#: src/features/admin/components/AdminUi.tsx:134
+#: src/features/admin/components/AdminUi.tsx:135
 #: src/features/admin/components/AdminUsers.tsx:19
 msgid "En attente"
 msgstr ""
@@ -1047,41 +1149,43 @@ msgstr ""
 msgid "En attente de validation"
 msgstr ""
 
-#: src/features/auth/components/PendingStatus.tsx:44
-msgid "En attente de votre clic"
-msgstr ""
-
 #: src/features/admin/components/AnalyticsPage.tsx:17
 msgid "En erreur"
 msgstr ""
 
-#: src/features/admin/components/AdminSettings.tsx:141
-#: src/features/admin/components/AdminUserDetails.tsx:184
-#: src/features/assistant/components/ProfileSettings.tsx:441
+#: src/features/admin/components/AdminSettings.tsx:156
+#: src/features/admin/components/AdminUserDetails.tsx:334
+#: src/features/assistant/components/ProfileSettings.tsx:435
 #: src/features/auth/components/ResetPasswordForm.tsx:105
 msgid "Enregistrement…"
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:441
-#: src/features/assistant/components/ProfileSettings.tsx:568
+#: src/features/assistant/components/ProfileSettings.tsx:435
+#: src/features/assistant/components/ProfileSettings.tsx:562
 #: src/features/auth/components/ResetPasswordForm.tsx:105
 msgid "Enregistrer"
 msgstr ""
 
-#: src/features/admin/components/AdminSettings.tsx:71
+#: src/features/admin/components/AdminSettings.tsx:74
 msgid "Enregistrer ces paramètres de plateforme ? Les changements peuvent affecter les inscriptions et l’accès à l’assistant."
 msgstr ""
 
-#: src/features/admin/components/AdminUserDetails.tsx:184
+#: src/features/admin/components/AdminUserDetails.tsx:334
 msgid "Enregistrer le quota"
 msgstr ""
 
-#: src/features/admin/components/AdminSettings.tsx:141
+#: src/features/admin/components/AdminSettings.tsx:156
 msgid "Enregistrer les paramètres"
 msgstr ""
 
-#: src/features/auth/components/SignUpForm.tsx:155
+#: src/features/auth/components/SignUpForm.tsx:140
 msgid "Envoi…"
+msgstr ""
+
+#. placeholder {0}: formatDateTime(request.createdAt, i18n.locale)
+#. placeholder {1}: formatRelative(request.createdAt, i18n.locale)
+#: src/features/admin/components/AccessRequests.tsx:202
+msgid "Envoyée le {0} ({1})"
 msgstr ""
 
 #: src/features/assistant/components/Composer.tsx:96
@@ -1092,11 +1196,11 @@ msgstr ""
 msgid "Envoyer le lien"
 msgstr ""
 
-#: src/features/auth/components/SignUpForm.tsx:155
+#: src/features/auth/components/SignUpForm.tsx:140
 msgid "Envoyer ma demande"
 msgstr ""
 
-#: src/shared/api/errors.ts:41
+#: src/shared/api/errors.ts:43
 msgid "Erreur inattendue. Elle a été signalée."
 msgstr ""
 
@@ -1112,10 +1216,10 @@ msgstr ""
 msgid "Espace réservé aux administrateurs actifs."
 msgstr ""
 
-#: src/features/admin/components/AccessRequests.tsx:110
-#: src/features/admin/components/AccessRequests.tsx:154
-#: src/features/admin/components/AdminUserDetails.tsx:162
-#: src/features/assistant/components/ProfileSettings.tsx:415
+#: src/features/admin/components/AccessRequests.tsx:189
+#: src/features/admin/components/AdminUserDetails.tsx:239
+#: src/features/admin/components/AdminUsers.tsx:123
+#: src/features/assistant/components/ProfileSettings.tsx:409
 msgid "Établissement"
 msgstr ""
 
@@ -1143,7 +1247,7 @@ msgstr ""
 msgid "Évolution mensuelle des changements de classification clinique entre archives ClinVar."
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:421
+#: src/features/assistant/components/ProfileSettings.tsx:415
 msgid "Ex. CHU de Fann, laboratoire…"
 msgstr ""
 
@@ -1160,8 +1264,7 @@ msgstr ""
 msgid "Explorateur analytique"
 msgstr ""
 
-#: src/features/admin/components/AccessRequests.tsx:101
-#: src/features/assistant/components/ProfileSettings.tsx:312
+#: src/features/assistant/components/ProfileSettings.tsx:306
 msgid "Fermer"
 msgstr ""
 
@@ -1182,10 +1285,6 @@ msgstr ""
 msgid "Fiabilité"
 msgstr ""
 
-#: src/features/admin/components/AdminUserDetails.tsx:103
-msgid "Fiche utilisateur"
-msgstr ""
-
 #: src/features/assistant/components/ConversationReport.tsx:77
 #: src/features/assistant/components/ConversationReport.tsx:129
 msgid "Fiches ClinVar citées"
@@ -1199,14 +1298,16 @@ msgstr ""
 msgid "Filtrer par panel"
 msgstr ""
 
-#: src/features/admin/components/AdminUsers.tsx:64
+#: src/features/admin/components/AdminUsers.tsx:72
 msgid "Filtrer par statut"
 msgstr ""
 
-#: src/features/admin/components/AccessRequests.tsx:109
-#: src/features/admin/components/AccessRequests.tsx:150
-#: src/features/admin/components/AdminUserDetails.tsx:158
-#: src/features/admin/components/AdminUsers.tsx:100
+#: src/features/admin/components/AdminUsers.tsx:87
+msgid "Filtrer par type d’adresse"
+msgstr ""
+
+#: src/features/admin/components/AccessRequests.tsx:188
+#: src/features/admin/components/AdminUserDetails.tsx:238
 msgid "Fonction"
 msgstr ""
 
@@ -1221,6 +1322,10 @@ msgstr ""
 
 #: src/features/assistant/components/AnswerBlock.tsx:32
 msgid "Fréquence en population"
+msgstr ""
+
+#: src/features/admin/components/DomainClosingDialog.tsx:72
+msgid "Garder ces comptes"
 msgstr ""
 
 #: src/features/analytics/components/ReclassificationChart.tsx:87
@@ -1239,7 +1344,7 @@ msgstr ""
 msgid "Généticien clinique / médecin généticien"
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:66
+#: src/features/assistant/components/ProfileSettings.tsx:67
 msgid "Génétique ADN"
 msgstr ""
 
@@ -1268,35 +1373,32 @@ msgstr ""
 msgid "Genomica, accueil"
 msgstr ""
 
-#: src/features/admin/components/AdminUsers.tsx:46
+#: src/features/admin/components/AdminUsers.tsx:54
 msgid "Gestion des utilisateurs"
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:83
+#: src/features/assistant/components/ProfileSettings.tsx:84
 msgid "Hématologie"
 msgstr ""
 
+#: src/features/admin/components/AdminUserDetails.tsx:66
 #: src/features/assistant/components/AppSidebar.tsx:126
 msgid "Historique"
+msgstr ""
+
+#: src/features/admin/components/AccessRequests.tsx:394
+msgid "Historique des décisions"
 msgstr ""
 
 #: src/features/landing/components/Features.tsx:42
 msgid "Historique des reclassifications"
 msgstr ""
 
-#: src/features/admin/components/AccessRequests.tsx:76
-msgid "Historique des validations"
-msgstr ""
-
-#: src/features/admin/components/AdminUserDetails.tsx:189
-msgid "Historique du compte"
-msgstr ""
-
 #: src/features/admin/components/AuditPage.tsx:21
 msgid "Historique horodaté des décisions et des modifications effectuées par les administrateurs."
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:76
+#: src/features/assistant/components/ProfileSettings.tsx:77
 msgid "Hôpital"
 msgstr ""
 
@@ -1312,36 +1414,32 @@ msgstr ""
 msgid "Identifiants OMIM, Orphanet, MONDO et modes de transmission."
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:95
+#: src/shared/api/errors.ts:26
+msgid "Image refusée : choisissez une photo JPEG, PNG ou WebP de 2 Mo maximum."
+msgstr ""
+
+#: src/features/assistant/components/ProfileSettings.tsx:96
 msgid "Imagerie cardiaque"
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:103
+#: src/features/assistant/components/ProfileSettings.tsx:104
 msgid "Imagerie rétinienne"
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:360
+#: src/features/assistant/components/ProfileSettings.tsx:354
 msgid "Importer une photo"
 msgstr ""
 
-#: src/shared/api/errors.ts:30
+#: src/shared/api/errors.ts:32
 msgid "Impossible : c'est le dernier administrateur actif."
-msgstr ""
-
-#: src/features/assistant/components/ProfileSettings.tsx:146
-msgid "Impossible d'enregistrer l'avatar dans ce navigateur."
 msgstr ""
 
 #: src/features/analytics/components/AnalyticsBlockState.tsx:91
 msgid "Impossible de charger ces données pour le moment."
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:136
-msgid "Impossible de charger votre avatar depuis ce navigateur."
-msgstr ""
-
-#: src/features/assistant/components/ProfileSettings.tsx:256
-#: src/features/assistant/components/ProfileSettings.tsx:261
+#: src/features/assistant/components/ProfileSettings.tsx:250
+#: src/features/assistant/components/ProfileSettings.tsx:255
 msgid "Impossible de lire cette image."
 msgstr ""
 
@@ -1349,7 +1447,7 @@ msgstr ""
 msgid "Imprimer ou enregistrer en PDF"
 msgstr ""
 
-#: src/features/admin/components/AdminUi.tsx:133
+#: src/features/admin/components/AdminUi.tsx:134
 #: src/features/admin/components/AdminUsers.tsx:18
 msgid "Inactif"
 msgstr ""
@@ -1382,7 +1480,7 @@ msgstr ""
 msgid "Indicateurs des comptes"
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:270
+#: src/features/assistant/components/ProfileSettings.tsx:264
 msgid "Indiquez un nom de 1 à 255 caractères."
 msgstr ""
 
@@ -1390,16 +1488,7 @@ msgstr ""
 msgid "Indiquez votre e-mail : nous vous enverrons un lien pour en choisir un nouveau."
 msgstr ""
 
-#: src/features/auth/components/SignUpForm.tsx:46
-msgid "Indiquez votre nom et prénom."
-msgstr ""
-
-#: src/features/admin/components/AdminUserDetails.tsx:144
-msgid "Informations du compte"
-msgstr ""
-
-#: src/features/admin/components/AdminUserDetails.tsx:192
-#: src/features/admin/components/AdminUsers.tsx:101
+#: src/features/admin/components/AdminUsers.tsx:125
 #: src/features/auth/components/FormBits.tsx:26
 msgid "Inscription"
 msgstr ""
@@ -1412,16 +1501,7 @@ msgstr ""
 msgid "Inscriptions aujourd’hui"
 msgstr ""
 
-#: src/features/admin/components/AccessRequests.tsx:52
-msgid "Inscriptions en cours"
-msgstr ""
-
-#. placeholder {0}: formatDateTime(user.createdAt, i18n.locale)
-#: src/features/admin/components/AccessRequests.tsx:230
-msgid "Inscrit le {0}"
-msgstr ""
-
-#: src/features/auth/components/SignUpForm.tsx:73
+#: src/features/auth/components/SignUpForm.tsx:71
 msgid "Inscrivez-vous avec votre e-mail professionnel ; un administrateur validera votre accès."
 msgstr ""
 
@@ -1429,8 +1509,16 @@ msgstr ""
 msgid "Interne ou technicien de laboratoire"
 msgstr ""
 
-#: src/features/auth/components/SignUpForm.tsx:135
+#: src/features/auth/components/SignUpForm.tsx:120
 msgid "J'accepte les <0>conditions d'utilisation</0> et la <1>politique de confidentialité</1>, et je m'engage à ne saisir aucune donnée permettant d'identifier un patient."
+msgstr ""
+
+#: src/features/admin/components/AdminUserDetails.tsx:312
+msgid "Jamais"
+msgstr ""
+
+#: src/features/admin/components/AdminUsers.tsx:169
+msgid "Jamais connecté"
 msgstr ""
 
 #: src/features/admin/charts/ChartFrame.tsx:149
@@ -1449,11 +1537,11 @@ msgstr ""
 msgid "L'accès est réservé aux professionnels. Chaque demande est examinée par un administrateur."
 msgstr ""
 
-#: src/shared/api/errors.ts:35
+#: src/shared/api/errors.ts:37
 msgid "L'assistant a atteint son budget du mois. Il sera de nouveau disponible le mois prochain."
 msgstr ""
 
-#: src/shared/api/errors.ts:38
+#: src/shared/api/errors.ts:40
 msgid "L'assistant ne répond pas pour le moment. Votre question n'a pas été décomptée."
 msgstr ""
 
@@ -1461,15 +1549,19 @@ msgstr ""
 msgid "L'assistant répond aux questions ponctuelles ; l'explorateur donne la vue d'ensemble. Les deux lisent les mêmes données, versionnées archive par archive."
 msgstr ""
 
-#: src/shared/api/errors.ts:37
+#: src/shared/api/errors.ts:39
 msgid "L'assistant traite beaucoup de questions. Réessayez dans quelques secondes."
+msgstr ""
+
+#: src/features/admin/components/AdminUserDetails.tsx:377
+msgid "L’historique n’a pas pu être chargé. Réessayez dans un instant."
 msgstr ""
 
 #: src/features/landing/components/AnswerPreview.tsx:54
 msgid "L'identifiant rs334 correspond à deux allèles distincts dans ClinVar. Le variant <0>HBB c.20A>T (p.Glu7Val)</0>, responsable de l'hémoglobine S, est classé <1>pathogène</1> [1]. L'allèle <2>c.20A>C (p.Glu7Ala)</2> est classé <3>probablement bénin</3> [2]."
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:249
+#: src/features/assistant/components/ProfileSettings.tsx:243
 msgid "L'image doit faire 2 Mo maximum."
 msgstr ""
 
@@ -1477,11 +1569,11 @@ msgstr ""
 msgid "L'outil interroge des bases publiques. Ne saisissez jamais d'information permettant d'identifier une personne."
 msgstr ""
 
-#: src/features/admin/components/AdminUserDetails.tsx:253
-msgid "L’utilisateur n’a pas encore confirmé son adresse e-mail (lien envoyé à l’inscription). Vous serez prévenu par e-mail dès que la demande sera prête à examiner."
+#: src/features/admin/components/AdminUserDetails.tsx:273
+msgid "L’utilisateur gère ces informations et sa photo depuis son profil ; vous ne pouvez que les consulter."
 msgstr ""
 
-#: src/shared/api/errors.ts:39
+#: src/shared/api/errors.ts:41
 msgid "La base de fiches est en cours de construction. Réessayez plus tard."
 msgstr ""
 
@@ -1489,7 +1581,11 @@ msgstr ""
 msgid "La connexion Microsoft sera disponible avec le backend. Utilisez votre e-mail en attendant."
 msgstr ""
 
-#: src/features/admin/components/AdminSettings.tsx:43
+#: src/features/admin/components/AdminUserDetails.tsx:201
+msgid "La demande d’accès attend votre décision."
+msgstr ""
+
+#: src/features/admin/components/AdminSettings.tsx:46
 msgid "La durée de conservation doit être un nombre de jours positif ou vide."
 msgstr ""
 
@@ -1497,15 +1593,15 @@ msgstr ""
 msgid "La lecture vocale n'est pas prise en charge par ce navigateur."
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:74
+#: src/features/assistant/components/ProfileSettings.tsx:75
 msgid "Laboratoire"
 msgstr ""
 
-#: src/features/admin/components/AdminSettings.tsx:127
+#: src/features/admin/components/AdminSettings.tsx:142
 msgid "Laisser vide pour conserver jusqu’à suppression par l’utilisateur."
 msgstr ""
 
-#: src/features/admin/components/AdminUserDetails.tsx:179
+#: src/features/admin/components/AdminUserDetails.tsx:330
 msgid "Laisser vide pour utiliser le quota global."
 msgstr ""
 
@@ -1513,7 +1609,15 @@ msgstr ""
 msgid "Latence moyenne"
 msgstr ""
 
-#: src/shared/api/errors.ts:36
+#: src/features/admin/components/AccessRequests.tsx:273
+msgid "Le demandeur recevra un e-mail de refus contenant ce motif."
+msgstr ""
+
+#: src/features/admin/components/AccessRequests.tsx:275
+msgid "Le demandeur recevra un e-mail de refus, sans motif."
+msgstr ""
+
+#: src/shared/api/errors.ts:38
 msgid "Le filtre par panel n'est pas encore disponible dans l'assistant."
 msgstr ""
 
@@ -1529,15 +1633,15 @@ msgstr ""
 msgid "Le lien est peut-être incomplet, ou la page a été déplacée."
 msgstr ""
 
-#: src/features/admin/components/AdminSettings.tsx:53
+#: src/features/admin/components/AdminSettings.tsx:56
 msgid "Le nombre de domaines autorisés ne peut pas dépasser 100."
 msgstr ""
 
-#: src/features/admin/components/AdminUserDetails.tsx:45
+#: src/features/admin/components/AdminUserDetails.tsx:292
 msgid "Le quota doit être un entier positif ou vide."
 msgstr ""
 
-#: src/features/admin/components/AdminSettings.tsx:118
+#: src/features/admin/components/AdminSettings.tsx:133
 msgid "Le quota personnalisé d’un compte peut remplacer cette valeur."
 msgstr ""
 
@@ -1546,7 +1650,7 @@ msgstr ""
 msgid "Le variant rs334 de HBB est-il pathogène ?"
 msgstr ""
 
-#: src/shared/api/errors.ts:27
+#: src/shared/api/errors.ts:29
 msgid "Les inscriptions sont fermées pour le moment."
 msgstr ""
 
@@ -1559,15 +1663,19 @@ msgid "Les montants sont des estimations fondées sur les événements d’usage
 msgstr ""
 
 #: src/features/auth/components/ResetPasswordForm.tsx:36
-#: src/features/auth/components/SignUpForm.tsx:49
+#: src/features/auth/components/SignUpForm.tsx:47
 msgid "Les mots de passe ne correspondent pas."
+msgstr ""
+
+#: src/features/admin/components/DomainClosingDialog.tsx:49
+msgid "Les nouvelles inscriptions avec ce domaine sont désormais refusées. Les comptes déjà validés continuent de fonctionner, sauf si vous décidez de les suspendre."
 msgstr ""
 
 #: src/features/admin/components/AuditPage.tsx:32
 msgid "Les opérations administratives apparaîtront ici."
 msgstr ""
 
-#: src/features/admin/components/AdminSettings.tsx:93
+#: src/features/admin/components/AdminSettings.tsx:108
 msgid "Les routes de cet espace sont réservées aux comptes administrateurs actifs. Les changements sont consignés dans le journal d’activité."
 msgstr ""
 
@@ -1577,6 +1685,10 @@ msgstr ""
 
 #: src/features/landing/components/Hero.tsx:24
 msgid "Les variants de l'ADN, expliqués <0>avec leurs sources.</0>"
+msgstr ""
+
+#: src/features/auth/components/ResendVerification.tsx:40
+msgid "Lien expiré ou e-mail introuvable ? Recevoir un nouveau lien d’activation"
 msgstr ""
 
 #: src/features/auth/components/VerifyEmailStatus.tsx:33
@@ -1625,7 +1737,7 @@ msgstr ""
 msgid "MedGen"
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:68
+#: src/features/assistant/components/ProfileSettings.tsx:69
 msgid "Médicament"
 msgstr ""
 
@@ -1637,7 +1749,11 @@ msgstr ""
 msgid "Menu utilisateur : {displayName}"
 msgstr ""
 
-#: src/features/admin/components/AdminSettings.tsx:132
+#: src/features/admin/components/AccessRequests.tsx:24
+msgid "Merci d’utiliser l’adresse de votre établissement."
+msgstr ""
+
+#: src/features/admin/components/AdminSettings.tsx:147
 msgid "Message facultatif visible dans l’application · 1 000 caractères maximum."
 msgstr ""
 
@@ -1646,7 +1762,7 @@ msgstr ""
 msgid "Méthode"
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:67
+#: src/features/assistant/components/ProfileSettings.tsx:68
 msgid "Microscope"
 msgstr ""
 
@@ -1654,7 +1770,7 @@ msgstr ""
 msgid "Mise à jour mensuelle"
 msgstr ""
 
-#: src/features/admin/components/AdminSettings.tsx:98
+#: src/features/admin/components/AdminSettings.tsx:113
 msgid "Mode d’inscription"
 msgstr ""
 
@@ -1678,7 +1794,7 @@ msgstr ""
 msgid "Modification des paramètres"
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:325
+#: src/features/assistant/components/ProfileSettings.tsx:319
 msgid "Modifier la photo de profil"
 msgstr ""
 
@@ -1686,13 +1802,13 @@ msgstr ""
 msgid "Modifier le profil"
 msgstr ""
 
-#: src/features/admin/components/AdminUsers.tsx:91
+#: src/features/admin/components/AdminUsers.tsx:114
 msgid "Modifiez les critères de recherche ou le filtre."
 msgstr ""
 
 #: src/features/auth/components/ResetPasswordForm.tsx:86
 #: src/features/auth/components/SignInForm.tsx:94
-#: src/features/auth/components/SignUpForm.tsx:108
+#: src/features/auth/components/SignUpForm.tsx:93
 msgid "Mot de passe"
 msgstr ""
 
@@ -1712,12 +1828,17 @@ msgstr ""
 msgid "Mot de passe oublié ?"
 msgstr ""
 
-#: src/features/admin/components/AdminUserDetails.tsx:213
-msgid "Motif de refus"
+#: src/features/admin/components/AdminUserDetails.tsx:366
+msgid "Mot de passe réinitialisé"
 msgstr ""
 
-#: src/features/admin/components/AccessRequests.tsx:169
-msgid "Motif du refus (envoyé au demandeur, facultatif)"
+#: src/features/admin/components/AccessRequests.tsx:260
+#: src/features/admin/components/AdminUserDetails.tsx:266
+msgid "Motif du refus"
+msgstr ""
+
+#: src/features/admin/components/AccessRequests.tsx:239
+msgid "Motif du refus (facultatif)"
 msgstr ""
 
 #: src/features/admin/components/AuditPage.tsx:112
@@ -1745,11 +1866,11 @@ msgstr ""
 msgid "Nettoyage, dédoublonnage, liens variant–gène–maladie–phénotype, historique des classifications."
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:73
+#: src/features/assistant/components/ProfileSettings.tsx:74
 msgid "Neurologie"
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:87
+#: src/features/assistant/components/ProfileSettings.tsx:88
 msgid "Neurosciences"
 msgstr ""
 
@@ -1762,19 +1883,16 @@ msgstr ""
 msgid "Niveaux de revue pour {0}"
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:386
+#: src/features/admin/components/AccessRequests.tsx:187
+#: src/features/assistant/components/ProfileSettings.tsx:380
 msgid "Nom"
 msgstr ""
 
-#: src/features/admin/components/AdminUserDetails.tsx:150
+#: src/features/admin/components/AdminUserDetails.tsx:236
 msgid "Nom complet"
 msgstr ""
 
-#: src/features/auth/components/SignUpForm.tsx:79
-msgid "Nom et prénom"
-msgstr ""
-
-#: src/features/admin/components/AdminUsers.tsx:57
+#: src/features/admin/components/AdminUsers.tsx:65
 msgid "Nom ou adresse e-mail"
 msgstr ""
 
@@ -1790,6 +1908,7 @@ msgstr ""
 msgid "non renseigné"
 msgstr ""
 
+#: src/features/admin/components/AdminUserDetails.tsx:254
 #: src/features/admin/components/AnalyticsPage.tsx:71
 msgid "Non renseigné"
 msgstr ""
@@ -1823,19 +1942,19 @@ msgstr ""
 msgid "opérations enregistrées"
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:86
+#: src/features/assistant/components/ProfileSettings.tsx:87
 msgid "Ophtalmologie"
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:347
+#: src/features/assistant/components/ProfileSettings.tsx:341
 msgid "Options de photo de profil"
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:88
+#: src/features/assistant/components/ProfileSettings.tsx:89
 msgid "Orthopédie"
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:93
+#: src/features/assistant/components/ProfileSettings.tsx:94
 msgid "Oto-rhino-laryngologie"
 msgstr ""
 
@@ -1843,8 +1962,12 @@ msgstr ""
 msgid "ou avec votre e-mail professionnel"
 msgstr ""
 
-#: src/features/admin/components/AdminSettings.tsx:101
+#: src/features/admin/components/AdminSettings.tsx:116
 msgid "Ouvert aux domaines autorisés"
+msgstr ""
+
+#: src/features/auth/components/PendingStatus.tsx:29
+msgid "Ouvrez l’e-mail « Compte validé » et cliquez sur « Activer mon compte » : vous pourrez ensuite vous connecter."
 msgstr ""
 
 #: src/app/$lang/_app/assistant/route.tsx:47
@@ -1872,16 +1995,16 @@ msgstr ""
 msgid "Ouvrir le transcrit RefSeq {0} dans un nouvel onglet"
 msgstr ""
 
-#: src/features/admin/components/AdminUsers.tsx:83
+#: src/features/admin/components/AdminUsers.tsx:106
 msgid "Page {page} sur {pageCount}"
 msgstr ""
 
-#: src/features/admin/components/AdminUsers.tsx:149
+#: src/features/admin/components/AdminUsers.tsx:189
 #: src/features/admin/components/AuditPage.tsx:69
 msgid "Page précédente"
 msgstr ""
 
-#: src/features/admin/components/AdminUsers.tsx:160
+#: src/features/admin/components/AdminUsers.tsx:200
 #: src/features/admin/components/AuditPage.tsx:72
 msgid "Page suivante"
 msgstr ""
@@ -1894,19 +2017,25 @@ msgstr ""
 msgid "Panel interrogé"
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:302
+#. placeholder {0}: entry.actorEmail
+#: src/features/admin/components/AccessRequests.tsx:424
+#: src/features/admin/components/AdminUserDetails.tsx:430
+msgid "par {0}"
+msgstr ""
+
+#: src/features/assistant/components/ProfileSettings.tsx:296
 msgid "Paramètres"
 msgstr ""
 
-#: src/features/admin/components/AdminSettings.tsx:79
+#: src/features/admin/components/AdminSettings.tsx:86
 msgid "Paramètres enregistrés."
 msgstr ""
 
-#: src/features/admin/components/AdminSettings.tsx:88
+#: src/features/admin/components/AdminSettings.tsx:103
 msgid "Paramètres et sécurité"
 msgstr ""
 
-#: src/features/admin/components/AdminSettings.tsx:137
+#: src/features/admin/components/AdminSettings.tsx:152
 msgid "Paramètres jamais modifiés."
 msgstr ""
 
@@ -1916,10 +2045,6 @@ msgstr ""
 
 #: src/features/assistant/components/ConversationReport.tsx:109
 msgid "Pas de réponse enregistrée pour cette question."
-msgstr ""
-
-#: src/features/auth/components/ResendVerification.tsx:40
-msgid "Pas reçu l'e-mail ? Recevoir un nouveau lien"
 msgstr ""
 
 #: src/shared/components/ThemeToggle.tsx:25
@@ -1947,11 +2072,11 @@ msgstr ""
 msgid "Pathogènes (P)"
 msgstr ""
 
-#: src/features/admin/components/AdminUi.tsx:30
+#: src/features/admin/components/AdminUi.tsx:31
 msgid "Période"
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:97
+#: src/features/assistant/components/ProfileSettings.tsx:98
 msgid "Pharmacie"
 msgstr ""
 
@@ -1972,8 +2097,8 @@ msgstr ""
 msgid "Phénotypes HPO de {0}"
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:318
-#: src/features/assistant/components/ProfileSettings.tsx:378
+#: src/features/assistant/components/ProfileSettings.tsx:312
+#: src/features/assistant/components/ProfileSettings.tsx:372
 msgid "Photo de profil"
 msgstr ""
 
@@ -1997,12 +2122,16 @@ msgstr ""
 msgid "Posez votre question en langage naturel. Genomica cherche dans ClinVar, MedGen, HPO et NCBI Gene, répond en français et relie chaque affirmation à sa fiche d'origine. Quand la donnée n'existe pas, l'assistant le dit plutôt que d'inventer."
 msgstr ""
 
-#: src/features/admin/components/AdminUsers.tsx:153
+#: src/features/admin/components/AdminUsers.tsx:193
 #: src/features/admin/components/AuditPage.tsx:70
 msgid "Précédent"
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:79
+#: src/features/admin/components/AccessRequests.tsx:338
+msgid "Premier compte pour @{domain} : aucun collègue n’utilise encore la plateforme."
+msgstr ""
+
+#: src/features/assistant/components/ProfileSettings.tsx:80
 msgid "Prévention"
 msgstr ""
 
@@ -2023,6 +2152,7 @@ msgstr ""
 msgid "Probablement pathogène"
 msgstr ""
 
+#: src/features/admin/components/AdminUserDetails.tsx:64
 #: src/features/assistant/components/AppSidebar.tsx:220
 msgid "Profil"
 msgstr ""
@@ -2031,19 +2161,15 @@ msgstr ""
 msgid "Profil administrateur : {displayName}"
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:279
+#: src/features/assistant/components/ProfileSettings.tsx:273
 msgid "Profil mis à jour."
 msgstr ""
 
-#: src/features/admin/components/AccessRequests.tsx:100
-msgid "Profil traité"
+#: src/features/admin/components/AdminUserDetails.tsx:246
+msgid "Profil pas encore complété : l’utilisateur n’a renseigné ni son nom, ni sa fonction, ni son établissement."
 msgstr ""
 
-#: src/features/admin/components/AccessRequests.tsx:34
-msgid "Profils complétés, en attente de votre décision. Le demandeur est prévenu par e-mail."
-msgstr ""
-
-#: src/features/assistant/components/ProfileSettings.tsx:397
+#: src/features/assistant/components/ProfileSettings.tsx:391
 msgid "Qu'est-ce qui vous décrit le mieux ?"
 msgstr ""
 
@@ -2090,23 +2216,27 @@ msgstr ""
 msgid "Questions non journalisées"
 msgstr ""
 
-#: src/shared/api/errors.ts:34
+#: src/shared/api/errors.ts:36
 msgid "Quota de questions atteint pour aujourd'hui. Il sera remis à zéro demain."
 msgstr ""
 
-#: src/features/admin/components/AdminSettings.tsx:116
+#: src/features/admin/components/AdminUserDetails.tsx:300
+msgid "Quota enregistré."
+msgstr ""
+
+#: src/features/admin/components/AdminSettings.tsx:131
 msgid "Quota journalier par défaut"
 msgstr ""
 
-#: src/features/admin/components/AdminUserDetails.tsx:168
+#: src/features/admin/components/AdminUserDetails.tsx:319
 msgid "Quota journalier personnalisé"
 msgstr ""
 
-#: src/features/admin/components/AdminUserDetails.tsx:176
+#: src/features/admin/components/AdminUserDetails.tsx:327
 msgid "Quota par défaut"
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:82
+#: src/features/assistant/components/ProfileSettings.tsx:83
 msgid "Radiologie"
 msgstr ""
 
@@ -2122,15 +2252,19 @@ msgstr ""
 msgid "Réactivation"
 msgstr ""
 
-#: src/features/admin/components/AdminUserDetails.tsx:129
+#: src/features/admin/components/AdminUserDetails.tsx:159
 msgid "Réactiver"
 msgstr ""
 
-#: src/features/admin/components/AdminUserDetails.tsx:63
+#: src/features/admin/components/AdminUserDetails.tsx:128
 msgid "Réactiver ce compte ?"
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:107
+#: src/features/admin/components/AdminUserDetails.tsx:179
+msgid "Réactiver le compte"
+msgstr ""
+
+#: src/features/assistant/components/ProfileSettings.tsx:108
 msgid "Recherche clinique"
 msgstr ""
 
@@ -2138,19 +2272,28 @@ msgstr ""
 msgid "Recherche dans les fiches ClinVar…"
 msgstr ""
 
+#: src/features/admin/components/AccessRequests.tsx:327
+msgid "Recherche des collègues…"
+msgstr ""
+
 #: src/features/landing/components/Method.tsx:26
 msgid "Recherche sémantique et par identifiant, génération contrainte aux fiches retrouvées, vérifications avant affichage."
 msgstr ""
 
-#: src/features/admin/components/AdminUsers.tsx:61
+#: src/features/admin/components/AdminUsers.tsx:69
 msgid "Rechercher"
 msgstr ""
 
-#: src/features/admin/components/AdminUsers.tsx:52
+#: src/features/admin/components/AdminUsers.tsx:60
 msgid "Rechercher par nom ou e-mail"
 msgstr ""
 
-#: src/features/admin/components/AdminUsers.tsx:47
+#: src/features/admin/components/AccessRequests.tsx:85
+#: src/features/admin/components/AccessRequests.tsx:91
+msgid "Rechercher une adresse"
+msgstr ""
+
+#: src/features/admin/components/AdminUsers.tsx:55
 msgid "Recherchez les comptes, consultez leur activité et gérez leur accès."
 msgstr ""
 
@@ -2172,17 +2315,13 @@ msgstr ""
 msgid "Refus"
 msgstr ""
 
-#: src/features/admin/components/AdminUi.tsx:111
-#: src/features/admin/components/AdminUi.tsx:135
+#: src/features/admin/components/AdminUi.tsx:112
+#: src/features/admin/components/AdminUi.tsx:136
 #: src/features/admin/components/AdminUsers.tsx:20
 msgid "Refusé"
 msgstr ""
 
-#: src/features/admin/components/AccessRequests.tsx:45
-msgid "Refusées"
-msgstr ""
-
-#: src/features/admin/components/AdminUserDetails.tsx:242
+#: src/features/admin/components/AdminUserDetails.tsx:208
 msgid "Refuser avec un motif…"
 msgstr ""
 
@@ -2190,13 +2329,17 @@ msgstr ""
 msgid "Refuser la demande de {name} (page des validations)"
 msgstr ""
 
-#: src/features/admin/components/AccessRequests.tsx:195
+#: src/features/admin/components/AccessRequests.tsx:292
 #: src/features/admin/components/PendingRequests.tsx:80
 msgid "Refuser…"
 msgstr ""
 
 #: src/app/$lang/admin.tsx:43
 msgid "Réglages"
+msgstr ""
+
+#: src/features/admin/components/AdminUserDetails.tsx:365
+msgid "Réglages du compte modifiés"
 msgstr ""
 
 #: src/features/landing/components/Trust.tsx:56
@@ -2286,7 +2429,11 @@ msgstr ""
 msgid "Résumé d’activité"
 msgstr ""
 
-#: src/features/auth/components/PendingStatus.tsx:56
+#: src/shared/api/errors.ts:27
+msgid "Retirez d'abord ce domaine de la liste des domaines autorisés."
+msgstr ""
+
+#: src/features/auth/components/PendingStatus.tsx:59
 #: src/shared/components/NotFound.tsx:18
 msgid "Retour à l'accueil"
 msgstr ""
@@ -2324,7 +2471,7 @@ msgstr ""
 #: src/features/auth/components/ForgotPasswordForm.tsx:20
 #: src/features/auth/components/ResendVerification.tsx:21
 #: src/features/auth/components/SignInForm.tsx:45
-#: src/features/auth/components/SignUpForm.tsx:47
+#: src/features/auth/components/SignUpForm.tsx:45
 msgid "Saisissez une adresse e-mail valide."
 msgstr ""
 
@@ -2336,14 +2483,13 @@ msgstr ""
 msgid "Sans critères (0 étoile)"
 msgstr ""
 
-#: src/features/admin/components/AdminSettings.tsx:126
+#: src/features/admin/components/AdminSettings.tsx:141
 msgid "Sans limite automatique"
 msgstr ""
 
-#: src/features/auth/components/PendingStatus.tsx:59
 #: src/features/auth/components/ResetPasswordForm.tsx:62
 #: src/features/auth/components/SignInForm.tsx:106
-#: src/features/auth/components/VerifyEmailStatus.tsx:71
+#: src/features/auth/components/VerifyEmailStatus.tsx:63
 #: src/features/landing/components/SiteHeader.tsx:56
 #: src/features/landing/components/SiteHeader.tsx:94
 msgid "Se connecter"
@@ -2359,7 +2505,7 @@ msgstr ""
 msgid "Semaine se terminant le"
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:106
+#: src/features/assistant/components/ProfileSettings.tsx:107
 msgid "Séquençage"
 msgstr ""
 
@@ -2371,7 +2517,7 @@ msgstr ""
 msgid "Service dégradé"
 msgstr ""
 
-#: src/shared/api/errors.ts:40
+#: src/shared/api/errors.ts:42
 msgid "Service momentanément indisponible. Réessayez."
 msgstr ""
 
@@ -2381,11 +2527,10 @@ msgstr ""
 
 #: src/features/admin/components/ActivityPage.tsx:26
 #: src/features/admin/components/ActivityPage.tsx:54
-#: src/features/admin/components/AdminUsers.tsx:103
 msgid "Sessions"
 msgstr ""
 
-#: src/features/admin/components/AdminUserDetails.tsx:204
+#: src/features/admin/components/AdminUserDetails.tsx:315
 msgid "Sessions démarrées"
 msgstr ""
 
@@ -2398,14 +2543,14 @@ msgid "Si un compte existe pour cette adresse, un lien de réinitialisation vien
 msgstr ""
 
 #: src/features/auth/components/ResendVerification.tsx:33
-msgid "Si une demande est en attente pour cette adresse, un nouveau lien vient d'être envoyé."
+msgid "Si un compte validé attend son activation pour cette adresse, un nouveau lien vient d'être envoyé."
 msgstr ""
 
 #: src/features/assistant/significance.ts:51
 msgid "Signification incertaine"
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:89
+#: src/features/assistant/components/ProfileSettings.tsx:90
 msgid "Soins infirmiers"
 msgstr ""
 
@@ -2434,8 +2579,7 @@ msgstr ""
 msgid "Sources de données"
 msgstr ""
 
-#: src/features/admin/components/AccessRequests.tsx:108
-#: src/features/admin/components/AdminUsers.tsx:99
+#: src/features/admin/components/AdminUsers.tsx:122
 msgid "Statut"
 msgstr ""
 
@@ -2443,16 +2587,16 @@ msgstr ""
 msgid "Statut de revue de BRCA1 c.5123C>A ?"
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:65
+#: src/features/assistant/components/ProfileSettings.tsx:66
 msgid "Stéthoscope"
 msgstr ""
 
-#: src/features/admin/components/AdminUsers.tsx:163
+#: src/features/admin/components/AdminUsers.tsx:203
 #: src/features/admin/components/AuditPage.tsx:73
 msgid "Suivant"
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:94
+#: src/features/assistant/components/ProfileSettings.tsx:95
 msgid "Suivi patient"
 msgstr ""
 
@@ -2460,16 +2604,19 @@ msgstr ""
 msgid "Suppression de compte"
 msgstr ""
 
-#: src/features/admin/components/AdminUserDetails.tsx:134
 #: src/features/assistant/components/AppSidebar.tsx:175
 msgid "Supprimer"
 msgstr ""
 
-#: src/features/admin/components/AdminUserDetails.tsx:78
+#: src/features/admin/components/AdminUserDetails.tsx:143
 msgid "Supprimer définitivement ce compte ? Cette action est irréversible."
 msgstr ""
 
-#: src/features/admin/components/AdminSettings.tsx:102
+#: src/features/admin/components/AdminUserDetails.tsx:185
+msgid "Supprimer le compte…"
+msgstr ""
+
+#: src/features/admin/components/AdminSettings.tsx:117
 msgid "Sur invitation uniquement"
 msgstr ""
 
@@ -2477,16 +2624,20 @@ msgstr ""
 msgid "Survolez l'hélice"
 msgstr ""
 
-#: src/features/admin/components/AdminUserDetails.tsx:124
-msgid "Suspendre"
+#: src/features/admin/components/DomainClosingDialog.tsx:68
+msgid "Suspendre {total} compte(s)"
 msgstr ""
 
-#: src/features/admin/components/AdminUserDetails.tsx:62
+#: src/features/admin/components/AdminUserDetails.tsx:128
 msgid "Suspendre ce compte ? L’utilisateur ne pourra plus se connecter."
 msgstr ""
 
-#: src/features/admin/components/AdminUi.tsx:112
-#: src/features/admin/components/AdminUi.tsx:136
+#: src/features/admin/components/AdminUserDetails.tsx:173
+msgid "Suspendre le compte"
+msgstr ""
+
+#: src/features/admin/components/AdminUi.tsx:113
+#: src/features/admin/components/AdminUi.tsx:137
 #: src/features/admin/components/AdminUsers.tsx:21
 msgid "Suspendu"
 msgstr ""
@@ -2531,11 +2682,11 @@ msgstr ""
 msgid "Thème"
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:98
+#: src/features/assistant/components/ProfileSettings.tsx:99
 msgid "Thérapeutique"
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:69
+#: src/features/assistant/components/ProfileSettings.tsx:70
 msgid "Thermomètre"
 msgstr ""
 
@@ -2560,16 +2711,20 @@ msgstr ""
 msgid "Tous les statuts"
 msgstr ""
 
+#: src/features/admin/components/AdminUsers.tsx:25
+msgid "Toutes les adresses"
+msgstr ""
+
 #: src/features/assistant/components/EmptyState.tsx:11
 #: src/features/landing/components/AnswerPreview.tsx:18
 msgid "TP53 p.Arg175His a-t-il été reclassé ?"
 msgstr ""
 
-#: src/features/admin/components/AccessRequests.tsx:55
+#: src/features/admin/components/AccessRequests.tsx:54
 msgid "Traitées"
 msgstr ""
 
-#: src/shared/api/errors.ts:32
+#: src/shared/api/errors.ts:34
 msgid "Trop de tentatives. Réessayez dans quelques minutes."
 msgstr ""
 
@@ -2577,16 +2732,20 @@ msgstr ""
 msgid "Trop faible"
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:85
+#: src/features/assistant/components/ProfileSettings.tsx:86
 msgid "Trousse médicale"
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:78
+#: src/features/assistant/components/ProfileSettings.tsx:79
 msgid "Tube à essai"
 msgstr ""
 
 #: src/features/analytics/components/VariantTypes.tsx:34
 msgid "Types de variation"
+msgstr ""
+
+#: src/features/auth/components/PendingStatus.tsx:53
+msgid "Un clic sur le lien de l’e-mail de validation"
 msgstr ""
 
 #: src/features/landing/components/AnswerPreview.tsx:30
@@ -2613,7 +2772,7 @@ msgstr ""
 msgid "Une réponse sourcée"
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:105
+#: src/features/assistant/components/ProfileSettings.tsx:106
 msgid "Urgences"
 msgstr ""
 
@@ -2622,21 +2781,24 @@ msgstr ""
 msgid "Usage et coûts"
 msgstr ""
 
-#: src/features/admin/components/AccessRequests.tsx:111
-#: src/features/admin/components/AccessRequests.tsx:158
-#: src/features/admin/components/AdminUserDetails.tsx:208
+#: src/features/admin/components/AccessRequests.tsx:22
+msgid "Usage hors du périmètre de la plateforme."
+msgstr ""
+
+#: src/features/admin/components/AccessRequests.tsx:190
+#: src/features/admin/components/AdminUserDetails.tsx:260
 msgid "Usage prévu"
 msgstr ""
 
 #: src/features/admin/components/ActivityPage.tsx:75
-#: src/features/admin/components/AdminUserDetails.tsx:112
-#: src/features/admin/components/AdminUsers.tsx:98
+#: src/features/admin/components/AdminUserDetails.tsx:95
+#: src/features/admin/components/AdminUsers.tsx:121
 msgid "Utilisateur"
 msgstr ""
 
 #: src/app/$lang/admin.tsx:39
 #: src/features/admin/components/AdminDashboard.tsx:37
-#: src/features/admin/components/AdminUserDetails.tsx:100
+#: src/features/admin/components/AdminUserDetails.tsx:58
 msgid "Utilisateurs"
 msgstr ""
 
@@ -2648,25 +2810,42 @@ msgstr ""
 msgid "Utilisation par modèle"
 msgstr ""
 
-#: src/shared/api/errors.ts:26
+#: src/shared/api/errors.ts:28
 msgid "Utilisez l'adresse de votre établissement ou laboratoire, pas une messagerie personnelle."
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:507
+#: src/features/assistant/components/ProfileSettings.tsx:501
 msgid "Utilisez l'un de ces éléments au lieu d'une photo."
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:77
+#: src/features/assistant/components/ProfileSettings.tsx:78
 msgid "Vaccination"
 msgstr ""
 
-#: src/features/admin/components/AdminSettings.tsx:100
-#: src/features/auth/components/PendingStatus.tsx:49
+#: src/features/admin/components/AdminSettings.tsx:115
+#: src/features/auth/components/PendingStatus.tsx:46
 msgid "Validation par un administrateur"
 msgstr ""
 
 #: src/app/$lang/admin.tsx:38
 msgid "Validations"
+msgstr ""
+
+#: src/features/admin/components/AdminUserDetails.tsx:360
+msgid "Validée automatiquement (établissement autorisé)"
+msgstr ""
+
+#: src/features/admin/components/AccessRequests.tsx:296
+#: src/features/admin/components/AdminUserDetails.tsx:212
+msgid "Valider"
+msgstr ""
+
+#: src/features/admin/components/AccessRequests.tsx:300
+msgid "Valider envoie au demandeur un e-mail avec le lien d’activation de son compte."
+msgstr ""
+
+#: src/features/admin/components/useAccessDecision.ts:23
+msgid "Valider le compte de {name} ?"
 msgstr ""
 
 #: src/features/assistant/components/ConversationReport.tsx:133
@@ -2699,15 +2878,7 @@ msgstr ""
 msgid "Variants par type"
 msgstr ""
 
-#: src/features/auth/components/PendingStatus.tsx:43
-msgid "Vérification de l'e-mail"
-msgstr ""
-
-#: src/features/auth/components/VerifyEmailStatus.tsx:46
-msgid "Vérification de votre adresse…"
-msgstr ""
-
-#: src/features/admin/components/AdminSettings.tsx:39
+#: src/features/admin/components/AdminSettings.tsx:42
 msgid "Vérifiez le quota et le budget renseignés."
 msgstr ""
 
@@ -2715,13 +2886,13 @@ msgstr ""
 msgid "Vérifiez votre messagerie"
 msgstr ""
 
+#: src/features/admin/components/AccessRequests.tsx:434
+msgid "Voir la fiche"
+msgstr ""
+
 #. placeholder {0}: part.count
 #: src/features/admin/charts/AccountSplit.tsx:55
 msgid "Voir la liste : {0} comptes"
-msgstr ""
-
-#: src/features/admin/components/AccessRequests.tsx:90
-msgid "Voir le profil"
 msgstr ""
 
 #. placeholder {0}: i18n.number(requests.length)
@@ -2745,15 +2916,23 @@ msgstr ""
 msgid "Vos conversations apparaîtront ici."
 msgstr ""
 
-#: src/features/auth/components/PendingStatus.tsx:29
-msgid "Votre adresse est confirmée. Vous serez prévenu par e-mail dès que votre accès sera activé."
+#: src/features/auth/components/VerifyEmailStatus.tsx:56
+msgid "Votre compte est activé"
 msgstr ""
 
-#: src/features/auth/components/VerifyEmailStatus.tsx:62
-msgid "Votre demande a été transmise à un administrateur. Vous recevrez un e-mail dès qu’elle sera validée ; vous pourrez alors vous connecter et compléter votre profil."
+#: src/features/auth/components/PendingStatus.tsx:25
+msgid "Votre compte est validé"
 msgstr ""
 
 #: src/shared/api/errors.ts:23
+msgid "Votre compte est validé : activez-le avec le lien reçu par e-mail."
+msgstr ""
+
+#: src/features/auth/components/PendingStatus.tsx:25
+msgid "Votre demande a bien été envoyée"
+msgstr ""
+
+#: src/shared/api/errors.ts:22
 msgid "Votre demande d'accès est en cours d'examen."
 msgstr ""
 
@@ -2761,15 +2940,15 @@ msgstr ""
 msgid "Votre demande d'accès n'a pas été acceptée."
 msgstr ""
 
-#: src/features/auth/components/VerifyEmailStatus.tsx:60
-msgid "Votre établissement est reconnu : votre compte est ouvert. Vous pouvez vous connecter."
+#: src/features/auth/components/PendingStatus.tsx:34
+msgid "Votre demande de création de compte a été transmise à un administrateur. Veuillez patienter : vous recevrez un e-mail dès que votre compte sera validé."
 msgstr ""
 
 #: src/features/auth/components/SignInForm.tsx:96
 msgid "Votre mot de passe"
 msgstr ""
 
-#: src/features/assistant/components/ProfileSettings.tsx:304
+#: src/features/assistant/components/ProfileSettings.tsx:298
 msgid "Votre profil"
 msgstr ""
 
@@ -2785,7 +2964,7 @@ msgstr ""
 msgid "Vous"
 msgstr ""
 
-#: src/features/auth/components/SignUpForm.tsx:50
+#: src/features/auth/components/SignUpForm.tsx:48
 msgid "Vous devez accepter ces conditions pour continuer."
 msgstr ""
 
@@ -2793,7 +2972,7 @@ msgstr ""
 msgid "Vous n'avez pas accès à cette action."
 msgstr ""
 
-#: src/features/auth/components/PendingStatus.tsx:50
+#: src/features/auth/components/PendingStatus.tsx:47
 msgid "Vous recevrez un e-mail"
 msgstr ""
 

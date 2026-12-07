@@ -33,7 +33,7 @@ function AnalyticsLayout() {
   const navigate = useNavigate()
   const signOut = useSignOut()
   const { theme, setTheme } = useTheme()
-  const { avatar } = useUserAvatar(user.id)
+  const { avatar } = useUserAvatar()
   const displayName = user.fullName || user.email
   const initials = getInitials(displayName)
 

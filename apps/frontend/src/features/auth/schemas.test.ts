@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   passwordStrength,
+  avatarSchema,
   profileUpdateSchema,
   resetPasswordFormSchema,
   signUpFormSchema,
@@ -23,7 +24,6 @@ describe('passwordStrength', () => {
 
 describe('signUpFormSchema', () => {
   const valid = {
-    fullName: 'Awa Diop',
     email: 'a.diop@chu-exemple.fr',
     password: 'Abcdefghijk1!',
     passwordConfirm: 'Abcdefghijk1!',
@@ -41,10 +41,6 @@ describe('signUpFormSchema', () => {
     expect(failingFields({ ...valid, email: 'a.diop@gmail.com' })).toEqual([])
   })
 
-  it('requires a name', () => {
-    expect(failingFields({ ...valid, fullName: '   ' })).toEqual(['fullName'])
-  })
-
   it('requires the confirmation to match', () => {
     expect(failingFields({ ...valid, passwordConfirm: 'Abcdefghijk1?' })).toEqual(['passwordConfirm'])
   })
@@ -59,6 +55,15 @@ describe('signUpFormSchema', () => {
   it('never sends the confirmation to the backend', () => {
     const parsed = signUpSchema.parse(valid)
     expect(parsed).not.toHaveProperty('passwordConfirm')
+  })
+})
+
+describe('avatarSchema', () => {
+  it('accepts a preset or a photo, nothing else', () => {
+    expect(avatarSchema.safeParse({ preset: 'dna' }).success).toBe(true)
+    expect(avatarSchema.safeParse({ image: 'data:image/png;base64,AAAA' }).success).toBe(true)
+    expect(avatarSchema.safeParse({ preset: '<script>' }).success).toBe(false)
+    expect(avatarSchema.safeParse({ image: 'https://example.org/a.png' }).success).toBe(false)
   })
 })
 

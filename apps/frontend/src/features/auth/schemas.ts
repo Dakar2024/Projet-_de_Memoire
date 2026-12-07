@@ -10,7 +10,6 @@ export const signInSchema = z.object({
 })
 
 export const signUpSchema = z.object({
-  fullName: z.string().trim().min(1).max(255),
   // No consumer-mailbox check here: the admin may open a personal domain to testers, and only the server knows the list.
   email: z.email(),
   password: z.string().min(PASSWORD_MIN_LENGTH).max(128),
@@ -35,6 +34,12 @@ export const resetPasswordSchema = tokenSchema.extend({
 export const resetPasswordFormSchema = resetPasswordSchema
   .extend({ passwordConfirm: z.string() })
   .refine((v) => v.password === v.passwordConfirm, { path: ['passwordConfirm'], message: 'mismatch' })
+
+/** Same rules as AvatarRequest in apps/backend/features/auth/schemas.py: a preset id or a photo, never both. */
+export const avatarSchema = z.union([
+  z.object({ preset: z.string().regex(/^[a-z][a-z-]{0,39}$/) }),
+  z.object({ image: z.string().startsWith('data:image/').max(3_000_000) }),
+])
 
 /** Same bounds as UpdateProfileRequest in apps/backend/features/auth/schemas.py; an empty field is left unchanged. */
 export const profileUpdateSchema = z.object({

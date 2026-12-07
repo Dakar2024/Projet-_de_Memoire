@@ -9,7 +9,7 @@ import { useVerifyEmail } from '../hooks'
 import { ResendVerification } from './ResendVerification'
 
 /**
- * Landing page of the link in the verification e-mail. The token is sent once on arrival: a link
+ * Landing page of the activation link sent with the approval e-mail. The token is sent once on arrival: a link
  * only works once, so a second request (React strict mode, a reload) must not consume it again.
  */
 export function VerifyEmailStatus({ token }: { token: string }) {
@@ -43,7 +43,7 @@ export function VerifyEmailStatus({ token }: { token: string }) {
     return (
       <div className="flex items-center gap-3 text-muted-foreground" role="status">
         <LoaderCircle className="size-5 animate-spin" aria-hidden="true" />
-        <Trans>Vérification de votre adresse…</Trans>
+        <Trans>Activation de votre compte…</Trans>
       </div>
     )
   }
@@ -53,24 +53,15 @@ export function VerifyEmailStatus({ token }: { token: string }) {
       <StatusIcon tone="success" />
       <div className="flex flex-col gap-2">
         <h1 className="text-[30px] font-semibold tracking-[-0.03em]">
-          <Trans>Adresse confirmée</Trans>
+          <Trans>Votre compte est activé</Trans>
         </h1>
         <p className="text-[15px] leading-relaxed text-muted-foreground">
-          {verify.data.status === 'active' ? (
-            <Trans>Votre établissement est reconnu : votre compte est ouvert. Vous pouvez vous connecter.</Trans>
-          ) : (
-            <Trans>
-              Votre demande a été transmise à un administrateur. Vous recevrez un e-mail dès qu’elle sera validée ; vous
-              pourrez alors vous connecter et compléter votre profil.
-            </Trans>
-          )}
+          <Trans>Connectez-vous pour accéder à votre espace et poser vos questions à l’assistant.</Trans>
         </p>
       </div>
-      {verify.data.status === 'active' && (
-        <LocalizedLink to="/sign-in" className={cn(buttonVariants({ size: 'lg' }), 'h-[50px] text-[15px]')}>
-          <Trans>Se connecter</Trans>
-        </LocalizedLink>
-      )}
+      <LocalizedLink to="/sign-in" className={cn(buttonVariants({ size: 'lg' }), 'h-[50px] text-[15px]')}>
+        <Trans>Se connecter</Trans>
+      </LocalizedLink>
     </div>
   )
 }

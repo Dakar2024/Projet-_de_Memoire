@@ -1,5 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import type { AccountStatus, AdminUserStatus } from '@/shared/api/contracts'
+import { MailWarning } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { PeriodDays } from '../hooks'
 
@@ -105,15 +106,15 @@ export function MetricCard({
 
 export function StatusBadge({ status }: { status: AccountStatus }) {
   const label: Record<AccountStatus, React.ReactNode> = {
-    pending_email: <Trans>E-mail à confirmer</Trans>,
     pending_review: <Trans>En attente</Trans>,
+    pending_activation: <Trans>Activation en attente</Trans>,
     active: <Trans>Actif</Trans>,
     rejected: <Trans>Refusé</Trans>,
     suspended: <Trans>Suspendu</Trans>,
   }
   const tone: Record<AccountStatus, string> = {
-    pending_email: 'border-warning/30 text-warning',
     pending_review: 'border-warning/30 text-warning',
+    pending_activation: 'border-warning/30 text-warning',
     active: 'border-success/30 text-success',
     rejected: 'border-destructive/30 text-destructive',
     suspended: 'border-destructive/30 text-destructive',
@@ -121,10 +122,10 @@ export function StatusBadge({ status }: { status: AccountStatus }) {
   return <span className={cn('inline-flex whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium', tone[status])}>{label[status]}</span>
 }
 
-/** "Pending" alone hides who must act: the step (user confirms the e-mail, admin decides) is shown instead. */
+/** "Pending" alone hides who must act: the step (admin decides, user clicks the activation link) is shown instead. */
 const PENDING_STEP: Partial<Record<AccountStatus, React.ReactNode>> = {
-  pending_email: <Trans>E-mail à confirmer</Trans>,
   pending_review: <Trans>À valider</Trans>,
+  pending_activation: <Trans>Activation en attente</Trans>,
 }
 
 export function AdminStatusBadge({ status, accountStatus }: { status: AdminUserStatus; accountStatus?: AccountStatus }) {
@@ -164,3 +165,35 @@ export function formatDateTime(value: string | null, locale: string): string {
   return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(date)
 }
 
+const RELATIVE_STEPS: ReadonlyArray<[Intl.RelativeTimeFormatUnit, number]> = [
+  ['minute', 60],
+  ['hour', 24],
+  ['day', 30],
+  ['month', 12],
+  ['year', Number.POSITIVE_INFINITY],
+]
+
+/** "il y a 2 h": how long a request has been waiting reads faster than a date. */
+export function formatRelative(value: string, locale: string, now = Date.now()): string {
+  const elapsed = (Date.parse(value) - now) / 60_000
+  if (Number.isNaN(elapsed)) return '—'
+  const format = new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style: 'short' })
+  // Under a minute, "now" reads better than "this minute".
+  if (Math.abs(elapsed) < 1) return format.format(0, 'second')
+  let amount = elapsed
+  for (const [unit, size] of RELATIVE_STEPS) {
+    if (Math.abs(amount) < size) return format.format(Math.round(amount), unit)
+    amount /= size
+  }
+  return format.format(Math.round(amount), 'year')
+}
+
+/** Marks accounts admitted through a personal domain opened by the admin (approach kept on 2026-12-08). */
+export function PersonalEmailBadge() {
+  return (
+    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+      <MailWarning className="size-3" aria-hidden="true" />
+      <Trans>Adresse personnelle</Trans>
+    </span>
+  )
+}

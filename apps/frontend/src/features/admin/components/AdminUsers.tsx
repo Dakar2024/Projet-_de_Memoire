@@ -1,14 +1,14 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useParams, useSearch } from '@tanstack/react-router'
+import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import type { MessageDescriptor } from '@lingui/core'
 import { Search, ChevronLeft, ChevronRight, UserRound } from 'lucide-react'
-import type { AdminUserStatus } from '@/shared/api/contracts'
+import type { AdminUserStatus, MailboxKind } from '@/shared/api/contracts'
 import { PROFESSION_LABELS } from '@/features/auth/professions'
 import { Button } from '@/shared/components/ui/button'
-import { AdminPageHeading, AdminStatusBadge, formatDate, formatDateTime } from './AdminUi'
+import { AdminPageHeading, AdminStatusBadge, PersonalEmailBadge, formatDate, formatDateTime, formatRelative } from './AdminUi'
 import { adminUsersQuery } from '../hooks'
 
 const PAGE_SIZE = 25
@@ -21,15 +21,23 @@ const STATUS_FILTERS: Array<{ value: '' | AdminUserStatus; label: MessageDescrip
   { value: 'suspended', label: msg`Suspendu` },
 ]
 
+const MAILBOX_FILTERS: Array<{ value: '' | MailboxKind; label: MessageDescriptor }> = [
+  { value: '', label: msg`Toutes les adresses` },
+  { value: 'personal', label: msg`Adresses personnelles` },
+  { value: 'institutional', label: msg`Adresses institutionnelles` },
+]
+
 export function AdminUsers() {
   const { t, i18n } = useLingui()
   const { lang } = useParams({ from: '/$lang/admin/users/' })
+  const navigate = useNavigate()
   const search = useSearch({ from: '/$lang/admin/users/' })
   const [searchText, setSearchText] = useState('')
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState<'' | AdminUserStatus>(search.status ?? '')
+  const [mailbox, setMailbox] = useState<'' | MailboxKind>(search.mailbox ?? '')
   const [offset, setOffset] = useState(0)
-  const filters = { query, status: status || undefined, limit: PAGE_SIZE, offset }
+  const filters = { query, status: status || undefined, mailbox: mailbox || undefined, limit: PAGE_SIZE, offset }
   const { data } = useSuspenseQuery(adminUsersQuery(filters))
   const page = Math.floor(offset / PAGE_SIZE) + 1
   const pageCount = Math.max(1, Math.ceil(data.total / PAGE_SIZE))
@@ -75,6 +83,21 @@ export function AdminUsers() {
             ))}
           </select>
         </label>
+        <label className="flex items-center gap-2 text-sm text-muted-foreground">
+          <span className="sr-only">{t`Filtrer par type d’adresse`}</span>
+          <select
+            value={mailbox}
+            onChange={(event) => {
+              setMailbox(event.target.value as '' | MailboxKind)
+              setOffset(0)
+            }}
+            className="min-h-11 w-full rounded-xl border border-input bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10 sm:w-auto"
+          >
+            {MAILBOX_FILTERS.map((option) => (
+              <option key={option.value} value={option.value}>{i18n._(option.label)}</option>
+            ))}
+          </select>
+        </label>
       </div>
 
       <div className="overflow-hidden rounded-[22px] border border-border/80 bg-card shadow-sm">
@@ -92,20 +115,24 @@ export function AdminUsers() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[880px] text-left text-sm">
+            <table className="w-full min-w-[820px] text-left text-sm">
               <thead className="bg-muted/40 text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
                 <tr>
                   <th scope="col" className="px-4 py-3 font-medium"><Trans>Utilisateur</Trans></th>
                   <th scope="col" className="px-4 py-3 font-medium"><Trans>Statut</Trans></th>
-                  <th scope="col" className="px-4 py-3 font-medium"><Trans>Fonction</Trans></th>
+                  <th scope="col" className="px-4 py-3 font-medium"><Trans>Établissement</Trans></th>
+                  <th scope="col" className="px-4 py-3 font-medium"><Trans>Dernière activité</Trans></th>
                   <th scope="col" className="px-4 py-3 font-medium"><Trans>Inscription</Trans></th>
-                  <th scope="col" className="px-4 py-3 font-medium"><Trans>Dernière connexion</Trans></th>
-                  <th scope="col" className="px-4 py-3 text-right font-medium"><Trans>Sessions</Trans></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {data.items.map((user) => (
-                  <tr key={user.id} className="transition-colors hover:bg-muted/30">
+                  // The whole row opens the page; the name link keeps it reachable with the keyboard.
+                  <tr
+                    key={user.id}
+                    onClick={() => navigate({ to: '/$lang/admin/users/$userId', params: { lang, userId: user.id } })}
+                    className="cursor-pointer transition-colors hover:bg-muted/40"
+                  >
                     <td className="px-4 py-3.5">
                       <div className="flex items-center gap-3">
                         <span className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-border text-xs font-semibold text-primary">
@@ -119,17 +146,30 @@ export function AdminUsers() {
                           >
                             {user.fullName || user.email}
                           </Link>
-                          <span className="mt-0.5 block truncate text-xs text-muted-foreground">{user.email}</span>
+                          <span className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
+                            <span className="truncate">{user.email}</span>
+                            {user.personalEmail && <PersonalEmailBadge />}
+                          </span>
                         </div>
                       </div>
                     </td>
                     <td className="px-4 py-3.5"><AdminStatusBadge status={user.status} accountStatus={user.accountStatus} /></td>
+                    <td className="max-w-56 px-4 py-3.5">
+                      <span className="block truncate">{user.organization || <span className="text-faint">—</span>}</span>
+                      {user.profession && (
+                        <span className="mt-0.5 block truncate text-xs text-muted-foreground">{i18n._(PROFESSION_LABELS[user.profession])}</span>
+                      )}
+                    </td>
                     <td className="px-4 py-3.5 text-muted-foreground">
-                      {user.profession ? i18n._(PROFESSION_LABELS[user.profession]) : '—'}
+                      {user.lastLoginAt ? (
+                        <time dateTime={user.lastLoginAt} title={formatDateTime(user.lastLoginAt, i18n.locale)}>
+                          {formatRelative(user.lastLoginAt, i18n.locale)}
+                        </time>
+                      ) : (
+                        <span className="text-faint"><Trans>Jamais connecté</Trans></span>
+                      )}
                     </td>
                     <td className="px-4 py-3.5 text-muted-foreground">{formatDate(user.createdAt, i18n.locale)}</td>
-                    <td className="px-4 py-3.5 text-muted-foreground">{formatDateTime(user.lastLoginAt, i18n.locale)}</td>
-                    <td className="px-4 py-3.5 text-right tabular-nums">{i18n.number(user.loginCount)}</td>
                   </tr>
                 ))}
               </tbody>

@@ -1,6 +1,9 @@
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   forgotPasswordFn,
+  getAvatarFn,
+  removeAvatarFn,
+  setAvatarFn,
   getSessionFn,
   resendVerificationFn,
   resetPasswordFn,
@@ -64,6 +67,26 @@ export function useUpdateProfile() {
     mutationFn: (data: ProfileUpdateInput) => updateProfileFn({ data }),
     onSuccess: (result) => {
       if (result.ok) queryClient.setQueryData(sessionQuery.queryKey, result.user)
+    },
+  })
+}
+
+export const avatarQuery = queryOptions({
+  queryKey: ['auth', 'avatar'],
+  queryFn: () => getAvatarFn(),
+  staleTime: 5 * 60_000,
+})
+
+/** `null` removes the picture; a data URL is sent as a photo, anything else as a preset icon id. */
+export function useSaveAvatar() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (value: string | null) =>
+      value === null
+        ? removeAvatarFn()
+        : setAvatarFn({ data: value.startsWith('data:image/') ? { image: value } : { preset: value } }),
+    onSuccess: (result) => {
+      if (result.ok) queryClient.setQueryData(avatarQuery.queryKey, result.avatar)
     },
   })
 }

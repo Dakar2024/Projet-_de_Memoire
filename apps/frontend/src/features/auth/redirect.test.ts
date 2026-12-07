@@ -41,7 +41,7 @@ describe('safeRedirect', () => {
     ['javascript:alert(1)'],
     ['fr/assistant'],
     ['/fr/sign-in'],
-    ['/en/pending?reason=pending_email'],
+    ['/en/pending?reason=pending_review'],
     ['/fr/verify-email?token=abc'],
     ['/fr/reset-password?token=abc'],
   ])('falls back for %j', (target) => {

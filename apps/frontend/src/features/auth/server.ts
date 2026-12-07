@@ -4,6 +4,9 @@ import type { ApiErrorCode, User, VerifyEmailOutcome } from '@/shared/api/contra
 import { USE_MOCKS, backendFetch, errorCode } from '@/shared/api/backend'
 import {
   mockForgotPassword,
+  mockGetAvatar,
+  mockRemoveAvatar,
+  mockSetAvatar,
   mockResendVerification,
   mockResetPassword,
   mockSignIn,
@@ -14,6 +17,7 @@ import {
   mockVerifyEmail,
 } from '@/shared/mocks/auth-store'
 import {
+  avatarSchema,
   emailSchema,
   profileUpdateSchema,
   resetPasswordSchema,
@@ -139,3 +143,35 @@ export const updateProfileFn = createServerFn({ method: 'POST' })
     if (!response.ok) return { ok: false, code: await errorCode(response) }
     return { ok: true, user: (await response.json()) as User }
   })
+
+export type AvatarResult = { ok: true; avatar: string | null } | { ok: false; code: ApiErrorCode }
+
+/** The user's own picture: a preset icon id, a photo data URL, or null. */
+export const getAvatarFn = createServerFn({ method: 'GET' }).handler(async (): Promise<string | null> => {
+  if (USE_MOCKS) return mockGetAvatar(getCookie(MOCK_COOKIE))
+  const response = await backendFetch('/api/auth/me/avatar', { method: 'GET' })
+  if (!response.ok) throw new Error(`me/avatar: ${response.status}`)
+  return ((await response.json()) as { avatar: string | null }).avatar
+})
+
+/** Stores a preset or a photo; the backend re-encodes the photo (256 px WebP, metadata dropped). */
+export const setAvatarFn = createServerFn({ method: 'POST' })
+  .inputValidator(avatarSchema)
+  .handler(async ({ data }): Promise<AvatarResult> => {
+    if (USE_MOCKS) {
+      const result = mockSetAvatar(getCookie(MOCK_COOKIE), data)
+      return result.ok ? { ok: true, avatar: result.value } : result
+    }
+    const response = await backendFetch('/api/auth/me/avatar', { method: 'PUT', json: data })
+    if (!response.ok) return { ok: false, code: await errorCode(response) }
+    return { ok: true, avatar: ((await response.json()) as { avatar: string | null }).avatar }
+  })
+
+export const removeAvatarFn = createServerFn({ method: 'POST' }).handler(async (): Promise<AvatarResult> => {
+  if (USE_MOCKS) {
+    const result = mockRemoveAvatar(getCookie(MOCK_COOKIE))
+    return result.ok ? { ok: true, avatar: null } : result
+  }
+  const response = await backendFetch('/api/auth/me/avatar', { method: 'DELETE' })
+  return response.ok ? { ok: true, avatar: null } : { ok: false, code: await errorCode(response) }
+})

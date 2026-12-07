@@ -1,5 +1,5 @@
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
-import type { AdminSettings, AdminUserStatus } from '@/shared/api/contracts'
+import type { AdminSettings, AdminUserStatus, MailboxKind } from '@/shared/api/contracts'
 import {
   decideAccessRequestFn,
   deleteAdminUserFn,
@@ -8,11 +8,13 @@ import {
   getAdminDashboardFn,
   getAdminSettingsFn,
   getAdminUserFn,
+  getDomainAccountsFn,
   listAccessRequestsFn,
   listAdminAuditFn,
   listAdminUsersFn,
   saveAdminSettingsFn,
   setAdminUserStatusFn,
+  suspendDomainFn,
   updateAdminUserFn,
 } from './server'
 
@@ -34,6 +36,7 @@ export const dashboardQuery = (days: PeriodDays) =>
 export type AdminUserFilters = {
   query: string
   status?: AdminUserStatus
+  mailbox?: MailboxKind
   limit: number
   offset: number
 }
@@ -74,6 +77,14 @@ export const adminAuditQuery = (limit: number, offset: number) =>
     queryKey: ['admin', 'audit', limit, offset],
     queryFn: () => listAdminAuditFn({ data: { limit, offset } }),
     staleTime: 30_000,
+  })
+
+/** History tab of a user page: the journal entries about this account only. */
+export const userAuditQuery = (userId: string) =>
+  queryOptions({
+    queryKey: ['admin', 'audit', 'user', userId],
+    queryFn: () => listAdminAuditFn({ data: { limit: 100, offset: 0, target: userId } }),
+    staleTime: 15_000,
   })
 
 export const adminSettingsQuery = queryOptions({
@@ -118,6 +129,25 @@ export function useDeleteAdminUser() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => deleteAdminUserFn({ data: { id } }),
+    onSettled: () => invalidateAdminData(queryClient),
+  })
+}
+
+/** Fetched on demand, right after a personal domain is removed from the allowed list. */
+export const fetchDomainAccounts = (domain: string) => getDomainAccountsFn({ data: { domain } })
+
+/** Colleagues already on the applicant's domain: context shown next to an access request. */
+export const domainAccountsQuery = (domain: string) =>
+  queryOptions({
+    queryKey: ['admin', 'users', 'domain', domain],
+    queryFn: () => fetchDomainAccounts(domain),
+    staleTime: 60_000,
+  })
+
+export function useSuspendDomain() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (domain: string) => suspendDomainFn({ data: { domain } }),
     onSettled: () => invalidateAdminData(queryClient),
   })
 }

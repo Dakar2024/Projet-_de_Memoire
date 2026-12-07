@@ -14,9 +14,9 @@ import { AuthHeading, AuthTabs, Field, FormAlert, PasswordInput, inputClass } fr
 import { SsoBlock } from './SsoBlock'
 
 /** Statuses that are not errors to fix but a step to wait for: they get their own screen. */
-const PENDING: Partial<Record<ApiErrorCode, 'pending_email' | 'pending_review'>> = {
-  account_pending_email: 'pending_email',
+const PENDING: Partial<Record<ApiErrorCode, 'pending_review' | 'pending_activation'>> = {
   account_pending_review: 'pending_review',
+  account_pending_activation: 'pending_activation',
 }
 
 export function SignInForm({ redirectTo }: { redirectTo?: string }) {

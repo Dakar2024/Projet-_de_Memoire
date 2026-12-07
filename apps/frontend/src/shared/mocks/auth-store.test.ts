@@ -9,6 +9,10 @@ import {
   mockAdminSaveSettings,
   mockAdminSetUserStatus,
   mockDecide,
+  mockDomainAccounts,
+  mockGetAvatar,
+  mockSetAvatar,
+  mockSuspendDomain,
   mockForgotPassword,
   mockResetPassword,
   mockSignIn,
@@ -19,7 +23,6 @@ import {
 } from './auth-store'
 
 const request = {
-  fullName: 'Awa Diop',
   password: 'Abcdefghijk1!',
   noPatientDataPledge: true as const,
   termsAccepted: true as const,
@@ -46,12 +49,12 @@ describe('mock auth store', () => {
     })
   })
 
-  it('keeps a new account out until its e-mail is verified', () => {
+  it('keeps a new account out until an admin approves it', () => {
     const email = 'new.user@labo-exemple.fr'
     expect(mockSignUp({ ...request, email }).ok).toBe(true)
     expect(mockSignIn({ email, password: request.password, remember: false })).toEqual({
       ok: false,
-      code: 'account_pending_email',
+      code: 'account_pending_review',
     })
   })
 
@@ -63,24 +66,27 @@ describe('mock auth store', () => {
     const email = 'awa.diop@chu-fann.sn'
     const printed = linksPrinted()
     mockSignUp({ ...request, email })
-    // Unconfirmed address: not a request yet. Confirmed: in the admin queue, still no session.
-    expect(mockAccessRequests().some((r) => r.email === email)).toBe(false)
-    expect(mockVerifyEmail(lastToken(printed, 'verify-email'))).toEqual({ ok: true, value: 'pending_review' })
-    expect(mockSignIn({ email, password: request.password, remember: false })).toEqual({
-      ok: false,
-      code: 'account_pending_review',
-    })
-
+    // The form is the request: straight into the admin queue, no link for the applicant yet.
+    expect(printed.some((line) => line.includes('verify-email'))).toBe(false)
     const pending = mockAccessRequests().find((r) => r.email === email)
-    expect(pending?.fullName).toBe('Awa Diop')
+    expect(pending?.fullName).toBe('') // the name is set by the user from the profile, after approval
+
     expect(mockDecide(pending!.id, 'approve')).toEqual({ ok: true, value: null })
     expect(mockDecide(pending!.id, 'reject')).toEqual({ ok: false, code: 'invalid_transition' })
+    // Approved: the account opens with the link of the approval e-mail.
+    expect(mockSignIn({ email, password: request.password, remember: false })).toEqual({
+      ok: false,
+      code: 'account_pending_activation',
+    })
+    expect(mockVerifyEmail(lastToken(printed, 'verify-email'))).toEqual({ ok: true, value: 'active' })
     expect(mockSignIn({ email, password: request.password, remember: false }).ok).toBe(true)
   })
 
-  it('uses a verification link only once', () => {
+  it('uses an activation link only once', () => {
     const printed = linksPrinted()
     mockSignUp({ ...request, email: 'once@labo-exemple.fr' })
+    const pending = mockAccessRequests().find((r) => r.email === 'once@labo-exemple.fr')
+    mockDecide(pending!.id, 'approve')
     const token = lastToken(printed, 'verify-email')
     expect(mockVerifyEmail(token).ok).toBe(true)
     expect(mockVerifyEmail(token)).toEqual({ ok: false, code: 'invalid_token' })
@@ -158,6 +164,46 @@ describe('mock auth store', () => {
     expect(ninetyDays.activeWithinDays).toBe(90)
     expect(ninetyDays.users.active).toBeGreaterThanOrEqual(thirtyDays.users.active)
     expect(ninetyDays.users.inactive).toBeLessThanOrEqual(thirtyDays.users.inactive)
+  })
+
+  it('keeps the accounts of a closed personal domain until the admin suspends them', () => {
+    const original = mockAdminGetSettings()
+    const email = `tester.${crypto.randomUUID()}@gmail.com`
+    const domain = 'gmail.com'
+    try {
+      mockAdminSaveSettings({ ...original, allowedEmailDomains: [domain] }, 'u-admin')
+      const printed = linksPrinted()
+      mockSignUp({ ...request, email })
+      const id = mockAccessRequests().find((r) => r.email === email)!.id
+      mockDecide(id, 'approve')
+      mockVerifyEmail(lastToken(printed, 'verify-email'))
+      const listed = mockAdminListUsers({ query: email, mailbox: 'personal', limit: 5, offset: 0 }).items
+      expect(listed.map((user) => user.personalEmail)).toEqual([true])
+
+      expect(mockSuspendDomain(domain, 'u-admin')).toEqual({ ok: false, code: 'domain_still_allowed' })
+      mockAdminSaveSettings({ ...original, allowedEmailDomains: [] }, 'u-admin')
+      expect(mockDomainAccounts(domain).active).toBeGreaterThanOrEqual(1)
+      expect(mockSignIn({ email, password: request.password, remember: false }).ok).toBe(true) // still works
+
+      const result = mockSuspendDomain(domain, 'u-admin')
+      expect(result.ok && result.value).toBeGreaterThanOrEqual(1)
+      expect(mockSignIn({ email, password: request.password, remember: false })).toEqual({
+        ok: false,
+        code: 'account_suspended',
+      })
+      expect(mockSuspendDomain('chu-fann.sn', 'u-admin')).toEqual({ ok: false, code: 'validation_error' })
+    } finally {
+      mockAdminSaveSettings(original, 'u-admin')
+    }
+  })
+
+  it('stores the avatar for the signed-in user only', () => {
+    expect(mockSetAvatar(undefined, { preset: 'dna' })).toEqual({ ok: false, code: 'forbidden' })
+    const session = mockSignIn({ email: 'demo@genomica.local', password: 'genomica-demo-2026', remember: false })
+    if (!session.ok) throw new Error('Expected the demo account to sign in')
+    expect(mockSetAvatar(session.value.token, { preset: 'dna' })).toEqual({ ok: true, value: 'dna' })
+    expect(mockGetAvatar(session.value.token)).toBe('dna')
+    mockSignOut(session.value.token)
   })
 })
 

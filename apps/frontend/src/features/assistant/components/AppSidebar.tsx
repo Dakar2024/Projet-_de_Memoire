@@ -208,7 +208,7 @@ function AccountMenu({ user, lang }: AccountMenuProps) {
   const { t, i18n } = useLingui()
   const navigate = useNavigate()
   const signOut = useSignOut()
-  const { avatar, saveAvatar } = useUserAvatar(user.id)
+  const { avatar, saveAvatar } = useUserAvatar()
   const [profileOpen, setProfileOpen] = useState(false)
   const { theme, setTheme } = useTheme()
 

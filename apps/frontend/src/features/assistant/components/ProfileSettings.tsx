@@ -45,7 +45,8 @@ import {
 } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { toast } from 'sonner'
-import { useUpdateProfile } from '@/features/auth/hooks'
+import { useQuery } from '@tanstack/react-query'
+import { avatarQuery, useSaveAvatar, useUpdateProfile } from '@/features/auth/hooks'
 import { PROFESSION_LABELS } from '@/features/auth/professions'
 import { ApiError, errorMessage } from '@/shared/api/errors'
 import { PROFESSIONS, type Profession, type User } from '@/shared/api/contracts'
@@ -122,29 +123,22 @@ function clusterRows(items: readonly MedicalAvatar[]): MedicalAvatar[][] {
 
 const AVATAR_CLUSTER_ROWS = clusterRows(AVATARS)
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024
+// Same formats as the backend accepts (features/auth/avatar.py); SVG is excluded, it can carry scripts.
+const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 
-export function useUserAvatar(userId: string) {
-  const { t } = useLingui()
-  const [avatar, setAvatar] = useState<string | null>(null)
-  const storageKey = `genomica:profile-avatar:${userId}`
-
-  useEffect(() => {
-    setAvatar(null)
-    try {
-      setAvatar(window.localStorage.getItem(storageKey))
-    } catch {
-      toast.error(t`Impossible de charger votre avatar depuis ce navigateur.`)
-    }
-  }, [storageKey, t])
+/** The picture lives on the server (visible to the admin, same on every device); the photo is re-encoded there. */
+export function useUserAvatar() {
+  const { i18n } = useLingui()
+  const { data: avatar = null } = useQuery(avatarQuery)
+  const save = useSaveAvatar()
 
   function saveAvatar(value: string | null) {
-    try {
-      if (value) window.localStorage.setItem(storageKey, value)
-      else window.localStorage.removeItem(storageKey)
-      setAvatar(value)
-    } catch {
-      toast.error(t`Impossible d'enregistrer l'avatar dans ce navigateur.`)
-    }
+    save.mutate(value, {
+      onSuccess: (result) => {
+        if (!result.ok) toast.error(i18n._(errorMessage(new ApiError(result.code, 422))))
+      },
+      onError: () => toast.error(i18n._(errorMessage(null))),
+    })
   }
 
   return { avatar, saveAvatar }
@@ -241,8 +235,8 @@ export function ProfileDialog({ open, onOpenChange, user, avatar, onAvatarChange
     const file = event.currentTarget.files?.[0]
     event.currentTarget.value = ''
     if (!file) return
-    if (!file.type.startsWith('image/')) {
-      toast.error(t`Choisissez un fichier image.`)
+    if (!PHOTO_TYPES.includes(file.type)) {
+      toast.error(t`Choisissez une photo JPEG, PNG ou WebP.`)
       return
     }
     if (file.size > MAX_AVATAR_BYTES) {
@@ -337,7 +331,7 @@ export function ProfileDialog({ open, onOpenChange, user, avatar, onAvatarChange
                 ref={fileInputRef}
                 id={fileInputId}
                 type="file"
-                accept="image/*"
+                accept={PHOTO_TYPES.join(',')}
                 onChange={handlePhotoChange}
                 className="sr-only"
               />

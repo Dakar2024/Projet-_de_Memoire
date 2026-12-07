@@ -11,6 +11,7 @@ import type {
   AdminUserDetails,
   AdminUsersResponse,
   ApiErrorCode,
+  DomainAccounts,
 } from '@/shared/api/contracts'
 import { USE_MOCKS, backendFetch, errorCode } from '@/shared/api/backend'
 import {
@@ -27,6 +28,8 @@ import {
   mockAdminSetUserStatus,
   mockAdminUpdateUser,
   mockDecide,
+  mockDomainAccounts,
+  mockSuspendDomain,
   mockUserForToken,
 } from '@/shared/mocks/auth-store'
 import { MOCK_COOKIE } from '@/features/auth/server'
@@ -43,9 +46,17 @@ const pageSchema = z.object({
   offset: z.number().int().min(0).default(0),
 })
 
+const auditPageSchema = pageSchema.extend({ target: z.uuid().optional() })
+
 const userListSchema = pageSchema.extend({
   query: z.string().trim().max(120).default(''),
   status: z.enum(['active', 'inactive', 'pending', 'suspended', 'rejected']).optional(),
+  mailbox: z.enum(['personal', 'institutional']).optional(),
+})
+
+// Same pattern as DOMAIN_PATTERN in apps/backend/features/admin/schemas.py.
+const domainSchema = z.object({
+  domain: z.string().max(255).regex(/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/),
 })
 
 const userIdSchema = z.object({ id: z.string().min(1).max(64) })
@@ -129,6 +140,7 @@ export const listAdminUsersFn = createServerFn({ method: 'GET' })
       offset: String(data.offset),
     })
     if (data.status) params.set('status', data.status)
+    if (data.mailbox) params.set('mailbox', data.mailbox)
     const response = await backendFetch(`/api/admin/users?${params}`, { method: 'GET' })
     if (!response.ok) throw new Error(`admin/users: ${response.status}`)
     return (await response.json()) as AdminUsersResponse
@@ -207,11 +219,12 @@ export const getAdminAnalyticsFn = createServerFn({ method: 'GET' })
   })
 
 export const listAdminAuditFn = createServerFn({ method: 'GET' })
-  .inputValidator(pageSchema)
+  .inputValidator(auditPageSchema)
   .handler(async ({ data }): Promise<AdminAuditResponse> => {
     requireMockAdmin()
     if (USE_MOCKS) return mockAdminAudit(data)
     const params = new URLSearchParams({ limit: String(data.limit), offset: String(data.offset) })
+    if (data.target) params.set('target', data.target)
     const response = await backendFetch(`/api/admin/audit?${params}`, { method: 'GET' })
     if (!response.ok) throw new Error(`admin/audit: ${response.status}`)
     return (await response.json()) as AdminAuditResponse
@@ -235,4 +248,29 @@ export const saveAdminSettingsFn = createServerFn({ method: 'POST' })
     }
     const response = await backendFetch('/api/admin/settings', { method: 'PATCH', json: data })
     return response.ok ? { ok: true } : { ok: false, code: await errorCode(response) }
+  })
+
+/** How many accounts still use a personal domain the admin just closed. */
+export const getDomainAccountsFn = createServerFn({ method: 'GET' })
+  .inputValidator(domainSchema)
+  .handler(async ({ data }): Promise<DomainAccounts> => {
+    requireMockAdmin()
+    if (USE_MOCKS) return mockDomainAccounts(data.domain)
+    const response = await backendFetch(`/api/admin/domains/${encodeURIComponent(data.domain)}/accounts`, {
+      method: 'GET',
+    })
+    if (!response.ok) throw new Error(`admin/domains: ${response.status}`)
+    return (await response.json()) as DomainAccounts
+  })
+
+/** Suspends the active accounts of a closed personal domain; only on the admin's explicit choice. */
+export const suspendDomainFn = createServerFn({ method: 'POST' })
+  .inputValidator(domainSchema)
+  .handler(async ({ data }): Promise<AdminValueResult<number>> => {
+    if (USE_MOCKS) return mockSuspendDomain(data.domain, mockAdminId())
+    const response = await backendFetch(`/api/admin/domains/${encodeURIComponent(data.domain)}/suspend`, {
+      method: 'POST',
+    })
+    if (!response.ok) return { ok: false, code: await errorCode(response) }
+    return { ok: true, value: ((await response.json()) as { suspended: number }).suspended }
   })

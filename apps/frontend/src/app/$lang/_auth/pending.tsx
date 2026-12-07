@@ -3,7 +3,7 @@ import * as z from 'zod'
 import { PendingStatus } from '@/features/auth/components/PendingStatus'
 
 const searchSchema = z.object({
-  reason: z.enum(['pending_email', 'pending_review']).catch('pending_email'),
+  reason: z.enum(['pending_review', 'pending_activation']).catch('pending_review'),
 })
 
 export const Route = createFileRoute('/$lang/_auth/pending')({

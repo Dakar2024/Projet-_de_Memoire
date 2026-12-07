@@ -3,11 +3,13 @@ import { useSuspenseQuery } from '@tanstack/react-query'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { toast } from 'sonner'
 import { Save, ShieldCheck } from 'lucide-react'
-import type { AdminSettings } from '@/shared/api/contracts'
+import type { AdminSettings, DomainAccounts } from '@/shared/api/contracts'
+import { isPersonalDomain } from '@/features/auth/email'
 import { Button } from '@/shared/components/ui/button'
 import { ApiError, errorMessage } from '@/shared/api/errors'
 import { AdminPageHeading, formatDateTime } from './AdminUi'
-import { adminSettingsQuery, useSaveAdminSettings } from '../hooks'
+import { adminSettingsQuery, fetchDomainAccounts, useSaveAdminSettings } from '../hooks'
+import { DomainClosingDialog } from './DomainClosingDialog'
 
 export function AdminSettingsPage() {
   const { t, i18n } = useLingui()
@@ -19,6 +21,7 @@ export function AdminSettingsPage() {
   const [monthlyBudget, setMonthlyBudget] = useState(String(data.monthlyBudgetUsd))
   const [retention, setRetention] = useState(data.conversationRetentionDays === null ? '' : String(data.conversationRetentionDays))
   const [bannerMessage, setBannerMessage] = useState(data.bannerMessage)
+  const [closedDomains, setClosedDomains] = useState<DomainAccounts[]>([])
 
   useEffect(() => {
     setRegistrationMode(data.registrationMode)
@@ -69,14 +72,25 @@ export function AdminSettingsPage() {
       updatedBy: data.updatedBy,
     }
     if (!window.confirm(t`Enregistrer ces paramètres de plateforme ? Les changements peuvent affecter les inscriptions et l’accès à l’assistant.`)) return
+    // Personal mailbox domains taken off the list: their existing accounts need an explicit decision.
+    const removedPersonal = data.allowedEmailDomains.filter(
+      (domain) => !allowedEmailDomains.includes(domain) && isPersonalDomain(domain),
+    )
 
     save.mutate(next, {
-      onSuccess: (result) => {
+      onSuccess: async (result) => {
         if (!result.ok) {
           toast.error(i18n._(errorMessage(new ApiError(result.code, 400))))
           return
         }
         toast.success(t`Paramètres enregistrés.`)
+        if (removedPersonal.length === 0) return
+        try {
+          const counts = await Promise.all(removedPersonal.map(fetchDomainAccounts))
+          setClosedDomains(counts.filter((item) => item.active > 0))
+        } catch {
+          toast.error(t`Domaine retiré, mais le nombre de comptes concernés n’a pas pu être chargé.`)
+        }
       },
       onError: () => toast.error(i18n._(errorMessage(null))),
     })
@@ -84,6 +98,7 @@ export function AdminSettingsPage() {
 
   return (
     <div className="flex flex-col gap-6">
+      {closedDomains.length > 0 && <DomainClosingDialog domains={closedDomains} onClose={() => setClosedDomains([])} />}
       <AdminPageHeading
         title={<Trans>Paramètres et sécurité</Trans>}
         description={<Trans>Configuration globale des inscriptions, des quotas et de la conservation des conversations.</Trans>}

@@ -3,7 +3,7 @@
  * The frontend only talks to that backend; it never calls the RAG API directly.
  */
 
-export type AccountStatus = 'pending_email' | 'pending_review' | 'active' | 'rejected' | 'suspended'
+export type AccountStatus = 'pending_review' | 'pending_activation' | 'active' | 'rejected' | 'suspended'
 
 export type Role = 'user' | 'admin'
 
@@ -39,7 +39,7 @@ export type ProfileUpdateInput = {
 }
 
 /** Outcome of the verification link: the request waits for the admin, or the account opens (listed institution). */
-export type VerifyEmailOutcome = 'pending_review' | 'active'
+export type VerifyEmailOutcome = 'active'
 
 /** A completed profile waiting for an admin decision (GET /api/admin/requests). */
 export type AccessRequest = {
@@ -67,6 +67,18 @@ export type AdminUser = {
   lastLoginAt: string | null
   loginCount: number
   dailyQuotaOverride: number | null
+  /** Consumer mailbox (gmail.com…): admitted because the admin listed its domain. */
+  personalEmail: boolean
+}
+
+/** Filter of the users list by kind of address. */
+export type MailboxKind = 'personal' | 'institutional'
+
+/** Accounts on a personal domain the admin just closed (GET /api/admin/domains/{domain}/accounts). */
+export type DomainAccounts = {
+  domain: string
+  active: number
+  pending: number
 }
 
 export type AdminUserStatus = 'active' | 'inactive' | 'pending' | 'suspended' | 'rejected'
@@ -77,6 +89,8 @@ export type AdminUserDetails = AdminUser & {
   approvedAt: string | null
   approvedBy: string | null
   rejectionReason: string | null
+  /** Preset icon id or photo data URL chosen by the user; the admin can only see it. */
+  avatar: string | null
 }
 
 export type AdminUsersResponse = {
@@ -195,12 +209,11 @@ export type SignInInput = {
 }
 
 /**
- * Access request: name, e-mail and password. Profession and institution are completed from the profile
- * once the admin has approved the account.
+ * Access request: e-mail and password only, to keep the form short. Name, profession and institution
+ * are completed from the profile once the admin has approved the account.
  * One checkbox covers both the terms and the no-patient-data pledge; the backend stores both dates.
  */
 export type SignUpInput = {
-  fullName: string
   email: string
   password: string
   termsAccepted: true
@@ -321,8 +334,8 @@ export type ApiErrorCode =
   | 'forbidden'
   | 'invalid_credentials'
   | 'invalid_password'
-  | 'account_pending_email'
   | 'account_pending_review'
+  | 'account_pending_activation'
   | 'account_rejected'
   | 'account_suspended'
   | 'email_not_professional'
@@ -330,6 +343,8 @@ export type ApiErrorCode =
   | 'invalid_token'
   | 'invalid_transition'
   | 'last_admin'
+  | 'invalid_image'
+  | 'domain_still_allowed'
   | 'validation_error'
   | 'rate_limited'
   | 'not_found'
