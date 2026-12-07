@@ -22,11 +22,15 @@ Profession = Literal[
     "bioinformatician",
     "genetic_counselor",
     "researcher",
+    "oncology_hematology_pediatrics",
+    "student_teacher",
+    "lab_intern_technician",
     "other",
 ]
 
 
 class RegisterRequest(CamelModel):
+    full_name:              ShortText
     email:                  EmailStr
     password:               Password
     # One checkbox on the form; both dates are stored as proof.
@@ -62,13 +66,6 @@ class DeleteAccountRequest(CamelModel):
     password: Annotated[str, StringConstraints(min_length=1, max_length=128)]
 
 
-class OnboardingRequest(CamelModel):
-    full_name:    ShortText
-    profession:   Profession
-    organization: ShortText
-    intended_use: Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)] = ""
-
-
 class UpdateProfileRequest(CamelModel):
     full_name:    ShortText | None = None
     profession:   Profession | None = None
@@ -81,7 +78,7 @@ class UserResponse(CamelModel):
     full_name:    str
     role:         Role
     status:       AccountStatus
-    profession:   Profession | None  # null until onboarding is done
+    profession:   Profession | None  # optional, completed by the user from the profile
     organization: str | None
 
 
@@ -105,3 +102,12 @@ class RejectRequest(CamelModel):
 
 class MessageResponse(CamelModel):
     message: str
+
+
+RequestOutcome = Literal[AccountStatus.PENDING_REVIEW, AccountStatus.ACTIVE]
+
+
+class VerifyEmailResponse(CamelModel):
+    """The next step after confirming: wait for the admin, or sign in when the institution is listed."""
+
+    status: RequestOutcome

@@ -1,3 +1,4 @@
+import { useHydrated } from '@tanstack/react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useState, type FormEvent } from 'react'
 import { Button, buttonVariants } from '@/shared/components/ui/button'
@@ -10,6 +11,8 @@ import { Field, FormAlert, PasswordInput, PasswordStrength } from './FormBits'
 
 /** New password from the reset e-mail link; every other session is closed by the backend. */
 export function ResetPasswordForm({ token }: { token: string }) {
+  // Before hydration a click would submit the native form and reload the page with the fields emptied.
+  const hydrated = useHydrated()
   const { t, i18n } = useLingui()
   const reset = useResetPassword()
   const [password, setPassword] = useState('')
@@ -63,7 +66,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
   }
 
   return (
-    <form noValidate onSubmit={onSubmit} className="flex flex-col gap-[18px]">
+    <form noValidate method="post" onSubmit={onSubmit} className="flex flex-col gap-[18px]">
       <div className="flex flex-col gap-2">
         <h1 className="text-[30px] font-semibold tracking-[-0.03em]">
           <Trans>Nouveau mot de passe</Trans>
@@ -98,7 +101,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
       <Field label={<Trans>Confirmer le mot de passe</Trans>} error={errors.passwordConfirm}>
         {(a11y) => <PasswordInput {...a11y} name="passwordConfirm" autoComplete="new-password" />}
       </Field>
-      <Button type="submit" size="lg" className="h-[50px] text-[15px]" disabled={reset.isPending}>
+      <Button type="submit" size="lg" className="h-[50px] text-[15px]" disabled={!hydrated || reset.isPending}>
         {reset.isPending ? <Trans>Enregistrement…</Trans> : <Trans>Enregistrer</Trans>}
       </Button>
     </form>

@@ -15,9 +15,8 @@ S = AccountStatus
 # The diagram of MODELISATION_BACKEND.md § 4.1, written out independently of the implementation:
 # (from, to) -> (audit action, performed by an admin).
 EXPECTED: dict[tuple[AccountStatus, AccountStatus], tuple[str, bool]] = {
-    (S.PENDING_EMAIL, S.ONBOARDING):   ("user.verify_email", False),
-    (S.ONBOARDING, S.PENDING_REVIEW):  ("user.submit_profile", False),
-    (S.ONBOARDING, S.ACTIVE):          ("user.auto_approve", False),
+    (S.PENDING_EMAIL, S.PENDING_REVIEW): ("user.verify_email", False),
+    (S.PENDING_EMAIL, S.ACTIVE):         ("user.auto_approve", False),
     (S.PENDING_REVIEW, S.ACTIVE):      ("user.approve", True),
     (S.PENDING_REVIEW, S.REJECTED):    ("user.reject", True),
     (S.ACTIVE, S.SUSPENDED):           ("user.suspend", True),
@@ -39,12 +38,12 @@ def test_every_transition_pair(current: AccountStatus, target: AccountStatus, by
 
 def test_status_values_match_the_frontend_contract():
     assert {s.value for s in S} == {
-        "pending_email", "onboarding", "pending_review", "active", "rejected", "suspended",
+        "pending_email", "pending_review", "active", "rejected", "suspended",
     }
 
 
-def test_only_active_and_onboarding_accounts_can_sign_in():
-    assert frozenset({S.ACTIVE, S.ONBOARDING}) == LOGIN_STATUSES
+def test_only_approved_accounts_can_sign_in():
+    assert frozenset({S.ACTIVE}) == LOGIN_STATUSES
 
 
 def test_invalid_transition_is_a_conflict():

@@ -1,15 +1,15 @@
 from collections.abc import Callable
 
-from litestar import Controller, Request, Response, delete, get, patch, post, put
+from litestar import Controller, Request, Response, delete, get, patch, post
 from litestar.datastructures import Cookie
 from litestar.di import NamedDependency, Provide
 from litestar.params import JSONBody
 from litestar.status_codes import HTTP_200_OK, HTTP_202_ACCEPTED
 
+from core.exceptions import UnauthorizedError
 from core.guards import (
     COOKIE_NAME,
     active_user_guard,
-    onboarding_guard,
     provide_current_user,
     session_guard,
 )
@@ -24,17 +24,18 @@ from features.auth.schemas import (
     EmailRequest,
     LoginRequest,
     MessageResponse,
-    OnboardingRequest,
     RegisterRequest,
     ResetPasswordRequest,
     TokenRequest,
     UpdateProfileRequest,
     UserResponse,
+    VerifyEmailResponse,
 )
 from features.auth.service import AuthService
-from features.auth.status import AccountStatus
+from features.auth.status import LOGIN_STATUSES, AccountStatus
 from features.auth.tables import User
 from features.auth.tasks import HueyMailer
+from features.usage.activity import record_activity
 
 # (hits, window): per address against guessing one account, per IP against spraying many.
 LOGIN_BY_EMAIL    = Limit("login-email", 10, 15 * 60)
@@ -119,10 +120,9 @@ class AuthController(Controller):
         data: JSONBody[TokenRequest],
         auth_service: NamedDependency[AuthService],
         rate_limiter: NamedDependency[RateLimiter],
-    ) -> MessageResponse:
+    ) -> VerifyEmailResponse:
         await rate_limiter.enforce(TOKEN_BY_IP, client_ip(request))
-        await auth_service.verify_email(data.token)
-        return MessageResponse(message="Adresse confirmée. Connectez-vous pour compléter votre profil.")
+        return VerifyEmailResponse(status=await auth_service.verify_email(data.token))
 
     @post("/resend-verification", status_code=HTTP_202_ACCEPTED)
     async def resend_verification(
@@ -151,7 +151,21 @@ class AuthController(Controller):
         return Response(content=user_to_response(user), cookies=[session_cookie(token, remember=data.remember)])
 
     @delete("/logout", status_code=HTTP_200_OK)
-    async def logout(self) -> Response[MessageResponse]:
+    async def logout(self, request: Request) -> Response[MessageResponse]:
+        token = request.cookies.get(COOKIE_NAME)
+        if token:
+            try:
+                claims = decode_token(token)
+                user = await User.objects().where(User.id == claims.user_id).first()
+                if (
+                    user is not None
+                    and user.token_version == claims.token_version
+                    and AccountStatus(user.status) in LOGIN_STATUSES
+                ):
+                    await record_activity(user.id, "logout")
+            except UnauthorizedError:
+                # Logout remains idempotent even for an expired or malformed cookie.
+                pass
         return Response(content=MessageResponse(message="Déconnecté"), cookies=[cleared_cookie()])
 
     @get("/me", guards=[session_guard])
@@ -212,18 +226,6 @@ class MeController(Controller):
     path = "/me"
     tags = ["Me"]
     dependencies = _DEPENDENCIES
-
-    @put("/onboarding", guards=[onboarding_guard])
-    async def complete_onboarding(
-        self,
-        data: JSONBody[OnboardingRequest],
-        current_user: NamedDependency[User],
-        auth_service: NamedDependency[AuthService],
-    ) -> Response[UserResponse]:
-        user = await auth_service.complete_onboarding(current_user, data)
-        # Waiting for review: the session ends here, the frontend shows the pending screen.
-        cookies = [] if user.status == AccountStatus.ACTIVE else [cleared_cookie()]
-        return Response(content=user_to_response(user), cookies=cookies)
 
     @delete("/", guards=[session_guard], status_code=HTTP_200_OK)
     async def delete_account(

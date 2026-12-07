@@ -67,7 +67,7 @@ def verification_email(token: str) -> Email:
         "Confirmez votre adresse e-mail",
         [
             "Vous avez demandé un accès à l'application. Confirmez votre adresse pour continuer :",
-            "vous compléterez ensuite votre profil professionnel.",
+            "votre demande sera ensuite transmise à un administrateur.",
         ],
         button_url=frontend_url("verify-email", token=token),
         button_label="Confirmer mon adresse",
@@ -90,11 +90,11 @@ def already_registered_email() -> Email:
     )
 
 
-def access_request_email(applicant_email: str, organization: str | None) -> Email:
+def access_request_email(applicant_email: str, full_name: str) -> Email:
     return _compose(
         "Nouvelle demande d'accès",
         "Nouvelle demande d'accès à examiner",
-        [f"{applicant_email} ({organization or 'établissement non renseigné'}) a complété son profil."],
+        [f"{full_name} ({applicant_email}) demande un accès et a confirmé son adresse e-mail."],
         button_url=frontend_url("admin/requests"),
         button_label="Examiner la demande",
     )
@@ -104,7 +104,7 @@ def approved_email() -> Email:
     return _compose(
         "Accès accordé",
         "Votre accès est accordé",
-        ["Votre demande a été acceptée. Vous pouvez maintenant vous connecter."],
+        ["Votre demande a été acceptée. Connectez-vous, puis complétez votre profil (fonction, établissement)."],
         button_url=frontend_url("sign-in"),
         button_label="Se connecter",
     )

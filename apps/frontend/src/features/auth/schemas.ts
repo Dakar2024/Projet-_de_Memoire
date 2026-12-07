@@ -1,6 +1,5 @@
 import * as z from 'zod'
 import { PROFESSIONS } from '@/shared/api/contracts'
-import { isProfessionalEmail } from './email'
 
 export const PASSWORD_MIN_LENGTH = 12
 
@@ -11,7 +10,9 @@ export const signInSchema = z.object({
 })
 
 export const signUpSchema = z.object({
-  email: z.email().refine(isProfessionalEmail, { message: 'not_professional' }),
+  fullName: z.string().trim().min(1).max(255),
+  // No consumer-mailbox check here: the admin may open a personal domain to testers, and only the server knows the list.
+  email: z.email(),
   password: z.string().min(PASSWORD_MIN_LENGTH).max(128),
   termsAccepted: z.literal(true),
   noPatientDataPledge: z.literal(true),
@@ -35,12 +36,16 @@ export const resetPasswordFormSchema = resetPasswordSchema
   .extend({ passwordConfirm: z.string() })
   .refine((v) => v.password === v.passwordConfirm, { path: ['passwordConfirm'], message: 'mismatch' })
 
-/** Same bounds as OnboardingRequest in apps/backend/features/auth/schemas.py. */
-export const onboardingSchema = z.object({
+/** Same bounds as UpdateProfileRequest in apps/backend/features/auth/schemas.py; an empty field is left unchanged. */
+export const profileUpdateSchema = z.object({
   fullName: z.string().trim().min(1).max(255),
-  profession: z.enum(PROFESSIONS),
-  organization: z.string().trim().min(1).max(255),
-  intendedUse: z.string().trim().max(2000),
+  profession: z.enum(PROFESSIONS).optional(),
+  organization: z
+    .string()
+    .trim()
+    .max(255)
+    .transform((value) => value || undefined)
+    .optional(),
 })
 
 /**

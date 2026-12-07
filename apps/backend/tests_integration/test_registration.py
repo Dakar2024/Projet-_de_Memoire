@@ -8,9 +8,11 @@ from tests_integration.conftest import (
     RecordingMailer,
     login,
     register,
+    requested_user,
+    set_registration,
     sql,
     token_in,
-    verified_onboarding_user,
+    verify,
 )
 
 pytestmark = pytest.mark.integration
@@ -31,7 +33,7 @@ def test_known_address_gets_the_same_answer(client: TestClient, mailer: Recordin
 
 
 def test_known_verified_address_is_told_by_email_only(client: TestClient, mailer: RecordingMailer):
-    verified_onboarding_user(client, mailer, EMAIL)
+    requested_user(client, mailer, EMAIL)
     response = register(client, EMAIL)
     assert response.status_code == 202
     assert "existe déjà" in mailer.last_to(EMAIL).text
@@ -42,6 +44,18 @@ def test_consumer_mailboxes_are_refused(client: TestClient, mailer: RecordingMai
     assert response.status_code == 422
     assert response.json()["error"] == "email_not_professional"
     assert mailer.sent == []
+
+
+def test_a_personal_mailbox_listed_by_the_admin_may_register_but_waits_for_review(
+    client: TestClient, mailer: RecordingMailer
+):
+    set_registration("open_domains", ["gmail.com"])
+    tester = "awa@gmail.com"
+    assert register(client, tester).status_code == 202
+    assert verify(client, mailer, tester).json() == {"status": "pending_review"}  # never opened without review
+
+    set_registration("open_domains", [])  # access withdrawn for new requests
+    assert register(client, "fatou@gmail.com").json()["error"] == "email_not_professional"
 
 
 @pytest.mark.parametrize(
@@ -92,7 +106,7 @@ def test_resend_verification_is_neutral(client: TestClient, mailer: RecordingMai
 
 
 def test_unknown_email_and_wrong_password_look_the_same(client: TestClient, mailer: RecordingMailer):
-    verified_onboarding_user(client, mailer, EMAIL)
+    requested_user(client, mailer, EMAIL)
     wrong = login(client, EMAIL, "wrong-password-123")
     unknown = login(client, "nobody@chu-fann.sn")
     assert wrong.status_code == unknown.status_code == 401

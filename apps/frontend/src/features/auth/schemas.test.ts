@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { onboardingSchema, passwordStrength, resetPasswordFormSchema, signUpFormSchema, signUpSchema } from './schemas'
+import {
+  passwordStrength,
+  profileUpdateSchema,
+  resetPasswordFormSchema,
+  signUpFormSchema,
+  signUpSchema,
+} from './schemas'
 
 describe('passwordStrength', () => {
   it.each([
@@ -17,6 +23,7 @@ describe('passwordStrength', () => {
 
 describe('signUpFormSchema', () => {
   const valid = {
+    fullName: 'Awa Diop',
     email: 'a.diop@chu-exemple.fr',
     password: 'Abcdefghijk1!',
     passwordConfirm: 'Abcdefghijk1!',
@@ -30,8 +37,12 @@ describe('signUpFormSchema', () => {
     expect(signUpFormSchema.safeParse(valid).success).toBe(true)
   })
 
-  it('refuses a consumer mailbox', () => {
-    expect(failingFields({ ...valid, email: 'a.diop@gmail.com' })).toEqual(['email'])
+  it('leaves personal mailboxes to the server, which knows the domains opened by the admin', () => {
+    expect(failingFields({ ...valid, email: 'a.diop@gmail.com' })).toEqual([])
+  })
+
+  it('requires a name', () => {
+    expect(failingFields({ ...valid, fullName: '   ' })).toEqual(['fullName'])
   })
 
   it('requires the confirmation to match', () => {
@@ -51,18 +62,25 @@ describe('signUpFormSchema', () => {
   })
 })
 
-describe('onboardingSchema', () => {
-  const profile = { fullName: ' Awa Diop ', profession: 'medical_biologist', organization: 'CHU Fann', intendedUse: '' }
-
-  it('trims and accepts a complete profile', () => {
-    const parsed = onboardingSchema.safeParse(profile)
-    expect(parsed.success && parsed.data.fullName).toBe('Awa Diop')
+describe('profileUpdateSchema', () => {
+  it('accepts and trims the expanded professional profile', () => {
+    expect(profileUpdateSchema.parse({ fullName: ' Awa Diop ', profession: 'student_teacher' })).toEqual({
+      fullName: 'Awa Diop',
+      profession: 'student_teacher',
+    })
   })
 
-  it('requires a known profession, a name and an organisation', () => {
-    expect(onboardingSchema.safeParse({ ...profile, profession: 'astronaut' }).success).toBe(false)
-    expect(onboardingSchema.safeParse({ ...profile, fullName: '  ' }).success).toBe(false)
-    expect(onboardingSchema.safeParse({ ...profile, organization: '' }).success).toBe(false)
+  it('requires a valid name and a known profession when one is given', () => {
+    expect(profileUpdateSchema.safeParse({ fullName: ' ', profession: 'student_teacher' }).success).toBe(false)
+    expect(profileUpdateSchema.safeParse({ fullName: 'Awa Diop', profession: 'astronaut' }).success).toBe(false)
+  })
+
+  it('leaves profession and institution out until the user fills them in', () => {
+    expect(profileUpdateSchema.parse({ fullName: 'Awa Diop', organization: '  ' })).toEqual({ fullName: 'Awa Diop' })
+    expect(profileUpdateSchema.parse({ fullName: 'Awa Diop', organization: ' CHU Fann ' })).toEqual({
+      fullName: 'Awa Diop',
+      organization: 'CHU Fann',
+    })
   })
 })
 

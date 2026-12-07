@@ -56,12 +56,21 @@ export function VerifyEmailStatus({ token }: { token: string }) {
           <Trans>Adresse confirmée</Trans>
         </h1>
         <p className="text-[15px] leading-relaxed text-muted-foreground">
-          <Trans>Connectez-vous pour compléter votre profil : un administrateur examinera ensuite votre demande.</Trans>
+          {verify.data.status === 'active' ? (
+            <Trans>Votre établissement est reconnu : votre compte est ouvert. Vous pouvez vous connecter.</Trans>
+          ) : (
+            <Trans>
+              Votre demande a été transmise à un administrateur. Vous recevrez un e-mail dès qu’elle sera validée ; vous
+              pourrez alors vous connecter et compléter votre profil.
+            </Trans>
+          )}
         </p>
       </div>
-      <LocalizedLink to="/sign-in" className={cn(buttonVariants({ size: 'lg' }), 'h-[50px] text-[15px]')}>
-        <Trans>Se connecter</Trans>
-      </LocalizedLink>
+      {verify.data.status === 'active' && (
+        <LocalizedLink to="/sign-in" className={cn(buttonVariants({ size: 'lg' }), 'h-[50px] text-[15px]')}>
+          <Trans>Se connecter</Trans>
+        </LocalizedLink>
+      )}
     </div>
   )
 }

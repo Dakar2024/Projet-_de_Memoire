@@ -3,7 +3,7 @@
  * The frontend only talks to that backend; it never calls the RAG API directly.
  */
 
-export type AccountStatus = 'pending_email' | 'onboarding' | 'pending_review' | 'active' | 'rejected' | 'suspended'
+export type AccountStatus = 'pending_email' | 'pending_review' | 'active' | 'rejected' | 'suspended'
 
 export type Role = 'user' | 'admin'
 
@@ -13,6 +13,9 @@ export const PROFESSIONS = [
   'bioinformatician',
   'genetic_counselor',
   'researcher',
+  'oncology_hematology_pediatrics',
+  'student_teacher',
+  'lab_intern_technician',
   'other',
 ] as const
 export type Profession = (typeof PROFESSIONS)[number]
@@ -23,18 +26,20 @@ export type User = {
   fullName: string
   role: Role
   status: AccountStatus
-  /** Null until onboarding is completed. */
+  /** Null until the user fills it in from the profile, after approval. */
   profession: Profession | null
   organization: string | null
 }
 
-/** Profile completed after the e-mail check, before the admin review (PUT /api/me/onboarding). */
-export type OnboardingInput = {
+/** PATCH /api/auth/me: the name is required, profession and institution are optional until the user sets them. */
+export type ProfileUpdateInput = {
   fullName: string
-  profession: Profession
-  organization: string
-  intendedUse: string
+  profession?: Profession
+  organization?: string
 }
+
+/** Outcome of the verification link: the request waits for the admin, or the account opens (listed institution). */
+export type VerifyEmailOutcome = 'pending_review' | 'active'
 
 /** A completed profile waiting for an admin decision (GET /api/admin/requests). */
 export type AccessRequest = {
@@ -48,6 +53,141 @@ export type AccessRequest = {
   createdAt: string
 }
 
+export type AdminUser = {
+  id: string
+  email: string
+  fullName: string
+  role: Role
+  status: AdminUserStatus
+  /** Exact step behind "pending": e-mail to confirm, profile to complete, or review. */
+  accountStatus: AccountStatus
+  profession: Profession | null
+  organization: string | null
+  createdAt: string
+  lastLoginAt: string | null
+  loginCount: number
+  dailyQuotaOverride: number | null
+}
+
+export type AdminUserStatus = 'active' | 'inactive' | 'pending' | 'suspended' | 'rejected'
+
+export type AdminUserDetails = AdminUser & {
+  intendedUse: string | null
+  emailVerifiedAt: string | null
+  approvedAt: string | null
+  approvedBy: string | null
+  rejectionReason: string | null
+}
+
+export type AdminUsersResponse = {
+  items: AdminUser[]
+  total: number
+  limit: number
+  offset: number
+}
+
+export type AdminAuditEntry = {
+  id: string
+  actorId: string | null
+  actorEmail: string | null
+  action: string
+  targetType: string | null
+  targetId: string | null
+  details: Record<string, AdminJsonValue>
+  createdAt: string
+}
+
+export type AdminJsonValue = string | number | boolean | null | AdminJsonValue[] | { [key: string]: AdminJsonValue }
+
+export type AdminActivityEvent = {
+  id: string
+  userId: string | null
+  email: string | null
+  fullName: string | null
+  eventType: 'login' | 'logout' | 'question' | string
+  occurredAt: string
+}
+
+export type AdminActivityResponse = {
+  periodDays: number
+  summary: {
+    totalEvents: number
+    loginCount: number
+    questionCount: number
+    sessionCount: number
+    activeUsers: number
+    inactiveUsers: number
+  }
+  items: AdminActivityEvent[]
+  inactiveUsers: AdminUser[]
+}
+
+export type AdminTimeSeriesPoint = {
+  date: string
+  count: number
+}
+
+export type AdminActivityPoint = {
+  date: string
+  logins: number
+  questions: number
+}
+
+export type AdminDashboardResponse = {
+  users: {
+    total: number
+    active: number
+    inactive: number
+    pending: number
+    suspended: number
+  }
+  registrations: AdminTimeSeriesPoint[]
+  activity: AdminActivityPoint[]
+  recentActivities: AdminAuditEntry[]
+  recentPlatformActivity: AdminActivityEvent[]
+  periodDays: number
+  activeWithinDays: number
+}
+
+export type AdminAnalyticsResponse = {
+  periodDays: number
+  requests: number
+  successRate: number
+  averageLatencyMs: number | null
+  totalCostUsd: number
+  byDay: Array<{
+    date: string
+    requests: number
+    errors: number
+    costUsd: number
+    averageLatencyMs: number | null
+  }>
+  byModel: Array<{
+    model: string | null
+    requests: number
+    costUsd: number
+    averageLatencyMs: number | null
+  }>
+}
+
+export type AdminAuditResponse = {
+  items: AdminAuditEntry[]
+  total: number
+  limit: number
+  offset: number
+}
+
+export type AdminSettings = {
+  registrationMode: 'admin_review' | 'open_domains' | 'invite_only'
+  allowedEmailDomains: string[]
+  defaultDailyQuota: number
+  monthlyBudgetUsd: number
+  conversationRetentionDays: number | null
+  bannerMessage: string
+  updatedAt: string | null
+  updatedBy: string | null
+}
+
 export type SignInInput = {
   email: string
   password: string
@@ -55,11 +195,12 @@ export type SignInInput = {
 }
 
 /**
- * Access request, kept to the minimum as on the sign-in screen: name, profession and organisation
- * are collected after the e-mail is verified (onboarding), before the admin review.
+ * Access request: name, e-mail and password. Profession and institution are completed from the profile
+ * once the admin has approved the account.
  * One checkbox covers both the terms and the no-patient-data pledge; the backend stores both dates.
  */
 export type SignUpInput = {
+  fullName: string
   email: string
   password: string
   termsAccepted: true
@@ -103,6 +244,8 @@ export type AnswerSource = {
   stars: number | null
   clinvarVariationId: string | null
   clinvarUrl: string | null
+  /** NCBI page of the RefSeq transcript the variant is written on; null in answers stored before December 2026. */
+  refseqUrl: string | null
   archive: string | null
   previousSignificanceFr: string | null
   previousUntil: string | null
@@ -125,6 +268,8 @@ export type AssistantMessage = {
   history: string[]
   sources: AnswerSource[]
   disclaimer: string
+  /** Generation model named in the report; null when the usage record is gone. */
+  model: string | null
 }
 
 export type ChatMessage = UserMessage | AssistantMessage
@@ -153,6 +298,8 @@ export type AskQuestionInput = {
   conversationId?: string
   question: string
   panel?: PanelId
+  /** Interface language: the RAG uses it only when the question's own language is unclear. */
+  lang?: 'fr' | 'en'
 }
 
 export type AskQuestionResponse = {

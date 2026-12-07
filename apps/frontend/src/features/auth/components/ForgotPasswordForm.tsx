@@ -1,3 +1,4 @@
+import { useHydrated } from '@tanstack/react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useState, type FormEvent } from 'react'
 import { Button } from '@/shared/components/ui/button'
@@ -7,6 +8,8 @@ import { emailSchema } from '../schemas'
 import { Field, inputClass } from './FormBits'
 
 export function ForgotPasswordForm() {
+  // Before hydration a click would submit the native form and reload the page with the fields emptied.
+  const hydrated = useHydrated()
   const { t } = useLingui()
   const forgot = useForgotPassword()
   const [error, setError] = useState<string>()
@@ -36,7 +39,7 @@ export function ForgotPasswordForm() {
   }
 
   return (
-    <form noValidate onSubmit={onSubmit} className="flex flex-col gap-[18px]">
+    <form noValidate method="post" onSubmit={onSubmit} className="flex flex-col gap-[18px]">
       <div className="flex flex-col gap-2">
         <h1 className="text-[30px] font-semibold tracking-[-0.03em]">
           <Trans>Mot de passe oublié</Trans>
@@ -48,7 +51,7 @@ export function ForgotPasswordForm() {
       <Field label={<Trans>E-mail professionnel</Trans>} error={error}>
         {(a11y) => <input {...a11y} name="email" type="email" autoComplete="email" className={inputClass} />}
       </Field>
-      <Button type="submit" size="lg" className="h-[46px] text-[15px]" disabled={forgot.isPending}>
+      <Button type="submit" size="lg" className="h-[46px] text-[15px]" disabled={!hydrated || forgot.isPending}>
         <Trans>Envoyer le lien</Trans>
       </Button>
       <LocalizedLink to="/sign-in" className="text-center text-sm text-primary hover:underline">

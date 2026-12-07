@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { afterEach, vi } from 'vitest'
 import {
   mockAccessRequests,
-  mockCompleteOnboarding,
+  mockAdminDashboard,
+  mockAdminGetUser,
+  mockAdminGetSettings,
+  mockAdminListUsers,
+  mockAdminSaveSettings,
+  mockAdminSetUserStatus,
   mockDecide,
   mockForgotPassword,
   mockResetPassword,
@@ -14,6 +19,7 @@ import {
 } from './auth-store'
 
 const request = {
+  fullName: 'Awa Diop',
   password: 'Abcdefghijk1!',
   noPatientDataPledge: true as const,
   termsAccepted: true as const,
@@ -57,18 +63,16 @@ describe('mock auth store', () => {
     const email = 'awa.diop@chu-fann.sn'
     const printed = linksPrinted()
     mockSignUp({ ...request, email })
-    expect(mockVerifyEmail(lastToken(printed, 'verify-email'))).toEqual({ ok: true, value: null })
-
-    const session = mockSignIn({ email, password: request.password, remember: false })
-    expect(session.ok && session.value.user.status).toBe('onboarding')
-    if (!session.ok) return
-    const profile = { fullName: 'Awa Diop', profession: 'medical_biologist' as const, organization: 'CHU Fann', intendedUse: '' }
-    const submitted = mockCompleteOnboarding(session.value.token, profile)
-    expect(submitted.ok && submitted.value.status).toBe('pending_review')
-    expect(mockUserForToken(session.value.token)).toBeNull() // session ended for the review
+    // Unconfirmed address: not a request yet. Confirmed: in the admin queue, still no session.
+    expect(mockAccessRequests().some((r) => r.email === email)).toBe(false)
+    expect(mockVerifyEmail(lastToken(printed, 'verify-email'))).toEqual({ ok: true, value: 'pending_review' })
+    expect(mockSignIn({ email, password: request.password, remember: false })).toEqual({
+      ok: false,
+      code: 'account_pending_review',
+    })
 
     const pending = mockAccessRequests().find((r) => r.email === email)
-    expect(pending?.organization).toBe('CHU Fann')
+    expect(pending?.fullName).toBe('Awa Diop')
     expect(mockDecide(pending!.id, 'approve')).toEqual({ ok: true, value: null })
     expect(mockDecide(pending!.id, 'reject')).toEqual({ ok: false, code: 'invalid_transition' })
     expect(mockSignIn({ email, password: request.password, remember: false }).ok).toBe(true)
@@ -92,6 +96,68 @@ describe('mock auth store', () => {
     expect(mockSignIn({ email: 'demo@genomica.local', password: 'another-long-password', remember: false }).ok).toBe(true)
     mockForgotPassword('demo@genomica.local')
     mockResetPassword(lastToken(printed, 'reset-password'), 'genomica-demo-2026')
+  })
+
+  it('filters admin user lists and enforces suspension transitions', () => {
+    const result = mockAdminListUsers({ query: 'inactif@genomica.local', status: 'inactive', limit: 10, offset: 0 })
+    expect(result.total).toBe(1)
+    const account = result.items[0]
+    if (!account) throw new Error('Expected the seeded inactive account')
+    expect(account.id).toBe('u-inactive')
+
+    expect(mockAdminSetUserStatus('u-admin', 'suspend', 'u-admin')).toEqual({
+      ok: false,
+      code: 'last_admin',
+    })
+    expect(mockAdminSetUserStatus(account.id, 'suspend', 'u-admin')).toEqual({ ok: true, value: null })
+    expect(mockSignIn({ email: account.email, password: 'genomica-demo-2026', remember: false })).toEqual({
+      ok: false,
+      code: 'account_suspended',
+    })
+    expect(mockAdminSetUserStatus(account.id, 'activate', 'u-admin')).toEqual({ ok: true, value: null })
+    const signedIn = mockSignIn({ email: account.email, password: 'genomica-demo-2026', remember: false })
+    if (!signedIn.ok) throw new Error('Expected the reactivated account to sign in')
+    mockSignOut(signedIn.value.token)
+    expect(mockAdminGetUser(account.id)?.status).toBe('active')
+  })
+
+  it('applies registration settings in the mock admin workflow', () => {
+    const current = mockAdminGetSettings()
+    const { updatedAt: _updatedAt, updatedBy: _updatedBy, ...original } = current
+    try {
+      mockAdminSaveSettings({ ...original, registrationMode: 'invite_only' }, 'u-admin')
+      expect(mockSignUp({ ...request, email: 'closed@example.org' })).toEqual({
+        ok: false,
+        code: 'registration_closed',
+      })
+
+      mockAdminSaveSettings({
+        ...original,
+        registrationMode: 'open_domains',
+        allowedEmailDomains: ['open.example.org'],
+      }, 'u-admin')
+      const email = `auto.${crypto.randomUUID()}@open.example.org`
+      const printed = linksPrinted()
+      expect(mockSignUp({ ...request, email }).ok).toBe(true)
+      expect(mockVerifyEmail(lastToken(printed, 'verify-email'))).toEqual({ ok: true, value: 'active' })
+      const session = mockSignIn({ email, password: request.password, remember: false })
+      if (!session.ok) throw new Error('Expected the listed domain to open the account at once')
+      expect(mockUserForToken(session.value.token)?.status).toBe('active')
+      mockSignOut(session.value.token)
+    } finally {
+      mockAdminSaveSettings(original, 'u-admin')
+    }
+  })
+
+  it('adjusts active and inactive counts to the selected dashboard period', () => {
+    const thirtyDays = mockAdminDashboard(30)
+    const ninetyDays = mockAdminDashboard(90)
+
+    expect(thirtyDays.periodDays).toBe(30)
+    expect(thirtyDays.activeWithinDays).toBe(30)
+    expect(ninetyDays.activeWithinDays).toBe(90)
+    expect(ninetyDays.users.active).toBeGreaterThanOrEqual(thirtyDays.users.active)
+    expect(ninetyDays.users.inactive).toBeLessThanOrEqual(thirtyDays.users.inactive)
   })
 })
 

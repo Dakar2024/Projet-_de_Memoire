@@ -12,16 +12,14 @@ from core.exceptions import AlreadyExistsError
 
 class AccountStatus(StrEnum):
     PENDING_EMAIL  = "pending_email"
-    ONBOARDING     = "onboarding"
     PENDING_REVIEW = "pending_review"
     ACTIVE         = "active"
     REJECTED       = "rejected"
     SUSPENDED      = "suspended"
 
 
-# Statuses that may hold a session: `onboarding` signs in only to complete its profile,
-# every route except /auth/me, /auth/logout and /me/onboarding requires `active`.
-LOGIN_STATUSES = frozenset({AccountStatus.ACTIVE, AccountStatus.ONBOARDING})
+# Only an approved account holds a session: name, profession and institution are completed from the profile.
+LOGIN_STATUSES = frozenset({AccountStatus.ACTIVE})
 
 
 @dataclass(frozen=True)
@@ -33,9 +31,9 @@ class _Rule:
 _S = AccountStatus
 
 _RULES: dict[tuple[AccountStatus, AccountStatus], _Rule] = {
-    (_S.PENDING_EMAIL, _S.ONBOARDING):  _Rule("user.verify_email", by_admin=False),
-    (_S.ONBOARDING, _S.PENDING_REVIEW): _Rule("user.submit_profile", by_admin=False),
-    (_S.ONBOARDING, _S.ACTIVE):         _Rule("user.auto_approve", by_admin=False),
+    # The confirmed address is the request: the admin is told at once, or the account opens (listed institution).
+    (_S.PENDING_EMAIL, _S.PENDING_REVIEW): _Rule("user.verify_email", by_admin=False),
+    (_S.PENDING_EMAIL, _S.ACTIVE):         _Rule("user.auto_approve", by_admin=False),
     (_S.PENDING_REVIEW, _S.ACTIVE):     _Rule("user.approve", by_admin=True),
     (_S.PENDING_REVIEW, _S.REJECTED):   _Rule("user.reject", by_admin=True),
     (_S.ACTIVE, _S.SUSPENDED):          _Rule("user.suspend", by_admin=True),

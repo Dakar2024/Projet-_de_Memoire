@@ -1,5 +1,5 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { useNavigate, useParams } from '@tanstack/react-router'
+import { useNavigate, useParams, useHydrated } from '@tanstack/react-router'
 import { useState, type FormEvent } from 'react'
 import { Button } from '@/shared/components/ui/button'
 import { ApiError, errorMessage } from '@/shared/api/errors'
@@ -8,13 +8,15 @@ import { PASSWORD_MIN_LENGTH, signUpFormSchema } from '../schemas'
 import { AuthHeading, AuthTabs, Field, FormAlert, PasswordInput, PasswordStrength, inputClass } from './FormBits'
 import { SsoBlock } from './SsoBlock'
 
-type FieldName = 'email' | 'password' | 'passwordConfirm' | 'consent'
+type FieldName = 'fullName' | 'email' | 'password' | 'passwordConfirm' | 'consent'
 
 /**
- * Access request kept to the essentials: professional e-mail, password, confirmation and one consent.
- * Name, profession and organisation are asked after the e-mail is verified (onboarding).
+ * Access request kept to the essentials: name, professional e-mail, password and one consent.
+ * Profession and institution are completed from the profile once the admin has approved the account.
  */
 export function SignUpForm() {
+  // Before hydration a click would submit the native form and reload the page with the fields emptied.
+  const hydrated = useHydrated()
   const { t, i18n } = useLingui()
   const navigate = useNavigate()
   const { lang } = useParams({ from: '/$lang' })
@@ -23,11 +25,6 @@ export function SignUpForm() {
   const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({})
   const [formError, setFormError] = useState<string | null>(null)
 
-  function emailError(code: string | undefined) {
-    return code === 'not_professional'
-      ? t`Utilisez l'adresse de votre établissement ou laboratoire, pas une messagerie personnelle.`
-      : t`Saisissez une adresse e-mail valide.`
-  }
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -35,6 +32,7 @@ export function SignUpForm() {
     const form = new FormData(event.currentTarget)
     const consent = form.get('consent') === 'on'
     const parsed = signUpFormSchema.safeParse({
+      fullName: String(form.get('fullName') ?? ''),
       email: String(form.get('email') ?? '').trim(),
       password: String(form.get('password') ?? ''),
       passwordConfirm: String(form.get('passwordConfirm') ?? ''),
@@ -45,7 +43,8 @@ export function SignUpForm() {
       const next: Partial<Record<FieldName, string>> = {}
       for (const issue of parsed.error.issues) {
         const name = String(issue.path[0])
-        if (name === 'email') next.email = emailError(issue.message)
+        if (name === 'fullName') next.fullName = t`Indiquez votre nom et prénom.`
+        else if (name === 'email') next.email = t`Saisissez une adresse e-mail valide.`
         else if (name === 'password') next.password = t`${PASSWORD_MIN_LENGTH} caractères minimum.`
         else if (name === 'passwordConfirm') next.passwordConfirm = t`Les mots de passe ne correspondent pas.`
         else next.consent = t`Vous devez accepter ces conditions pour continuer.`
@@ -58,7 +57,10 @@ export function SignUpForm() {
     signUp.mutate(request, {
       onSuccess: (result) => {
         if (result.ok) return navigate({ to: '/$lang/pending', params: { lang }, search: { reason: 'pending_email' } })
-        setFormError(i18n._(errorMessage(new ApiError(result.code, 400))))
+        const message = i18n._(errorMessage(new ApiError(result.code, 400)))
+        // The refusal concerns the address: show it under the field, where the user will correct it.
+        if (result.code === 'email_not_professional') setErrors({ email: message })
+        else setFormError(message)
       },
       onError: () => setFormError(i18n._(errorMessage(null))),
     })
@@ -71,9 +73,22 @@ export function SignUpForm() {
         lead={<Trans>Inscrivez-vous avec votre e-mail professionnel ; un administrateur validera votre accès.</Trans>}
       />
       <AuthTabs current="sign-up" />
-      <form noValidate onSubmit={onSubmit} className="flex flex-col gap-5">
+      <form noValidate method="post" onSubmit={onSubmit} className="flex flex-col gap-5">
         <SsoBlock />
         {formError && <FormAlert>{formError}</FormAlert>}
+        <Field label={<Trans>Nom et prénom</Trans>} error={errors.fullName}>
+          {(a11y) => (
+            <input
+              {...a11y}
+              name="fullName"
+              type="text"
+              autoComplete="name"
+              maxLength={255}
+              placeholder="Awa Diop"
+              className={inputClass}
+            />
+          )}
+        </Field>
         <Field
           label={<Trans>E-mail professionnel</Trans>}
           error={errors.email}
@@ -136,7 +151,7 @@ export function SignUpForm() {
             </span>
           )}
         </div>
-        <Button type="submit" size="lg" className="h-[54px] w-full rounded-xl text-base font-semibold" disabled={signUp.isPending}>
+        <Button type="submit" size="lg" className="h-[54px] w-full rounded-xl text-base font-semibold" disabled={!hydrated || signUp.isPending}>
           {signUp.isPending ? <Trans>Envoi…</Trans> : <Trans>Envoyer ma demande</Trans>}
         </Button>
       </form>

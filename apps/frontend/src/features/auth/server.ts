@@ -1,19 +1,26 @@
 import { createServerFn } from '@tanstack/react-start'
 import { deleteCookie, getCookie, setCookie } from '@tanstack/react-start/server'
-import type { ApiErrorCode, User } from '@/shared/api/contracts'
+import type { ApiErrorCode, User, VerifyEmailOutcome } from '@/shared/api/contracts'
 import { USE_MOCKS, backendFetch, errorCode } from '@/shared/api/backend'
 import {
-  mockCompleteOnboarding,
   mockForgotPassword,
   mockResendVerification,
   mockResetPassword,
   mockSignIn,
   mockSignOut,
   mockSignUp,
+  mockUpdateProfile,
   mockUserForToken,
   mockVerifyEmail,
 } from '@/shared/mocks/auth-store'
-import { emailSchema, onboardingSchema, resetPasswordSchema, signInSchema, signUpSchema, tokenSchema } from './schemas'
+import {
+  emailSchema,
+  profileUpdateSchema,
+  resetPasswordSchema,
+  signInSchema,
+  signUpSchema,
+  tokenSchema,
+} from './schemas'
 
 /**
  * Auth goes through server functions rather than browser calls: the route guard runs during SSR
@@ -92,16 +99,20 @@ export const resendVerificationFn = createServerFn({ method: 'POST' })
     return response.status === 429 ? { ok: false, code: 'rate_limited' } : { ok: true }
   })
 
-/** Consumes the link from the verification e-mail; the account then signs in to complete its profile. */
+export type VerifyEmailResult = { ok: true; status: VerifyEmailOutcome } | { ok: false; code: ApiErrorCode }
+
+/** Consumes the link from the verification e-mail: the request then goes to the admin, or the account opens. */
 export const verifyEmailFn = createServerFn({ method: 'POST' })
   .inputValidator(tokenSchema)
-  .handler(async ({ data }): Promise<AuthResult> => {
+  .handler(async ({ data }): Promise<VerifyEmailResult> => {
     if (USE_MOCKS) {
       const result = mockVerifyEmail(data.token)
-      return result.ok ? { ok: true } : result
+      return result.ok ? { ok: true, status: result.value } : result
     }
     const response = await backendFetch('/api/auth/verify-email', { method: 'POST', json: data })
-    return response.ok ? { ok: true } : { ok: false, code: await errorCode(response) }
+    if (!response.ok) return { ok: false, code: await errorCode(response) }
+    const body = (await response.json()) as { status: VerifyEmailOutcome }
+    return { ok: true, status: body.status }
   })
 
 export const resetPasswordFn = createServerFn({ method: 'POST' })
@@ -115,22 +126,16 @@ export const resetPasswordFn = createServerFn({ method: 'POST' })
     return response.ok ? { ok: true } : { ok: false, code: await errorCode(response) }
   })
 
-export type OnboardingResult = { ok: true; user: User } | { ok: false; code: ApiErrorCode }
+export type ProfileUpdateResult = { ok: true; user: User } | { ok: false; code: ApiErrorCode }
 
-/**
- * Profile completed after the e-mail check. The account becomes `pending_review` (the backend ends
- * the session) or, when the admin opened the domain, `active` straight away.
- */
-export const completeOnboardingFn = createServerFn({ method: 'POST' })
-  .inputValidator(onboardingSchema)
-  .handler(async ({ data }): Promise<OnboardingResult> => {
+export const updateProfileFn = createServerFn({ method: 'POST' })
+  .inputValidator(profileUpdateSchema)
+  .handler(async ({ data }): Promise<ProfileUpdateResult> => {
     if (USE_MOCKS) {
-      const result = mockCompleteOnboarding(getCookie(MOCK_COOKIE), data)
-      if (!result.ok) return result
-      if (result.value.status !== 'active') deleteCookie(MOCK_COOKIE, { path: '/' })
-      return { ok: true, user: result.value }
+      const result = mockUpdateProfile(getCookie(MOCK_COOKIE), data)
+      return result.ok ? { ok: true, user: result.value } : result
     }
-    const response = await backendFetch('/api/me/onboarding', { method: 'PUT', json: data })
+    const response = await backendFetch('/api/auth/me', { method: 'PATCH', json: data })
     if (!response.ok) return { ok: false, code: await errorCode(response) }
     return { ok: true, user: (await response.json()) as User }
   })

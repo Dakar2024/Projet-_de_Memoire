@@ -1,4 +1,4 @@
-"""MODELISATION_BACKEND.md § 4.1 end to end: request, verification, onboarding, review."""
+"""MODELISATION_BACKEND.md § 4.1 end to end: request, address confirmation, review, profile."""
 
 import pytest
 from litestar.testing import TestClient
@@ -6,14 +6,15 @@ from litestar.testing import TestClient
 from tests_integration.conftest import (
     ADMIN_EMAIL,
     ADMIN_PASSWORD,
+    FULL_NAME,
     RecordingMailer,
     active_user,
     login,
-    onboard,
     register,
+    requested_user,
     set_registration,
     sql,
-    verified_onboarding_user,
+    verify,
 )
 
 pytestmark = pytest.mark.integration
@@ -28,26 +29,19 @@ def test_from_request_to_active_account(client: TestClient, mailer: RecordingMai
     assert row["terms_accepted_at"] and row["no_patient_data_pledge_at"]
 
     assert login(client, EMAIL).json()["error"] == "account_pending_email"
+    assert all(to != ADMIN_EMAIL for to, _ in mailer.sent)  # an unconfirmed address is not a request yet
 
-    assert client.post("/api/auth/verify-email", json={"token": mailer.token_for(EMAIL)}).status_code == 200
-    response = login(client, EMAIL)
-    assert response.status_code == 200
-    assert response.json()["status"] == "onboarding"
-    assert response.json()["profession"] is None
-    assert client.get("/api/auth/me").json()["status"] == "onboarding"
-    # Onboarding sessions only reach /me and the onboarding form.
-    assert client.patch("/api/auth/me", json={"fullName": "X"}).status_code == 403
-
-    response = onboard(client)
-    assert response.status_code == 200
-    assert response.json()["status"] == "pending_review"
-    assert "access_token" not in client.cookies  # session ended, the frontend shows "pending"
-    assert "Nouvelle demande" in mailer.last_to(ADMIN_EMAIL).subject
+    # Confirming the address files the request: the admin is e-mailed with a link to the validation page.
+    response = verify(client, mailer, EMAIL)
+    assert response.json() == {"status": "pending_review"}
+    notice = mailer.last_to(ADMIN_EMAIL)
+    assert "Nouvelle demande" in notice.subject
+    assert FULL_NAME in notice.text and "/admin/requests" in notice.text
     assert login(client, EMAIL).json()["error"] == "account_pending_review"
 
     assert login(client, ADMIN_EMAIL, ADMIN_PASSWORD).status_code == 200
     requests = client.get("/api/admin/requests").json()
-    assert [(r["email"], r["organization"]) for r in requests] == [(EMAIL, "CHU Fann")]
+    assert [(r["email"], r["fullName"], r["organization"]) for r in requests] == [(EMAIL, FULL_NAME, None)]
     assert client.post(f"/api/admin/requests/{requests[0]['id']}/approve").json()["status"] == "active"
     assert "Accès accordé" in mailer.last_to(EMAIL).subject
 
@@ -56,12 +50,15 @@ def test_from_request_to_active_account(client: TestClient, mailer: RecordingMai
     assert response.json() | {"id": None} == {
         "id": None,
         "email": EMAIL,
-        "fullName": "Awa Diop",
+        "fullName": FULL_NAME,
         "role": "user",
         "status": "active",
-        "profession": "medical_biologist",
-        "organization": "CHU Fann",
+        "profession": None,
+        "organization": None,
     }
+    # Profession and institution are completed by the user, from the profile, once approved.
+    profile = client.patch("/api/auth/me", json={"profession": "medical_biologist", "organization": "CHU Fann"})
+    assert (profile.json()["profession"], profile.json()["organization"]) == ("medical_biologist", "CHU Fann")
 
     # MODELISATION § 7.1: every transition is journaled, with its actor.
     audit = sql(
@@ -71,14 +68,12 @@ def test_from_request_to_active_account(client: TestClient, mailer: RecordingMai
     assert [(r["action"], r["actor"]) for r in audit] == [
         ("user.register", None),
         ("user.verify_email", EMAIL),
-        ("user.submit_profile", EMAIL),
         ("user.approve", ADMIN_EMAIL),
     ]
 
 
 def test_rejection_with_reason(client: TestClient, mailer: RecordingMailer):
-    verified_onboarding_user(client, mailer, EMAIL)
-    onboard(client)
+    requested_user(client, mailer, EMAIL)
     user_id = sql("SELECT id FROM users WHERE email = $1", EMAIL)[0]["id"]
     login(client, ADMIN_EMAIL, ADMIN_PASSWORD)
     response = client.post(f"/api/admin/requests/{user_id}/reject", json={"reason": "Usage hors périmètre"})
@@ -91,8 +86,7 @@ def test_rejection_with_reason(client: TestClient, mailer: RecordingMailer):
 
 
 def test_a_decision_applies_once(client: TestClient, mailer: RecordingMailer):
-    verified_onboarding_user(client, mailer, EMAIL)
-    onboard(client)
+    requested_user(client, mailer, EMAIL)
     user_id = sql("SELECT id FROM users WHERE email = $1", EMAIL)[0]["id"]
     login(client, ADMIN_EMAIL, ADMIN_PASSWORD)
     assert client.post(f"/api/admin/requests/{user_id}/approve").status_code == 200
@@ -103,17 +97,16 @@ def test_a_decision_applies_once(client: TestClient, mailer: RecordingMailer):
 
 def test_open_domains_activates_listed_domains(client: TestClient, mailer: RecordingMailer):
     set_registration("open_domains", ["chu-fann.sn"])
-    verified_onboarding_user(client, mailer, EMAIL)
-    response = onboard(client)
-    assert response.json()["status"] == "active"
-    assert "access_token" in client.cookies  # straight in, no review
-    assert client.patch("/api/auth/me", json={"organization": "CHU de Fann"}).json()["organization"] == "CHU de Fann"
+    assert register(client, EMAIL).status_code == 202
+    assert verify(client, mailer, EMAIL).json() == {"status": "active"}  # straight in, no review
+    assert all(to != ADMIN_EMAIL for to, _ in mailer.sent)
+    assert login(client, EMAIL).status_code == 200
 
 
 def test_open_domains_sends_other_domains_to_review(client: TestClient, mailer: RecordingMailer):
     set_registration("open_domains", ["aphp.fr"])
-    verified_onboarding_user(client, mailer, EMAIL)
-    assert onboard(client).json()["status"] == "pending_review"
+    assert register(client, EMAIL).status_code == 202
+    assert verify(client, mailer, EMAIL).json() == {"status": "pending_review"}
 
 
 def test_invite_only_closes_registration(client: TestClient, mailer: RecordingMailer):

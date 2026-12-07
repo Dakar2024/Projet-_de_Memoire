@@ -1,6 +1,5 @@
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
-  completeOnboardingFn,
   forgotPasswordFn,
   getSessionFn,
   resendVerificationFn,
@@ -8,9 +7,10 @@ import {
   signInFn,
   signOutFn,
   signUpFn,
+  updateProfileFn,
   verifyEmailFn,
 } from './server'
-import type { OnboardingInput, SignInInput, SignUpInput } from '@/shared/api/contracts'
+import type { ProfileUpdateInput, SignInInput, SignUpInput } from '@/shared/api/contracts'
 
 export const sessionQuery = queryOptions({
   queryKey: ['auth', 'session'],
@@ -58,14 +58,12 @@ export function useResetPassword() {
   })
 }
 
-/** On success the session is refreshed: still signed in when activated at once, signed out otherwise. */
-export function useCompleteOnboarding() {
+export function useUpdateProfile() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (data: OnboardingInput) => completeOnboardingFn({ data }),
+    mutationFn: (data: ProfileUpdateInput) => updateProfileFn({ data }),
     onSuccess: (result) => {
-      if (!result.ok) return
-      queryClient.setQueryData(sessionQuery.queryKey, result.user.status === 'active' ? result.user : null)
+      if (result.ok) queryClient.setQueryData(sessionQuery.queryKey, result.user)
     },
   })
 }

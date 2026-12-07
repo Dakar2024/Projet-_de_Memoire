@@ -28,7 +28,7 @@ ADMIN_PASSWORD = settings.ADMIN_PASSWORD
 PASSWORD = "correct-horse-battery"
 
 _TABLES = (
-    "usage_events, daily_usage, feedback, message_sources, messages, conversations, "
+    "user_activity, usage_events, daily_usage, feedback, message_sources, messages, conversations, "
     "audit_log, app_settings, email_verification_tokens, password_reset_tokens, users"
 )
 
@@ -174,31 +174,35 @@ def login(client: TestClient, email: str, password: str = PASSWORD, remember: bo
     return client.post("/api/auth/login", json={"email": email, "password": password, "remember": remember})
 
 
+FULL_NAME = "Awa Diop"
+
+
 def register(client: TestClient, email: str, password: str = PASSWORD):
     return client.post(
         "/api/auth/register",
-        json={"email": email, "password": password, "termsAccepted": True, "noPatientDataPledge": True},
+        json={
+            "fullName": FULL_NAME,
+            "email": email,
+            "password": password,
+            "termsAccepted": True,
+            "noPatientDataPledge": True,
+        },
     )
 
 
-def onboard(client: TestClient):
-    return client.put(
-        "/api/me/onboarding",
-        json={"fullName": "Awa Diop", "profession": "medical_biologist", "organization": "CHU Fann"},
-    )
+def verify(client: TestClient, mailer: RecordingMailer, email: str):
+    return client.post("/api/auth/verify-email", json={"token": mailer.token_for(email)})
 
 
-def verified_onboarding_user(client: TestClient, mailer: RecordingMailer, email: str) -> None:
-    """Register and verify: the account is left in `onboarding`, signed in."""
+def requested_user(client: TestClient, mailer: RecordingMailer, email: str) -> None:
+    """Register and confirm the address: the request waits for the admin (`pending_review`)."""
     assert register(client, email).status_code == 202
-    assert client.post("/api/auth/verify-email", json={"token": mailer.token_for(email)}).status_code == 200
-    assert login(client, email).status_code == 200
+    assert verify(client, mailer, email).status_code == 200
 
 
 def active_user(client: TestClient, mailer: RecordingMailer, email: str) -> None:
     """Full path to `active` through an admin approval; the user is left signed in."""
-    verified_onboarding_user(client, mailer, email)
-    assert onboard(client).status_code == 200
+    requested_user(client, mailer, email)
     user_id = sql("SELECT id FROM users WHERE email = $1", email)[0]["id"]
     assert login(client, ADMIN_EMAIL, ADMIN_PASSWORD).status_code == 200
     assert client.post(f"/api/admin/requests/{user_id}/approve").status_code == 200

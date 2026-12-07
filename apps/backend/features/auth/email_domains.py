@@ -33,3 +33,13 @@ def is_allowed_domain(email: str, allowed_domains: list[str]) -> bool:
     """True when the domain is listed, or is a subdomain of a listed one (chu.aphp.fr ⊂ aphp.fr)."""
     domain = domain_of(email)
     return any(domain == d or domain.endswith(f".{d}") for d in (a.strip().lower() for a in allowed_domains) if d)
+
+
+def may_register(email: str, allowed_domains: list[str]) -> bool:
+    """Institutional addresses, plus any domain the admin listed (e.g. gmail.com for a tester)."""
+    return is_professional_email(email) or is_allowed_domain(email, allowed_domains)
+
+
+def may_skip_review(email: str, allowed_domains: list[str]) -> bool:
+    """Auto-activation stays for institutions: a listed personal mailbox is opened to requests, never to everyone."""
+    return is_professional_email(email) and is_allowed_domain(email, allowed_domains)

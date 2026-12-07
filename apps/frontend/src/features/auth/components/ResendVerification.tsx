@@ -1,3 +1,4 @@
+import { useHydrated } from '@tanstack/react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useState, type FormEvent } from 'react'
 import { Button } from '@/shared/components/ui/button'
@@ -8,6 +9,8 @@ import { Field, inputClass } from './FormBits'
 
 /** Asks for a fresh verification link; the answer is the same whether the address is known or not. */
 export function ResendVerification() {
+  // Before hydration a click would submit the native form and reload the page with the fields emptied.
+  const hydrated = useHydrated()
   const { t, i18n } = useLingui()
   const resend = useResendVerification()
   const [error, setError] = useState<string>()
@@ -33,7 +36,7 @@ export function ResendVerification() {
   }
 
   return (
-    <form noValidate onSubmit={onSubmit} className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5">
+    <form noValidate method="post" onSubmit={onSubmit} className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5">
       <Field label={<Trans>Pas reçu l'e-mail ? Recevoir un nouveau lien</Trans>} error={error}>
         {(a11y) => (
           <input
@@ -46,7 +49,7 @@ export function ResendVerification() {
           />
         )}
       </Field>
-      <Button type="submit" variant="outline" size="lg" className="h-[46px]" disabled={resend.isPending}>
+      <Button type="submit" variant="outline" size="lg" className="h-[46px]" disabled={!hydrated || resend.isPending}>
         <Trans>Renvoyer le lien</Trans>
       </Button>
     </form>

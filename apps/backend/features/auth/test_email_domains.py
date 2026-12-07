@@ -8,6 +8,8 @@ from features.auth.email_domains import (
     domain_of,
     is_allowed_domain,
     is_professional_email,
+    may_register,
+    may_skip_review,
     normalize_email,
 )
 
@@ -42,6 +44,24 @@ def test_normalization():
 )
 def test_allowed_domains(email: str, allowed: list[str], expected: bool):
     assert is_allowed_domain(email, allowed) is expected
+
+
+@pytest.mark.parametrize(
+    ("email", "allowed", "expected"),
+    [
+        ("a@aphp.fr", [], True),
+        ("a@gmail.com", [], False),
+        ("a@gmail.com", ["gmail.com"], True),  # the admin lets a tester in without an institutional address
+        ("a@yahoo.fr", ["gmail.com"], False),
+    ],
+)
+def test_who_may_register(email: str, allowed: list[str], expected: bool):
+    assert may_register(email, allowed) is expected
+
+
+def test_a_personal_mailbox_is_never_activated_without_review():
+    assert may_skip_review("a@aphp.fr", ["aphp.fr"])
+    assert not may_skip_review("a@gmail.com", ["gmail.com"])
 
 
 @pytest.mark.skipif(not FRONTEND_LIST.exists(), reason="frontend absent")

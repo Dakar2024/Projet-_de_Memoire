@@ -92,8 +92,6 @@ export function PasswordInput(props: ComponentProps<'input'>) {
   )
 }
 
-const METER_COLORS = ['var(--destructive)', '#e07b39', '#c9a227', 'var(--success)']
-
 export function PasswordStrength({ password }: { password: string }) {
   const { t } = useLingui()
   const score = passwordStrength(password)
@@ -105,20 +103,9 @@ export function PasswordStrength({ password }: { password: string }) {
     t`Excellent`,
   ]
   return (
-    <div className="flex flex-col gap-1.5">
-      <div className="grid grid-cols-4 gap-1" aria-hidden="true">
-        {[1, 2, 3, 4].map((n) => (
-          <span
-            key={n}
-            className="h-1 rounded-sm bg-border transition-colors"
-            style={score >= n ? { background: METER_COLORS[score - 1] } : undefined}
-          />
-        ))}
-      </div>
-      <span className="text-xs text-muted-foreground" aria-live="polite">
-        {labels[score]}
-      </span>
-    </div>
+    <span className="text-xs text-muted-foreground" aria-live="polite">
+      {labels[score]}
+    </span>
   )
 }
 

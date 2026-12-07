@@ -11,7 +11,7 @@ from core.settings import settings
 from features.app_settings.service import RegistrationMode, get_settings
 from features.audit.service import record
 from features.auth import emails
-from features.auth.email_domains import is_allowed_domain, is_professional_email, normalize_email
+from features.auth.email_domains import may_register, may_skip_review, normalize_email
 from features.auth.emails import Mailer
 from features.auth.exceptions import (
     AccountBlockedError,
@@ -31,13 +31,14 @@ from features.auth.helpers import (
 from features.auth.schemas import (
     ChangePasswordRequest,
     LoginRequest,
-    OnboardingRequest,
     RegisterRequest,
+    RequestOutcome,
     UpdateProfileRequest,
 )
 from features.auth.status import LOGIN_STATUSES, AccountStatus, InvalidTransitionError, plan_transition
 from features.auth.tables import EmailVerificationToken, PasswordResetToken, User
 from features.auth.tokens import hash_token, new_token
+from features.usage.activity import record_activity
 
 TokenTable = type[EmailVerificationToken] | type[PasswordResetToken]
 
@@ -88,6 +89,19 @@ class AuthService:
         """The only way to change `User.status`: checks the diagram, writes the audit entry with it."""
         plan = plan_transition(AccountStatus(user.status), target, by_admin=by_admin)
         async with User._meta.db.transaction():
+            if (
+                user.role == "admin"
+                and AccountStatus(user.status) is AccountStatus.ACTIVE
+                and target is AccountStatus.SUSPENDED
+            ):
+                await User.raw(
+                    "SELECT id FROM users WHERE role = 'admin' AND status = 'active' ORDER BY id FOR UPDATE"
+                )
+                active_admins = await User.count().where(
+                    (User.role == "admin") & (User.status == AccountStatus.ACTIVE.value)
+                ).run()
+                if active_admins <= 1:
+                    raise LastAdminError()
             # Conditional on the status read: two concurrent decisions cannot both apply.
             updated = (
                 await User.update({User.status: target.value} | (changes or {}))
@@ -105,9 +119,10 @@ class AuthService:
     async def register(self, data: RegisterRequest) -> None:
         """Same outcome whether the address is new or known: nobody learns who has an account."""
         email = normalize_email(data.email)
-        if not is_professional_email(email):
+        config = await get_settings()
+        if not may_register(email, config.allowed_email_domains):
             raise EmailNotProfessionalError()
-        if (await get_settings()).registration_mode is RegistrationMode.INVITE_ONLY:
+        if config.registration_mode is RegistrationMode.INVITE_ONLY:
             raise RegistrationClosedError()
 
         # Hashed before the lookup, for a known address too: both answers take the same time.
@@ -118,7 +133,13 @@ class AuthService:
             return
 
         now = _now()
-        user = User(email=email, hashed_password=hashed, terms_accepted_at=now, no_patient_data_pledge_at=now)
+        user = User(
+            email=email,
+            full_name=data.full_name,
+            hashed_password=hashed,
+            terms_accepted_at=now,
+            no_patient_data_pledge_at=now,
+        )
         try:
             await user.save().run()
         except UniqueViolationError:  # registered concurrently
@@ -134,37 +155,25 @@ class AuthService:
         if user is not None and user.status == AccountStatus.PENDING_EMAIL:
             await self._send_verification(user)
 
-    async def verify_email(self, token: str) -> None:
+    async def verify_email(self, token: str) -> RequestOutcome:
+        """Confirming the address files the request: the admins are e-mailed, unless the institution is listed."""
         user_id = await self._consume_token(EmailVerificationToken, token)
         user = await _reload(user_id)
-        await self.transition(
-            user,
-            AccountStatus.ONBOARDING,
-            actor_id=user.id,
-            by_admin=False,
-            changes={User.email_verified_at: _now()},
-        )
-
-    async def complete_onboarding(self, user: User, data: OnboardingRequest) -> User:
         config = await get_settings()
-        auto = config.registration_mode is RegistrationMode.OPEN_DOMAINS and is_allowed_domain(
+        auto = config.registration_mode is RegistrationMode.OPEN_DOMAINS and may_skip_review(
             user.email, config.allowed_email_domains
         )
-        changes: dict[Column | str, Any] = {
-            User.full_name: data.full_name,
-            User.profession: data.profession,
-            User.organization: data.organization,
-            User.intended_use: data.intended_use or None,
-        }
+        now = _now()
+        changes: dict[Column | str, Any] = {User.email_verified_at: now}
         if auto:
-            changes[User.approved_at] = _now()
-        target = AccountStatus.ACTIVE if auto else AccountStatus.PENDING_REVIEW
+            changes[User.approved_at] = now
+        target: RequestOutcome = AccountStatus.ACTIVE if auto else AccountStatus.PENDING_REVIEW
         user = await self.transition(user, target, actor_id=user.id, by_admin=False, changes=changes)
         if not auto:
-            message = emails.access_request_email(user.email, user.organization)
+            message = emails.access_request_email(user.email, user.full_name)
             for admin_email in await self._active_admin_emails():
                 await self._mailer.send(admin_email, message)
-        return user
+        return target
 
     # ── Session ──────────────────────────────────────────────────────────────
 
@@ -184,6 +193,7 @@ class AuthService:
         if password_needs_rehash(user.hashed_password):
             changes[User.hashed_password] = await _hash(data.password)
         await User.update(changes).where(User.id == user.id).run()
+        await record_activity(user.id, "login")
         return user, create_access_token(user.id, user.token_version, remember=data.remember)
 
     # ── Profile ──────────────────────────────────────────────────────────────

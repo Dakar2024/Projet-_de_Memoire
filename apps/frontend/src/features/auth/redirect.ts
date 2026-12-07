@@ -16,7 +16,19 @@ export function safeRedirect(target: unknown, fallback: string): string {
   }
   if (url.origin !== PROBE_ORIGIN) return fallback
   // Never bounce back to an auth page (would loop once signed in).
-  if (/^\/[a-z]{2}\/(sign-in|sign-up|pending|forgot-password|reset-password|verify-email|onboarding)(\/|$)/.test(url.pathname))
+  if (/^\/[a-z]{2}\/(sign-in|sign-up|pending|forgot-password|reset-password|verify-email)(\/|$)/.test(url.pathname))
     return fallback
   return url.pathname + url.search + url.hash
+}
+
+export function postSignInRedirect(target: unknown, lang: string, role: 'user' | 'admin'): string {
+  const home = role === 'admin' ? `/${lang}/admin/dashboard` : `/${lang}/assistant`
+  const destination = safeRedirect(target, home)
+  const isAdminPath = destination === `/${lang}/admin` || destination.startsWith(`/${lang}/admin/`)
+  const isAssistantPath = destination === `/${lang}/assistant` || destination.startsWith(`/${lang}/assistant/`)
+
+  if (role === 'admin' && !isAdminPath) return home
+  if (role === 'user' && isAdminPath) return home
+  if (role === 'admin' && isAssistantPath) return home
+  return destination
 }
