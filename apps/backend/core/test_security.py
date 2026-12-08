@@ -56,7 +56,9 @@ def test_safe_methods_are_not_checked(client: TestClient):
     assert client.get("/read", headers={"origin": "https://evil.example"}).status_code == 200
 
 
-def test_forwarded_for_is_ignored_by_default(client: TestClient):
+def test_forwarded_for_is_ignored_by_default(client: TestClient, monkeypatch: pytest.MonkeyPatch):
+    # The default under test, not the developer's .env (which trusts its local proxy).
+    monkeypatch.setattr(settings, "TRUST_FORWARDED_FOR", False)
     assert client.get("/ip", headers={"x-forwarded-for": "203.0.113.9"}).text != "203.0.113.9"
 
 
