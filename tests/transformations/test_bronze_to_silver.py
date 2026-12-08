@@ -804,6 +804,20 @@ def test_build_clinvar_variant_disease_drops_placeholder_names():
     assert "3" not in result["alleleid"].to_list()
 
 
+def test_build_clinvar_variant_disease_drops_clinvar_group_labels():
+    """« 6 conditions » (nom et identifiant à la fois) et « - » ne désignent aucune maladie : ils
+    remplissaient les fiches gène du RAG (HBB : « -; 6 conditions; 7 conditions… », 08/12/2026)."""
+    df = pl.DataFrame({
+        "alleleid": ["30372", "30656"],
+        "phenotypelist": ["HEMOGLOBIN S|6 conditions|12 Conditions", "-"],
+        "phenotypeids": ["MedGen:C3888302|6 conditions|12 Conditions", "-"],
+    })
+
+    result = _build_clinvar_variant_disease(df)
+
+    assert result["disease_name"].to_list() == ["HEMOGLOBIN S"]
+
+
 def test_build_clinvar_variant_disease_keeps_identifiers_when_a_group_is_misaligned():
     """Un groupe où les noms et les identifiants n'ont pas le même nombre de
     sous-entrées : associer un nom au hasard serait pire que ne pas en donner."""

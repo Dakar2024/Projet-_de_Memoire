@@ -91,6 +91,9 @@ _DISEASE_ID_PATTERNS = {
 
 # Libellés « sans maladie » de ClinVar ; ils ont leur propre CUI, d'où un filtre sur le nom.
 _PLACEHOLDER_DISEASE_NAMES = ["not provided", "not specified"]
+# Libellés de regroupement (« 6 conditions », nom et identifiant à la fois) et « - » (aucune maladie) :
+# ils ne désignent aucune maladie et remplissaient les listes des fiches gène du RAG.
+_GROUP_LABEL_PATTERN = r"^(-|\d+ conditions?)$"
 
 
 def _build_clinvar_variant_disease(clinvar_variants: pl.DataFrame) -> pl.DataFrame:
@@ -130,7 +133,8 @@ def _build_clinvar_variant_disease(clinvar_variants: pl.DataFrame) -> pl.DataFra
     without_id = pl.all_horizontal(
         [pl.col(column).is_null() for column in _DISEASE_ID_PATTERNS]
     )
-    placeholder = pl.col("disease_name").str.to_lowercase().is_in(_PLACEHOLDER_DISEASE_NAMES)
+    name = pl.col("disease_name").str.to_lowercase()
+    placeholder = name.is_in(_PLACEHOLDER_DISEASE_NAMES) | name.str.contains(_GROUP_LABEL_PATTERN)
     return (
         rows.filter(~placeholder.fill_null(False) & ~(without_id & pl.col("disease_name").is_null()))
         .select("alleleid", "disease_name", *_DISEASE_ID_PATTERNS)
