@@ -344,12 +344,16 @@ dans ce fuseau. Requête paramétrée, jamais de f-string.
 
 ### 4.4 Analytique (`gold/analytique`)
 
-- **Lecture** : DuckDB (`delta_scan`) sur MinIO, avec un **compte de service MinIO en lecture
-  seule limité à `gold/analytique/*`**, distinct de `MINIO_AIRFLOW_USER`.
-- **DuckDB est synchrone** : chaque requête passe par `anyio.to_thread.run_sync`, avec une
-  connexion par thread (une connexion DuckDB n'est pas partagée entre threads sans précaution).
-- **Cache** clé `(endpoint, panel, archive)`. Le Gold ne change qu'au run mensuel : invalider quand
-  la version de la table Delta change (lecture peu coûteuse du journal Delta), sinon TTL d'une heure.
+- **Lecture** : Polars + `deltalake` sur MinIO [décidé le 07/12/2026, à la place de DuckDB : même
+  lecteur Delta que celui qui écrit le Gold, et pas d'extension à télécharger au démarrage d'un
+  conteneur sans Internet], avec un **compte de service MinIO en lecture seule limité à
+  `gold/analytique/*`** (`MINIO_APP_ANALYTICS_USER`), distinct de `MINIO_AIRFLOW_USER`.
+- **Lecture synchrone** : le chargement passe par `anyio.to_thread.run_sync`.
+- **Cache** : chaque worker garde en mémoire les colonnes utiles du Gold (quelques dizaines de Mo)
+  pendant une heure ; les routes ne font que des agrégations en mémoire. Le Gold ne change qu'au run
+  mensuel, donc une heure de retard au plus après le run.
+- **Archives** : le Gold n'est qu'un instantané du dernier mois (écrasé par panel à chaque run) ; seule
+  cette archive est servie, un autre mois répond 404.
 - **Endpoints**, tous filtrables par `panel` :
 
   | Route | Source [vérifié] | Écran |
@@ -370,9 +374,9 @@ dans ce fuseau. Requête paramétrée, jamais de f-string.
   sortent : 97 192 variants, dont 19 161 pathogènes, 3 002 probablement pathogènes, 30 650 VUS.
 - **Étoiles de revue** : réutiliser `_REVIEW_STATUS_STARS` de `silver_to_gold_analytique.py`
   [vérifié] plutôt que d'en recopier une seconde version, ou mieux, lire `dim_review_status.stars`.
-- **Constat au 22/10/2026** : `fact_reclassification` et `agg_reclassifications_by_month` sont
-  **vides** [vérifié] : une seule archive (2026-10) est chargée. L'API renvoie une liste vide avec
-  `{"available_from_next_archive": true}` et l'écran affiche l'état vide prévu dans la maquette.
+- **Constat au 22/10/2026** : `fact_reclassification` et `agg_reclassifications_by_month` étaient
+  **vides** (une seule archive chargée) : l'API renvoie alors `{"available_from_next_archive": true}`.
+  **Au 07/12/2026**, après le run de novembre : 450 reclassifications, 98 018 variants [vérifié].
 
 ### 4.5 Administration
 

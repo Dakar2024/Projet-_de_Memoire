@@ -63,6 +63,15 @@ class Settings(BaseSettings):
     RAG_API_KEY:   str   = ""
     RAG_TIMEOUT_S: float = 135.0  # the RAG stops at 120 s, nginx at 130 s
 
+    # Gold layer (gold/analytique on MinIO), read with the analytics-only account: read access to that
+    # prefix and nothing else (docker/minio/create-buckets.sh). Reached through the MinIO proxy.
+    LAKE_GOLD_URI:           str   = "s3://gold/analytique"
+    LAKE_ENDPOINT_URL:       str   = "http://minio:9000"
+    LAKE_ACCESS_KEY:         str   = ""
+    LAKE_SECRET_KEY:         str   = ""
+    # The Gold changes once a month: an hour-old snapshot is never wrong for long.
+    ANALYTICS_CACHE_SECONDS: int   = 3600
+
     # Frontend
     FRONTEND_URL: str = "http://localhost:3001"
 

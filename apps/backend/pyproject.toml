@@ -19,6 +19,10 @@ dependencies = [
     "pyotp>=2.12.4",  # admin second factor: TOTP codes (RFC 6238)
     "segno>=1.6.6",  # QR code of the authenticator enrolment, as SVG, no system dependency
     "cryptography>=51.0.1",  # encrypts the TOTP secret at rest (Fernet)
+    # Analytics: reads gold/analytique with the same Delta reader the pipeline writes it with.
+    # polars 2.x and deltalake 1.7 are under three months old: kept on the previous line, last patch.
+    "polars>=1.44.2,<2",
+    "deltalake>=1.6.6,<1.7",
 ]
 
 [dependency-groups]

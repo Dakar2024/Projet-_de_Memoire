@@ -71,8 +71,8 @@ api-starter/
 ## Démarrage rapide
 
 ### Prérequis
-- Docker + Docker Compose, avec la pile données/RAG du dépôt démarrée : `compose.yml` rejoint son
-  réseau externe `genomique_rag-api-ingress`.
+- Docker + Docker Compose, avec la pile données/RAG du dépôt démarrée : `compose.yml` rejoint ses
+  réseaux externes `genomique_rag-api-ingress` (passerelle RAG) et `genomique_lake-app-ingress` (MinIO).
 - [uv](https://docs.astral.sh/uv/) pour le développement local (Python 3.13 installé par uv).
 
 ### 1. Configurer
@@ -278,6 +278,33 @@ Flux complet : `MODELISATION_BACKEND.md` § 4.2. Garde : compte `active`.
 
 Codes d'erreur : `quota_exceeded` (429), `budget_exhausted`, `assistant_busy`, `assistant_unavailable`,
 `index_building` (503), `panel_filter_unavailable` (422).
+
+---
+
+## Analytique — routes
+
+Lecture de `gold/analytique` (tables Delta sur MinIO) avec Polars + `deltalake`, la même bibliothèque
+que celle qui écrit le Gold. Chaque worker garde le Gold en mémoire une heure (`ANALYTICS_CACHE_SECONDS`) :
+il ne change qu'au run mensuel. Garde : compte `active` (utilisateurs et admin), sauf `/panels`.
+
+| Méthode | Route | Description |
+|---|---|---|
+| `GET` | `/panels` | **publique** : gènes des panels, nombre de variants, maladies, phénotypes (page d'accueil) |
+| `GET` | `/analytics/overview?panel=&archive=` | indicateurs : total, répartition par classe, gènes, maladies |
+| `GET` | `/analytics/genes` | variants par gène et par classe |
+| `GET` | `/analytics/genes/{symbol}` | fiche gène : classes, étoiles, maladies (15), phénotypes HPO (40) |
+| `GET` | `/analytics/review-status` | variants par niveau de revue (0 à 4 étoiles, `dim_review_status.stars`) |
+| `GET` | `/analytics/variant-types` | types de variation et chromosomes |
+| `GET` | `/analytics/diseases` | 12 maladies les plus citées |
+| `GET` | `/analytics/reclassifications` | reclassifications par mois et par gène, 10 dernières |
+
+- `panel` : `breast_cancer` ou `sickle_cell` (`brca` / `sickle` dans le Gold), absent = tous.
+- `archive` : facultatif. Le Gold ne garde que le dernier mois chargé ; un autre mois répond 404.
+- Classes de signification : `features/analytics/significance.py`, même règle que le front.
+- Accès au lac : compte MinIO `MINIO_APP_ANALYTICS_USER` (pile données), en **lecture seule sur
+  `gold/analytique/*`** (refusé ailleurs, vérifié), via le réseau interne `genomique_lake-app-ingress`.
+  Ses identifiants vont dans `LAKE_ACCESS_KEY` / `LAKE_SECRET_KEY`.
+- Lac injoignable : `unavailable` (503) ; la requête suivante réessaie.
 
 ---
 

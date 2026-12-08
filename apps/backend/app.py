@@ -19,6 +19,8 @@ from core.redis import redis_client
 from core.security import check_origin, client_ip
 from core.settings import settings
 from features.admin.controller import AccessRequestController, AdminController
+from features.analytics.controller import AnalyticsController, list_panels
+from features.analytics.lake import GoldCache
 from features.assistant.controller import AssistantController
 from features.assistant.rag_client import RagClient, build_http_client
 from features.auth.controller import AdminSignInController, AuthController, MeController
@@ -77,6 +79,11 @@ async def open_rag_client(app: Litestar) -> None:
     app.state.rag = RagClient(build_http_client())
 
 
+def open_gold_cache(app: Litestar) -> None:
+    # Nothing is read here: the first analytics request loads the Gold, so the API starts without MinIO.
+    app.state.gold = GoldCache(settings.LAKE_GOLD_URI, settings.ANALYTICS_CACHE_SECONDS)
+
+
 async def close_rag_client(app: Litestar) -> None:
     await app.state.rag.aclose()
 
@@ -111,6 +118,8 @@ api = Router(
         AccessRequestController,
         AssistantController,
         UsageController,
+        AnalyticsController,
+        list_panels,
         # Ajouter ici les controllers des nouvelles features
     ],
 )
@@ -120,7 +129,7 @@ app = Litestar(
     route_handlers=[health_check, api],
     stores={"rate_limit": RedisStore(redis_client, namespace="rate_limit")},
     plugins=[PydanticPlugin(prefer_alias=True)],
-    on_startup=[open_database_pool, seed_admin, open_rag_client],
+    on_startup=[open_database_pool, seed_admin, open_rag_client, open_gold_cache],
     on_shutdown=[close_rag_client, close_database_pool, close_redis],
     before_request=check_origin,
     exception_handlers=EXCEPTION_HANDLERS,
