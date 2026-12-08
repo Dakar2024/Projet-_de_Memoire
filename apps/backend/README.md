@@ -190,7 +190,7 @@ Corps JSON en camelCase ; erreurs au format `{"error": <code>, "message": <texte
 | `POST` | `/auth/register` | public, limité | demande d'accès, e-mail aux admins (réponse neutre, 202) |
 | `POST` | `/auth/verify-email` | public, limité | lien d'activation de l'e-mail « Compte validé » : le compte devient `active` |
 | `POST` | `/auth/resend-verification` | public, limité | nouveau lien d'activation pour un compte validé (réponse neutre) |
-| `POST` | `/auth/login` | public, limité | cookie de session ; `remember` → cookie de 30 jours |
+| `POST` | `/auth/login` | public, limité | cookie de session ; `remember` → cookie de 30 jours. Refuse un administrateur (`admin_sign_in_required`) |
 | `DELETE` | `/auth/logout` | — | supprime le cookie |
 | `GET` | `/auth/me` | `active` | profil, dont `status` |
 | `PATCH` | `/auth/me` | `active` | nom, fonction, établissement |
@@ -198,6 +198,28 @@ Corps JSON en camelCase ; erreurs au format `{"error": <code>, "message": <texte
 | `PATCH` | `/auth/me/password` | `active` | ferme les autres sessions |
 | `POST` | `/auth/forgot-password` · `/auth/reset-password` | public, limité | lien valable 60 min |
 | `DELETE` | `/me` | `active` | effacement du compte (mot de passe requis) |
+
+## Connexion administrateur
+
+Page à part (`/admin/sign-in` côté front) et double authentification obligatoire, selon OWASP :
+« Require MFA for administrative or other high privileged users »
+([MFA Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html)).
+Code TOTP à 6 chiffres (RFC 6238, application Google/Microsoft Authenticator) ; la première connexion
+lie l'application et affiche une seule fois 8 codes de secours à usage unique.
+
+| Méthode | Route | Garde | Description |
+|---|---|---|---|
+| `POST` | `/auth/admin/login` | public, limité | mot de passe → `challenge` valable 5 min et `step` (`enroll` ou `verify`) ; aucune session |
+| `POST` | `/auth/admin/totp/setup` | `challenge` | première fois : secret, lien `otpauth://` et QR code (SVG) |
+| `POST` | `/auth/admin/totp/enable` | `challenge`, limité | premier code : active le facteur, renvoie les codes de secours, ouvre la session |
+| `POST` | `/auth/admin/totp/verify` | `challenge`, limité | code de l'application (`code`) ou de secours (`recoveryCode`) → session |
+
+- La session admin porte la marque `mfa` ; `core/guards.py` refuse tout jeton admin qui ne l'a pas.
+- Session de 8 h (`ADMIN_SESSION_HOURS`), cookie de session de navigateur, jamais « se souvenir de moi ».
+- Secret TOTP chiffré en base (Fernet, clé dérivée de `SECRET_KEY` par HKDF) : changer `SECRET_KEY`
+  oblige à réinitialiser le facteur (`UPDATE users SET totp_secret = NULL, totp_enabled_at = NULL`).
+- Un code ne sert qu'une fois (dernier pas de 30 s mémorisé) ; 5 essais par compte et par 5 min.
+- En production, le proxy inverse doit en plus limiter `/admin` et `/api/auth/admin` au réseau de l'administrateur.
 
 ## Administration — routes
 
@@ -233,7 +255,8 @@ connexions réussies enregistrées. `inactiveUsers` liste jusqu'à 100 comptes s
 | `GET` | `/api/admin/requests` | Profils en attente d'examen |
 | `POST` | `/api/admin/requests/{id}/approve` · `/reject` | Décision auditée ; e-mail au demandeur (lien d'activation, ou refus) |
 
-Codes d'erreur propres aux comptes : `invalid_credentials`, `account_pending_review`,
+Codes d'erreur propres aux comptes : `invalid_credentials`, `admin_sign_in_required`, `invalid_mfa_code`,
+`mfa_already_enabled`, `mfa_not_enabled`, `account_pending_review`,
 `account_pending_activation`, `account_rejected`, `account_suspended`, `email_not_professional`,
 `registration_closed`, `invalid_token`, `invalid_password`, `invalid_transition`, `last_admin`.
 

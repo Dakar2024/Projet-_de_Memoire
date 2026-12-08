@@ -34,6 +34,9 @@ async def _session_user(connection: ASGIConnection) -> User:
     # A bumped token_version (password changed, account suspended) revokes older tokens.
     if user is None or user.token_version != claims.token_version or AccountStatus(user.status) not in LOGIN_STATUSES:
         raise NotAuthorizedException("Session invalide ou expirée")
+    # An admin session exists only after the second factor: a token from the user page is not enough.
+    if user.role == "admin" and not claims.mfa:
+        raise NotAuthorizedException("Session administrateur à rouvrir avec le second facteur")
     connection.state.user = user
     return user
 

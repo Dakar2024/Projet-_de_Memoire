@@ -5,10 +5,10 @@ from litestar.testing import TestClient
 
 from tests_integration.conftest import (
     ADMIN_EMAIL,
-    ADMIN_PASSWORD,
     RecordingMailer,
     activate,
     active_user,
+    admin_login,
     login,
     register,
     requested_user,
@@ -34,7 +34,7 @@ def test_from_request_to_active_account(client: TestClient, mailer: RecordingMai
     assert all(to != EMAIL for to, _ in mailer.sent)  # nothing to click for the applicant yet
     assert login(client, EMAIL).json()["error"] == "account_pending_review"
 
-    assert login(client, ADMIN_EMAIL, ADMIN_PASSWORD).status_code == 200
+    admin_login(client)
     requests = client.get("/api/admin/requests").json()
     assert [(r["email"], r["fullName"], r["organization"]) for r in requests] == [(EMAIL, "", None)]
     assert client.post(f"/api/admin/requests/{requests[0]['id']}/approve").json()["status"] == "pending_activation"
@@ -67,10 +67,10 @@ def test_from_request_to_active_account(client: TestClient, mailer: RecordingMai
         "CHU Fann",
     )
 
-    # MODELISATION § 7.1: every transition is journaled, with its actor.
+    # MODELISATION § 7.1: every transition is journaled, with its actor (the admin's own MFA enrolment aside).
     audit = sql(
         "SELECT a.action, u.email AS actor FROM audit_log a LEFT JOIN users u ON u.id = a.actor "
-        "WHERE a.target_type = 'user' ORDER BY a.created_at"
+        "WHERE a.target_type = 'user' AND a.action LIKE 'user.%' ORDER BY a.created_at"
     )
     assert [(r["action"], r["actor"]) for r in audit] == [
         ("user.register", None),
@@ -82,7 +82,7 @@ def test_from_request_to_active_account(client: TestClient, mailer: RecordingMai
 def test_rejection_with_reason(client: TestClient, mailer: RecordingMailer):
     requested_user(client, mailer, EMAIL)
     user_id = sql("SELECT id FROM users WHERE email = $1", EMAIL)[0]["id"]
-    login(client, ADMIN_EMAIL, ADMIN_PASSWORD)
+    admin_login(client)
     response = client.post(f"/api/admin/requests/{user_id}/reject", json={"reason": "Usage hors périmètre"})
     assert response.json()["status"] == "rejected"
     assert "Usage hors périmètre" in mailer.last_to(EMAIL).text
@@ -95,7 +95,7 @@ def test_rejection_with_reason(client: TestClient, mailer: RecordingMailer):
 def test_a_decision_applies_once(client: TestClient, mailer: RecordingMailer):
     requested_user(client, mailer, EMAIL)
     user_id = sql("SELECT id FROM users WHERE email = $1", EMAIL)[0]["id"]
-    login(client, ADMIN_EMAIL, ADMIN_PASSWORD)
+    admin_login(client)
     assert client.post(f"/api/admin/requests/{user_id}/approve").status_code == 200
     response = client.post(f"/api/admin/requests/{user_id}/reject", json={})
     assert response.status_code == 409

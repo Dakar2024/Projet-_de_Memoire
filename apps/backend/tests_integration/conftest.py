@@ -14,6 +14,7 @@ import asyncpg
 import httpx
 import pytest
 from litestar.testing import TestClient
+from pyotp.totp import TOTP
 from redis import Redis
 
 from core.settings import settings
@@ -29,7 +30,7 @@ PASSWORD = "correct-horse-battery"
 
 _TABLES = (
     "user_activity, usage_events, daily_usage, feedback, message_sources, messages, conversations, "
-    "audit_log, app_settings, email_verification_tokens, password_reset_tokens, users"
+    "audit_log, app_settings, email_verification_tokens, password_reset_tokens, mfa_recovery_codes, users"
 )
 
 
@@ -174,6 +175,41 @@ def login(client: TestClient, email: str, password: str = PASSWORD, remember: bo
     return client.post("/api/auth/login", json={"email": email, "password": password, "remember": remember})
 
 
+@dataclass
+class AdminFactor:
+    """What the admin keeps after enrolment: the app's secret and the recovery codes shown once."""
+
+    secret:         str
+    recovery_codes: list[str]
+
+
+_admin_factors: dict[str, AdminFactor] = {}
+
+
+def admin_login(client: TestClient) -> AdminFactor:
+    """Sign in through the admin page: password, then enrolment on first use, else a code from the app."""
+    client.cookies.clear()
+    start = client.post("/api/auth/admin/login", json={"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD})
+    assert start.status_code == 200, start.text
+    challenge = start.json()["challenge"]
+    if start.json()["step"] == "enroll":
+        secret = client.post("/api/auth/admin/totp/setup", json={"challenge": challenge}).json()["secret"]
+        code = TOTP(secret).now()
+        enabled = client.post("/api/auth/admin/totp/enable", json={"challenge": challenge, "code": code})
+        assert enabled.status_code == 200, enabled.text
+        factor = AdminFactor(secret, enabled.json()["recoveryCodes"])
+        _admin_factors[ADMIN_EMAIL] = factor
+        return factor
+    factor = _admin_factors[ADMIN_EMAIL]
+    # A code works once per 30 s step; tests sign in again within the same step.
+    sql("UPDATE users SET totp_last_step = NULL WHERE email = $1", ADMIN_EMAIL)
+    verified = client.post(
+        "/api/auth/admin/totp/verify", json={"challenge": challenge, "code": TOTP(factor.secret).now()}
+    )
+    assert verified.status_code == 200, verified.text
+    return factor
+
+
 def register(client: TestClient, email: str, password: str = PASSWORD):
     return client.post(
         "/api/auth/register",
@@ -195,7 +231,7 @@ def approved_user(client: TestClient, mailer: RecordingMailer, email: str) -> No
     """Request approved by the admin: the account waits for its activation link (`pending_activation`)."""
     requested_user(client, mailer, email)
     user_id = sql("SELECT id FROM users WHERE email = $1", email)[0]["id"]
-    assert login(client, ADMIN_EMAIL, ADMIN_PASSWORD).status_code == 200
+    admin_login(client)
     assert client.post(f"/api/admin/requests/{user_id}/approve").status_code == 200
     client.cookies.clear()
 

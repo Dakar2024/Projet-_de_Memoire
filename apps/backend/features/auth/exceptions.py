@@ -55,3 +55,33 @@ class LastAdminError(AlreadyExistsError):
 class UserNotFoundError(NotFoundError):
     def __init__(self, identifier: str) -> None:
         super().__init__(f"Utilisateur '{identifier}' introuvable")
+
+
+class AdminSignInRequiredError(ForbiddenError):
+    """Right password, but an admin signs in on the admin page, which asks for the second factor."""
+
+    code = "admin_sign_in_required"
+
+    def __init__(self) -> None:
+        super().__init__("Les administrateurs se connectent depuis la page d'administration.")
+
+
+class InvalidMfaCodeError(UnauthorizedError):
+    code = "invalid_mfa_code"
+
+    def __init__(self) -> None:
+        super().__init__("Code invalide ou déjà utilisé.")
+
+
+class MfaAlreadyEnabledError(AlreadyExistsError):
+    code = "mfa_already_enabled"
+
+    def __init__(self) -> None:
+        super().__init__("La double authentification est déjà activée pour ce compte.")
+
+
+class MfaNotEnabledError(ForbiddenError):
+    code = "mfa_not_enabled"
+
+    def __init__(self) -> None:
+        super().__init__("Activez d'abord la double authentification.")

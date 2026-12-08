@@ -16,6 +16,7 @@ from features.auth.email_domains import may_register, may_skip_review, normalize
 from features.auth.emails import Mailer
 from features.auth.exceptions import (
     AccountBlockedError,
+    AdminSignInRequiredError,
     EmailNotProfessionalError,
     InvalidCredentialsError,
     InvalidTokenError,
@@ -199,6 +200,8 @@ class AuthService:
         if not await _verify(data.password, user.hashed_password):
             raise InvalidCredentialsError()
         # The status is revealed only to someone who knows the password.
+        if user.role == "admin":
+            raise AdminSignInRequiredError()
         status = AccountStatus(user.status)
         if status not in LOGIN_STATUSES:
             raise AccountBlockedError(status)
@@ -236,12 +239,14 @@ class AuthService:
     async def remove_avatar(self, user: User) -> None:
         await User.update({User.avatar_preset: None, User.avatar_image: None}).where(User.id == user.id).run()
 
-    async def change_password(self, user: User, data: ChangePasswordRequest, *, remember: bool) -> str:
-        """Sign out every other session; return a fresh token for the current one."""
+    async def change_password(
+        self, user: User, data: ChangePasswordRequest, *, remember: bool, mfa: bool = False
+    ) -> str:
+        """Sign out every other session; return a fresh token for the current one (an admin keeps its MFA mark)."""
         if not await _verify(data.current_password, user.hashed_password):
             raise InvalidPasswordError()
         version = await self._set_password(user.id, data.new_password)
-        return create_access_token(user.id, version, remember=remember)
+        return create_access_token(user.id, version, remember=remember, mfa=mfa)
 
     async def delete_account(self, user: User, password: str) -> None:
         if not await _verify(password, user.hashed_password):

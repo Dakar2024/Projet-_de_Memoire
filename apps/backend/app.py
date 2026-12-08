@@ -21,7 +21,7 @@ from core.settings import settings
 from features.admin.controller import AccessRequestController, AdminController
 from features.assistant.controller import AssistantController
 from features.assistant.rag_client import RagClient, build_http_client
-from features.auth.controller import AuthController, MeController
+from features.auth.controller import AdminSignInController, AuthController, MeController
 from features.auth.status import AccountStatus
 from features.usage.controller import UsageController
 
@@ -105,6 +105,7 @@ api = Router(
     path="/api",
     route_handlers=[
         AuthController,
+        AdminSignInController,
         MeController,
         AdminController,
         AccessRequestController,

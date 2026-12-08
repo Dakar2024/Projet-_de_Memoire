@@ -10,11 +10,10 @@ from litestar.testing import TestClient
 
 from features.usage.service import QuotaExceededError, reserve, today
 from tests_integration.conftest import (
-    ADMIN_EMAIL,
-    ADMIN_PASSWORD,
     FakeRag,
     RecordingMailer,
     active_user,
+    admin_login,
     login,
     rag_answer,
     sql,
@@ -209,7 +208,7 @@ def test_unverifiable_answers_are_stored(client: TestClient, mailer: RecordingMa
 
 
 def test_admins_cannot_access_assistant_even_when_traces_are_enabled(client: TestClient):
-    login(client, ADMIN_EMAIL, ADMIN_PASSWORD)
+    admin_login(client)
     assert ask(client).status_code == 403
     assert client.get("/api/assistant/conversations").status_code == 403
     assert client.get("/api/me/usage").status_code == 403

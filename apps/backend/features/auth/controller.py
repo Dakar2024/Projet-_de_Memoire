@@ -16,11 +16,17 @@ from core.guards import (
 from core.redis import redis_client
 from core.security import Limit, RateLimiter, RedisCounter, client_ip
 from core.settings import settings
+from features.auth.admin_sign_in import AdminSession, AdminSignInService
 from features.auth.emails import Mailer
-from features.auth.helpers import decode_token, session_lifetime, user_to_response
+from features.auth.helpers import decode_mfa_challenge, decode_token, session_lifetime, user_to_response
 from features.auth.schemas import (
+    AdminChallengeResponse,
+    AdminCodeRequest,
+    AdminEnrolmentResponse,
+    AdminSessionResponse,
     AvatarRequest,
     AvatarResponse,
+    ChallengeRequest,
     ChangePasswordRequest,
     DeleteAccountRequest,
     EmailRequest,
@@ -47,7 +53,11 @@ REGISTER_BY_IP    = Limit("register-ip", 10, 60 * 60)
 MAIL_BY_EMAIL     = Limit("mail-email", 3, 60 * 60)  # forgot-password, resend-verification
 MAIL_BY_IP        = Limit("mail-ip", 20, 60 * 60)
 TOKEN_BY_IP       = Limit("token-ip", 30, 60 * 60)   # verify-email, reset-password
-AVATAR_BY_USER    = Limit("avatar-user", 20, 60 * 60)  # each photo is decoded and re-encoded: CPU bound
+AVATAR_BY_USER    = Limit("avatar-user", 20, 60 * 60)
+ADMIN_LOGIN_BY_IP = Limit("admin-login-ip", 10, 15 * 60)
+# Six digits are 10^6 guesses: a handful of tries per account and per address keeps the odds negligible.
+MFA_BY_ACCOUNT    = Limit("admin-mfa-account", 5, 5 * 60)
+MFA_BY_IP         = Limit("admin-mfa-ip", 20, 15 * 60)  # each photo is decoded and re-encoded: CPU bound
 
 NEUTRAL_REGISTER = "Si cette adresse peut ouvrir un compte, un e-mail vient de lui être envoyé."
 NEUTRAL_MAIL     = "Si un compte correspond à cette adresse, un e-mail vient de lui être envoyé."
@@ -217,8 +227,9 @@ class AuthController(Controller):
         current_user: NamedDependency[User],
         auth_service: NamedDependency[AuthService],
     ) -> Response[MessageResponse]:
-        remember = decode_token(request.cookies[COOKIE_NAME]).remember
-        token = await auth_service.change_password(current_user, data, remember=remember)
+        claims = decode_token(request.cookies[COOKIE_NAME])
+        remember = claims.remember
+        token = await auth_service.change_password(current_user, data, remember=remember, mfa=claims.mfa)
         return Response(
             content=MessageResponse(message="Mot de passe mis à jour. Les autres sessions sont fermées."),
             cookies=[session_cookie(token, remember=remember)],
@@ -266,3 +277,82 @@ class MeController(Controller):
         return Response(
             content=MessageResponse(message="Compte et historique supprimés."), cookies=[cleared_cookie()]
         )
+
+
+def provide_admin_sign_in() -> AdminSignInService:
+    return AdminSignInService()
+
+
+class AdminSignInController(Controller):
+    """Admin entry point (/admin/sign-in on the frontend): password, then the authenticator code.
+
+    In production the reverse proxy should also restrict /api/auth/admin and /admin to the admin's network.
+    """
+
+    path = "/auth/admin"
+    tags = ["Auth"]
+    dependencies = {
+        "admin_sign_in": Provide(provide_admin_sign_in, sync_to_thread=False),
+        "rate_limiter": Provide(provide_rate_limiter, sync_to_thread=False),
+    }
+
+    @post("/login", status_code=HTTP_200_OK)
+    async def login(
+        self,
+        request: Request,
+        data: JSONBody[LoginRequest],
+        admin_sign_in: NamedDependency[AdminSignInService],
+        rate_limiter: NamedDependency[RateLimiter],
+    ) -> AdminChallengeResponse:
+        await rate_limiter.enforce(ADMIN_LOGIN_BY_IP, client_ip(request))
+        await rate_limiter.enforce(LOGIN_BY_EMAIL, data.email)
+        challenge = await admin_sign_in.start(data.email, data.password)
+        return AdminChallengeResponse(challenge=challenge.token, step=challenge.step)
+
+    @post("/totp/setup", status_code=HTTP_200_OK)
+    async def setup(
+        self, data: JSONBody[ChallengeRequest], admin_sign_in: NamedDependency[AdminSignInService]
+    ) -> AdminEnrolmentResponse:
+        enrolment = await admin_sign_in.enrolment(data.challenge)
+        return AdminEnrolmentResponse(
+            secret=enrolment.secret, otpauth_uri=enrolment.otpauth_uri, qr_code=enrolment.qr_code
+        )
+
+    @post("/totp/enable", status_code=HTTP_200_OK)
+    async def enable(
+        self,
+        request: Request,
+        data: JSONBody[AdminCodeRequest],
+        admin_sign_in: NamedDependency[AdminSignInService],
+        rate_limiter: NamedDependency[RateLimiter],
+    ) -> Response[AdminSessionResponse]:
+        await self._limit(request, data.challenge, rate_limiter)
+        session = await admin_sign_in.enable(data.challenge, data.code or "")
+        return _admin_session_response(session)
+
+    @post("/totp/verify", status_code=HTTP_200_OK)
+    async def verify(
+        self,
+        request: Request,
+        data: JSONBody[AdminCodeRequest],
+        admin_sign_in: NamedDependency[AdminSignInService],
+        rate_limiter: NamedDependency[RateLimiter],
+    ) -> Response[AdminSessionResponse]:
+        await self._limit(request, data.challenge, rate_limiter)
+        session = await admin_sign_in.verify(data.challenge, data.code, data.recovery_code)
+        return _admin_session_response(session)
+
+    @staticmethod
+    async def _limit(request: Request, challenge: str, rate_limiter: RateLimiter) -> None:
+        await rate_limiter.enforce(MFA_BY_IP, client_ip(request))
+        # Per account, not per challenge: a fresh challenge must not reset the count.
+        user_id, _ = decode_mfa_challenge(challenge)
+        await rate_limiter.enforce(MFA_BY_ACCOUNT, str(user_id))
+
+
+def _admin_session_response(session: AdminSession) -> Response[AdminSessionResponse]:
+    # No "remember me" for an admin: a browser-session cookie over a token that expires after ADMIN_SESSION_HOURS.
+    return Response(
+        content=AdminSessionResponse(user=user_to_response(session.user), recovery_codes=session.recovery_codes),
+        cookies=[session_cookie(session.token, remember=False)],
+    )

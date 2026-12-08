@@ -4,9 +4,8 @@ import pytest
 
 from tests_integration.conftest import (
     ADMIN_EMAIL,
-    ADMIN_PASSWORD,
     active_user,
-    login,
+    admin_login,
     register,
     set_registration,
     sql,
@@ -16,8 +15,7 @@ pytestmark = pytest.mark.integration
 
 
 def _admin_login(client) -> UUID:
-    response = login(client, ADMIN_EMAIL, ADMIN_PASSWORD)
-    assert response.status_code == 200
+    admin_login(client)
     return sql("SELECT id FROM users WHERE email = $1", ADMIN_EMAIL)[0]["id"]
 
 

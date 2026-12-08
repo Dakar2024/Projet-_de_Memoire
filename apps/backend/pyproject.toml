@@ -16,6 +16,9 @@ dependencies = [
     "redis>=6.0",
     "httpx>=0.28",  # RAG gateway client
     "pillow>=13.0",  # re-encodes profile photos (drops EXIF, bounds size)
+    "pyotp>=2.12.4",  # admin second factor: TOTP codes (RFC 6238)
+    "segno>=1.6.6",  # QR code of the authenticator enrolment, as SVG, no system dependency
+    "cryptography>=51.0.1",  # encrypts the TOTP secret at rest (Fernet)
 ]
 
 [dependency-groups]

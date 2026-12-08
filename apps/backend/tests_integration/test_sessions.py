@@ -4,11 +4,11 @@ import pytest
 from litestar.testing import TestClient
 
 from tests_integration.conftest import (
-    ADMIN_EMAIL,
     ADMIN_PASSWORD,
     PASSWORD,
     RecordingMailer,
     active_user,
+    admin_login,
     login,
     sql,
 )
@@ -97,7 +97,7 @@ def test_account_erasure(client: TestClient, mailer: RecordingMailer):
 
 
 def test_last_admin_cannot_erase_itself(client: TestClient, mailer: RecordingMailer):
-    login(client, ADMIN_EMAIL, ADMIN_PASSWORD)
+    admin_login(client)
     response = client.request("DELETE", "/api/me", json={"password": ADMIN_PASSWORD})
     assert response.status_code == 409
     assert response.json()["error"] == "last_admin"

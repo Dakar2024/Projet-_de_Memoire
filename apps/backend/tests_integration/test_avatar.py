@@ -7,7 +7,7 @@ import pytest
 from litestar.testing import TestClient
 from PIL import Image
 
-from tests_integration.conftest import ADMIN_EMAIL, ADMIN_PASSWORD, RecordingMailer, active_user, login, sql
+from tests_integration.conftest import RecordingMailer, active_user, admin_login, login, sql
 
 pytestmark = pytest.mark.integration
 
@@ -33,7 +33,7 @@ def test_the_user_sets_a_preset_then_a_photo_and_the_admin_sees_it(client: TestC
     assert row["avatar_preset"] is None and 0 < row["size"] < 100_000
 
     user_id = sql("SELECT id FROM users WHERE email = $1", EMAIL)[0]["id"]
-    login(client, ADMIN_EMAIL, ADMIN_PASSWORD)
+    admin_login(client)
     assert client.get(f"/api/admin/users/{user_id}").json()["avatar"] == photo
 
     login(client, EMAIL)

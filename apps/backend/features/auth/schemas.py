@@ -125,3 +125,43 @@ class VerifyEmailResponse(CamelModel):
     """The activation link was valid: the account is open, the user can sign in."""
 
     status: Literal[AccountStatus.ACTIVE] = AccountStatus.ACTIVE
+
+
+# ── Admin sign-in (features/auth/admin_sign_in.py) ───────────────────────────
+
+
+class AdminChallengeResponse(CamelModel):
+    """Password accepted: the next step is the authenticator code, or its first-time setup."""
+
+    challenge: str
+    step:      Literal["enroll", "verify"]
+
+
+class ChallengeRequest(CamelModel):
+    challenge: Annotated[str, StringConstraints(min_length=1, max_length=1000)]
+
+
+class AdminEnrolmentResponse(CamelModel):
+    secret:      str
+    otpauth_uri: str
+    qr_code:     str  # SVG data URI
+
+
+class AdminCodeRequest(CamelModel):
+    """A 6-digit code from the app, or one recovery code; exactly one of the two."""
+
+    challenge:     Annotated[str, StringConstraints(min_length=1, max_length=1000)]
+    code:          Annotated[str, StringConstraints(pattern=r"^\d{6}$")] | None = None
+    recovery_code: Annotated[str, StringConstraints(min_length=10, max_length=20)] | None = None
+
+    @model_validator(mode="after")
+    def _one_factor(self) -> "AdminCodeRequest":
+        if (self.code is None) == (self.recovery_code is None):
+            raise ValueError("Saisissez un code de l'application ou un code de secours.")
+        return self
+
+
+class AdminSessionResponse(CamelModel):
+    user:           UserResponse
+    # Filled only at enrolment: the one time the recovery codes are shown.
+    recovery_codes: list[str]

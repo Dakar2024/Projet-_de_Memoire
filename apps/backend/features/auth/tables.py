@@ -29,6 +29,11 @@ class User(Table, tablename="users"):
     avatar_image              = Bytea(null=True, default=None)
     # Copied into the session token as `tv`; bumping it signs out every existing session.
     token_version             = Integer(default=0)
+    # Admin second factor (features/auth/mfa.py): the TOTP secret, encrypted; enabled once a first code matched.
+    totp_secret               = Text(null=True, default=None)
+    totp_enabled_at           = Timestamptz(null=True, default=None)
+    # Last 30 s step accepted: a code seen once cannot be replayed within its validity window.
+    totp_last_step            = Integer(null=True, default=None)
     created_at                = Timestamptz()
 
 
@@ -46,5 +51,15 @@ class PasswordResetToken(Table, tablename="password_reset_tokens"):
     user       = ForeignKey(references=User, on_delete=OnDelete.cascade)
     token_hash = Varchar(length=64, unique=True, index=True)  # SHA-256, never the token itself
     expires_at = Timestamptz()
+    used_at    = Timestamptz(null=True, default=None)
+    created_at = Timestamptz()
+
+
+class MfaRecoveryCode(Table, tablename="mfa_recovery_codes"):
+    """Single-use codes that replace the authenticator app once; shown a single time, stored hashed."""
+
+    id         = UUID(primary_key=True)
+    user       = ForeignKey(references=User, on_delete=OnDelete.cascade)
+    code_hash  = Varchar(length=64, unique=True, index=True)  # SHA-256 of the normalized code
     used_at    = Timestamptz(null=True, default=None)
     created_at = Timestamptz()

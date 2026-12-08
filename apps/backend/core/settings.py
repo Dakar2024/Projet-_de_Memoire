@@ -31,6 +31,9 @@ class Settings(BaseSettings):
     # The activation link arrives with the approval e-mail, maybe days after the request: a week to use it.
     ACTIVATION_TOKEN_HOURS:      int = 7 * 24
     RESET_TOKEN_MINUTES:         int = 60
+    # Admin sessions: shorter, never "remember me", and only after the second factor.
+    ADMIN_SESSION_HOURS:         int = 8
+    ADMIN_MFA_CHALLENGE_MINUTES: int = 5
 
     # Client IP for rate limits. The frontend server calls this API for every user, so the socket
     # address is always its own: trust the last X-Forwarded-For entry only when the API is reachable
