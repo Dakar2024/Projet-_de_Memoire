@@ -3,10 +3,12 @@ import type {
   AdminActivityEvent,
   AdminActivityResponse,
   AdminAnalyticsResponse,
+  AdminChallenge,
   AdminAuditEntry,
   AdminAuditResponse,
   AdminJsonValue,
   AdminDashboardResponse,
+  AdminSession,
   AdminSettings,
   AdminUser,
   AdminUserDetails,
@@ -188,6 +190,7 @@ export type MockResult<T> = { ok: true; value: T } | { ok: false; code: ApiError
 export function mockSignIn(input: SignInInput): MockResult<{ user: User; token: string }> {
   const stored = users.get(input.email.trim().toLowerCase())
   if (!stored || stored.password !== input.password) return { ok: false, code: 'invalid_credentials' }
+  if (stored.role === 'admin') return { ok: false, code: 'admin_sign_in_required' }
   const blocked = STATUS_ERRORS[stored.status]
   if (blocked) return { ok: false, code: blocked }
   stored.lastLoginAt = new Date().toISOString()
@@ -196,6 +199,27 @@ export function mockSignIn(input: SignInInput): MockResult<{ user: User; token: 
   const token = crypto.randomUUID()
   sessions.set(token, stored.email)
   return { ok: true, value: { user: publicUser(stored), token } }
+}
+
+// Admin page: no authenticator app in mock mode, the demo code stands in for it (enrolment is backend-only).
+export const DEMO_ADMIN_CODE = '123456'
+
+export function mockAdminStart(input: { email: string; password: string }): MockResult<AdminChallenge> {
+  const stored = users.get(input.email.trim().toLowerCase())
+  const ok = stored && stored.password === input.password && stored.role === 'admin' && stored.status === 'active'
+  return ok ? { ok: true, value: { challenge: stored.email, step: 'verify' } } : { ok: false, code: 'invalid_credentials' }
+}
+
+export function mockAdminVerify(challenge: string, code: string): MockResult<{ session: AdminSession; token: string }> {
+  const stored = users.get(challenge)
+  if (!stored || stored.role !== 'admin') return { ok: false, code: 'invalid_credentials' }
+  if (code !== DEMO_ADMIN_CODE) return { ok: false, code: 'invalid_mfa_code' }
+  stored.lastLoginAt = new Date().toISOString()
+  stored.loginCount += 1
+  recordActivity(stored, 'login')
+  const token = crypto.randomUUID()
+  sessions.set(token, stored.email)
+  return { ok: true, value: { session: { user: publicUser(stored), recoveryCodes: [] }, token } }
 }
 
 export function mockSignUp(input: SignUpInput): MockResult<null> {

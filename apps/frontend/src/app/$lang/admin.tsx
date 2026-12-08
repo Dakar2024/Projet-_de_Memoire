@@ -23,9 +23,9 @@ import {
 import { cn } from '@/lib/utils'
 
 export const Route = createFileRoute('/$lang/admin')({
-  beforeLoad: async ({ context, params, location }) => {
+  beforeLoad: async ({ context, params }) => {
     const user = await context.queryClient.ensureQueryData(sessionQuery)
-    if (!user) throw redirect({ to: '/$lang/sign-in', params, search: { redirect: location.href } })
+    if (!user) throw redirect({ to: '/$lang/admin/sign-in', params })
     if (user.role !== 'admin') throw notFound()
     return { adminUser: user }
   },
@@ -140,7 +140,7 @@ function AdminLayout() {
                   disabled={signOut.isPending}
                   onSelect={() =>
                     signOut.mutate(undefined, {
-                      onSuccess: () => navigate({ to: '/$lang/sign-in', params: { lang } }),
+                      onSuccess: () => navigate({ to: '/$lang/admin/sign-in', params: { lang } }),
                     })
                   }
                 >

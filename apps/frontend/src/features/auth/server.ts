@@ -1,8 +1,10 @@
 import { createServerFn } from '@tanstack/react-start'
 import { deleteCookie, getCookie, setCookie } from '@tanstack/react-start/server'
-import type { ApiErrorCode, User, VerifyEmailOutcome } from '@/shared/api/contracts'
+import type { AdminChallenge, AdminEnrolment, AdminSession, ApiErrorCode, User, VerifyEmailOutcome } from '@/shared/api/contracts'
 import { USE_MOCKS, backendFetch, errorCode } from '@/shared/api/backend'
 import {
+  mockAdminStart,
+  mockAdminVerify,
   mockForgotPassword,
   mockGetAvatar,
   mockRemoveAvatar,
@@ -17,6 +19,9 @@ import {
   mockVerifyEmail,
 } from '@/shared/mocks/auth-store'
 import {
+  adminChallengeSchema,
+  adminSignInSchema,
+  adminTotpSchema,
   avatarSchema,
   emailSchema,
   profileUpdateSchema,
@@ -175,3 +180,39 @@ export const removeAvatarFn = createServerFn({ method: 'POST' }).handler(async (
   const response = await backendFetch('/api/auth/me/avatar', { method: 'DELETE' })
   return response.ok ? { ok: true, avatar: null } : { ok: false, code: await errorCode(response) }
 })
+
+// ── Admin page: password, then the authenticator code (features/auth/admin_sign_in.py) ──
+
+export type AdminResult<T> = { ok: true; value: T } | { ok: false; code: ApiErrorCode }
+
+async function adminCall<T>(path: string, json: unknown): Promise<AdminResult<T>> {
+  const response = await backendFetch(path, { method: 'POST', json })
+  return response.ok ? { ok: true, value: (await response.json()) as T } : { ok: false, code: await errorCode(response) }
+}
+
+export const adminSignInFn = createServerFn({ method: 'POST' })
+  .inputValidator(adminSignInSchema)
+  .handler(async ({ data }): Promise<AdminResult<AdminChallenge>> => {
+    if (USE_MOCKS) return mockAdminStart(data)
+    return adminCall('/api/auth/admin/login', data)
+  })
+
+export const adminTotpSetupFn = createServerFn({ method: 'POST' })
+  .inputValidator(adminChallengeSchema)
+  .handler(async ({ data }): Promise<AdminResult<AdminEnrolment>> => {
+    if (USE_MOCKS) return { ok: false, code: 'unavailable' }
+    return adminCall('/api/auth/admin/totp/setup', data)
+  })
+
+export const adminTotpFn = createServerFn({ method: 'POST' })
+  .inputValidator(adminTotpSchema)
+  .handler(async ({ data }): Promise<AdminResult<AdminSession>> => {
+    const { mode, ...body } = data
+    if (USE_MOCKS) {
+      const result = mockAdminVerify(body.challenge, 'code' in body ? body.code : '')
+      if (!result.ok) return result
+      setCookie(MOCK_COOKIE, result.value.token, { httpOnly: true, sameSite: 'lax', path: '/', secure: import.meta.env.PROD })
+      return { ok: true, value: result.value.session }
+    }
+    return adminCall(`/api/auth/admin/totp/${mode}`, body)
+  })

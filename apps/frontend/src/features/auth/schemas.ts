@@ -24,6 +24,22 @@ export const signUpFormSchema = signUpSchema
 
 export const emailSchema = z.object({ email: z.email() })
 
+/** Admin page, step 1: no "remember me", an admin session always ends with the browser. */
+export const adminSignInSchema = z.object({ email: z.email(), password: z.string().min(1) })
+
+export const adminChallengeSchema = z.object({ challenge: z.string().min(1).max(1000) })
+
+/** Step 2: a 6-digit code from the app, or one recovery code (XXXXX-XXXXX). */
+export const adminCodeSchema = adminChallengeSchema.and(
+  z.union([
+    z.object({ code: z.string().regex(/^\d{6}$/) }),
+    z.object({ recoveryCode: z.string().min(10).max(20) }),
+  ]),
+)
+
+/** `enable` the first time (the code confirms the new app), `verify` on every later sign-in. */
+export const adminTotpSchema = adminCodeSchema.and(z.object({ mode: z.enum(['enable', 'verify']) }))
+
 /** One-time link token from an e-mail (verification, reset); the backend checks it. */
 export const tokenSchema = z.object({ token: z.string().min(16).max(128) })
 

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { afterEach, vi } from 'vitest'
 import {
+  DEMO_ADMIN_CODE,
+  mockAdminStart,
+  mockAdminVerify,
   mockAccessRequests,
   mockAdminDashboard,
   mockAdminGetUser,
@@ -220,3 +223,27 @@ function lastToken(lines: string[], page: string): string {
   const line = lines.filter((l) => l.includes(`/${page}?token=`)).at(-1)
   return line?.split('token=')[1] ?? ''
 }
+
+describe('admin sign-in', () => {
+  const admin = { email: 'admin@genomica.local', password: 'genomica-demo-2026' }
+
+  it('refuses the admin on the user page', () => {
+    expect(mockSignIn({ ...admin, remember: false })).toEqual({ ok: false, code: 'admin_sign_in_required' })
+  })
+
+  it('opens a session only after the second factor', () => {
+    const start = mockAdminStart(admin)
+    if (!start.ok) throw new Error('admin password refused')
+    expect(start.value.step).toBe('verify')
+    expect(mockAdminVerify(start.value.challenge, '000000')).toEqual({ ok: false, code: 'invalid_mfa_code' })
+    const session = mockAdminVerify(start.value.challenge, DEMO_ADMIN_CODE)
+    expect(session.ok && mockUserForToken(session.value.token)?.role).toBe('admin')
+  })
+
+  it('answers a regular account like a wrong password', () => {
+    expect(mockAdminStart({ email: 'demandeur@genomica.local', password: 'genomica-demo-2026' })).toEqual({
+      ok: false,
+      code: 'invalid_credentials',
+    })
+  })
+})

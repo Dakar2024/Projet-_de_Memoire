@@ -29,6 +29,8 @@ export function SignInForm({ redirectTo }: { redirectTo?: string }) {
   const signIn = useSignIn()
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({})
   const [formError, setFormError] = useState<string | null>(null)
+  // Right password on an admin account: point to the admin page, which asks for the second factor.
+  const [adminHint, setAdminHint] = useState(false)
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -63,6 +65,7 @@ export function SignInForm({ redirectTo }: { redirectTo?: string }) {
         }
         const reason = PENDING[result.code]
         if (reason) return navigate({ to: '/$lang/pending', params: { lang }, search: { reason } })
+        setAdminHint(result.code === 'admin_sign_in_required')
         setFormError(i18n._(errorMessage(new ApiError(result.code, 400))))
       },
       onError: () => setFormError(i18n._(errorMessage(null))),
@@ -78,7 +81,19 @@ export function SignInForm({ redirectTo }: { redirectTo?: string }) {
       <AuthTabs current="sign-in" />
       <form noValidate method="post" onSubmit={onSubmit} className="flex flex-col gap-5">
         <SsoBlock next={postSignInRedirect(redirectTo, lang, 'user')} />
-        {formError && <FormAlert>{formError}</FormAlert>}
+        {formError && (
+          <FormAlert>
+            {formError}
+            {adminHint && (
+              <>
+                {' '}
+                <LocalizedLink to="/admin/sign-in" className="font-semibold underline underline-offset-4">
+                  <Trans>Aller à la connexion administrateur</Trans>
+                </LocalizedLink>
+              </>
+            )}
+          </FormAlert>
+        )}
         <Field label={<Trans>E-mail professionnel</Trans>} error={fieldErrors.email}>
           {(a11y) => (
             <input

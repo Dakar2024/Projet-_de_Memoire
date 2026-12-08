@@ -139,9 +139,17 @@ msgstr "1 étoile"
 msgid "1 étoile sur 4"
 msgstr "1 étoile sur 4"
 
+#: src/features/auth/components/AdminSignIn.tsx:256
+msgid "1. Ouvrez une application d'authentification (Google Authenticator, Microsoft Authenticator…) et scannez ce code."
+msgstr "1. Ouvrez une application d'authentification (Google Authenticator, Microsoft Authenticator…) et scannez ce code."
+
 #: src/features/auth/components/FormBits.tsx:99
 msgid "12 caractères minimum, avec majuscules, chiffres et symboles."
 msgstr "12 caractères minimum, avec majuscules, chiffres et symboles."
+
+#: src/features/auth/components/AdminSignIn.tsx:271
+msgid "2. Saisissez ci-dessous le code à 6 chiffres affiché par l'application."
+msgstr "2. Saisissez ci-dessous le code à 6 chiffres affiché par l'application."
 
 #: src/features/admin/components/AdminUi.tsx:48
 msgid "30 derniers jours"
@@ -168,6 +176,14 @@ msgstr "À valider"
 #: src/features/landing/components/Features.tsx:33
 msgid "Abstention plutôt qu'invention"
 msgstr "Abstention plutôt qu'invention"
+
+#: src/features/auth/components/AdminSignIn.tsx:325
+msgid "Accéder à l'administration"
+msgstr "Accéder à l'administration"
+
+#: src/features/auth/components/AdminSignIn.tsx:99
+msgid "Accès réservé. Un code de votre application d'authentification vous sera demandé."
+msgstr "Accès réservé. Un code de votre application d'authentification vous sera demandé."
 
 #: src/app/$lang/admin.tsx:232
 #: src/app/$lang/admin.tsx:239
@@ -248,6 +264,18 @@ msgstr "Activation du compte"
 msgid "Activation en attente"
 msgstr "Activation en attente"
 
+#: src/features/auth/components/AdminSignIn.tsx:212
+msgid "Activer et se connecter"
+msgstr "Activer et se connecter"
+
+#: src/features/auth/components/AdminSignIn.tsx:177
+msgid "Activer la double authentification"
+msgstr "Activer la double authentification"
+
+#: src/shared/api/errors.ts:25
+msgid "Activez d'abord la double authentification."
+msgstr "Activez d'abord la double authentification."
+
 #: src/app/$lang/admin.tsx:40
 #: src/features/admin/components/AdminUserDetails.tsx:65
 msgid "Activité"
@@ -284,6 +312,7 @@ msgid "Administrateur supprimé"
 msgstr "Administrateur supprimé"
 
 #: src/app/$lang/_app/analytics/route.tsx:61
+#: src/features/auth/components/AdminSignIn.tsx:98
 msgid "Administration"
 msgstr "Administration"
 
@@ -338,6 +367,10 @@ msgstr "Aide, pas diagnostic"
 #: src/features/landing/components/Panels.tsx:16
 msgid "Ajouter une pathologie revient à déclarer un nouveau panel : la chaîne de traitement est la même."
 msgstr "Ajouter une pathologie revient à déclarer un nouveau panel : la chaîne de traitement est la même."
+
+#: src/features/auth/components/SignInForm.tsx:91
+msgid "Aller à la connexion administrateur"
+msgstr "Aller à la connexion administrateur"
 
 #: src/app/$lang/_app/analytics/route.tsx:80
 #: src/features/assistant/components/AppSidebar.tsx:113
@@ -614,23 +647,23 @@ msgstr "Cancer du sein"
 msgid "Cardiologie"
 msgstr "Cardiologie"
 
-#: src/shared/api/errors.ts:25
+#: src/shared/api/errors.ts:29
 msgid "Ce compte est suspendu. Contactez un administrateur."
 msgstr "Ce compte est suspendu. Contactez un administrateur."
 
-#: src/shared/api/errors.ts:30
+#: src/shared/api/errors.ts:34
 msgid "Ce lien n'est plus valable : il a expiré ou a déjà servi."
 msgstr "Ce lien n'est plus valable : il a expiré ou a déjà servi."
 
-#: src/shared/api/errors.ts:33
+#: src/shared/api/errors.ts:37
 msgid "Certains champs sont invalides."
 msgstr "Certains champs sont invalides."
 
-#: src/shared/api/errors.ts:35
+#: src/shared/api/errors.ts:39
 msgid "Cette conversation n'existe pas ou a été supprimée."
 msgstr "Cette conversation n'existe pas ou a été supprimée."
 
-#: src/shared/api/errors.ts:31
+#: src/shared/api/errors.ts:35
 msgid "Cette demande a déjà été traitée."
 msgstr "Cette demande a déjà été traitée."
 
@@ -737,6 +770,22 @@ msgstr "ClinVar, NCBI Gene, MedGen, HPO et RefSeq, téléchargés chaque mois. L
 #: src/features/assistant/components/ProfileSettings.tsx:374
 msgid "Cliquez sur l'avatar pour importer une photo ou choisir un avatar médical."
 msgstr "Cliquez sur l'avatar pour importer une photo ou choisir un avatar médical."
+
+#: src/features/auth/components/AdminSignIn.tsx:191
+msgid "Code à 6 chiffres"
+msgstr "Code à 6 chiffres"
+
+#: src/features/auth/components/AdminSignIn.tsx:191
+msgid "Code de secours"
+msgstr "Code de secours"
+
+#: src/features/auth/components/AdminSignIn.tsx:177
+msgid "Code de vérification"
+msgstr "Code de vérification"
+
+#: src/shared/api/errors.ts:23
+msgid "Code invalide ou déjà utilisé. Attendez le code suivant et réessayez."
+msgstr "Code invalide ou déjà utilisé. Attendez le code suivant et réessayez."
 
 #: src/features/landing/components/Method.tsx:6
 msgid "Collecte"
@@ -849,7 +898,7 @@ msgstr "Conflictuels"
 msgid "Connectez-vous pour accéder à votre espace et poser vos questions à l’assistant."
 msgstr "Connectez-vous pour accéder à votre espace et poser vos questions à l’assistant."
 
-#: src/features/auth/components/SignInForm.tsx:76
+#: src/features/auth/components/SignInForm.tsx:79
 msgid "Connectez-vous pour reprendre vos recherches."
 msgstr "Connectez-vous pour reprendre vos recherches."
 
@@ -863,7 +912,7 @@ msgstr "Connexion"
 msgid "Connexion ou inscription"
 msgstr "Connexion ou inscription"
 
-#: src/features/auth/components/SignInForm.tsx:106
+#: src/features/auth/components/SignInForm.tsx:121
 msgid "Connexion…"
 msgstr "Connexion…"
 
@@ -896,6 +945,10 @@ msgstr "Conseiller en génétique"
 msgid "Conservation des conversations (jours)"
 msgstr "Conservation des conversations (jours)"
 
+#: src/features/auth/components/AdminSignIn.tsx:110
+msgid "Continuer"
+msgstr "Continuer"
+
 #: src/features/auth/components/SsoBlock.tsx:33
 msgid "Continuer avec Microsoft"
 msgstr "Continuer avec Microsoft"
@@ -908,9 +961,21 @@ msgstr "Contrôle qualité"
 msgid "Conversations"
 msgstr "Conversations"
 
+#: src/features/auth/components/AdminSignIn.tsx:344
+msgid "Copié"
+msgstr "Copié"
+
+#: src/features/auth/components/AdminSignIn.tsx:268
+msgid "Copier la clé"
+msgstr "Copier la clé"
+
 #: src/features/assistant/components/AnswerBlock.tsx:163
 msgid "Copier la réponse"
 msgstr "Copier la réponse"
+
+#: src/features/auth/components/AdminSignIn.tsx:309
+msgid "Copier les codes"
+msgstr "Copier les codes"
 
 #: src/features/admin/components/AnalyticsPage.tsx:37
 msgid "Coût déclaré par les événements d’usage"
@@ -1112,12 +1177,16 @@ msgstr "Drépanocytose"
 msgid "Drépanocytose et modificateurs"
 msgstr "Drépanocytose et modificateurs"
 
+#: src/features/auth/components/AdminSignIn.tsx:103
+msgid "E-mail"
+msgstr "E-mail"
+
 #: src/shared/api/errors.ts:20
 msgid "E-mail ou mot de passe incorrect."
 msgstr "E-mail ou mot de passe incorrect."
 
 #: src/features/auth/components/ForgotPasswordForm.tsx:51
-#: src/features/auth/components/SignInForm.tsx:82
+#: src/features/auth/components/SignInForm.tsx:97
 #: src/features/auth/components/SignUpForm.tsx:78
 msgid "E-mail professionnel"
 msgstr "E-mail professionnel"
@@ -1200,13 +1269,17 @@ msgstr "Envoyer le lien"
 msgid "Envoyer ma demande"
 msgstr "Envoyer ma demande"
 
-#: src/shared/api/errors.ts:43
+#: src/shared/api/errors.ts:47
 msgid "Erreur inattendue. Elle a été signalée."
 msgstr "Erreur inattendue. Elle a été signalée."
 
 #: src/features/admin/components/ServiceQuality.tsx:27
 msgid "Erreurs à surveiller"
 msgstr "Erreurs à surveiller"
+
+#: src/features/auth/components/AdminSignIn.tsx:360
+msgid "Espace administrateur"
+msgstr "Espace administrateur"
 
 #: src/app/$lang/admin.tsx:176
 msgid "Espace de travail"
@@ -1427,7 +1500,11 @@ msgstr "Identifiant rs, notation HGVS ou phrase libre"
 msgid "Identifiants OMIM, Orphanet, MONDO et modes de transmission."
 msgstr "Identifiants OMIM, Orphanet, MONDO et modes de transmission."
 
-#: src/shared/api/errors.ts:26
+#: src/features/auth/components/AdminSignIn.tsx:297
+msgid "Ils remplacent l'application si vous perdez votre téléphone. Chaque code sert une fois. Ils ne seront plus jamais affichés : rangez-les hors de cet ordinateur."
+msgstr "Ils remplacent l'application si vous perdez votre téléphone. Chaque code sert une fois. Ils ne seront plus jamais affichés : rangez-les hors de cet ordinateur."
+
+#: src/shared/api/errors.ts:30
 msgid "Image refusée : choisissez une photo JPEG, PNG ou WebP de 2 Mo maximum."
 msgstr "Image refusée : choisissez une photo JPEG, PNG ou WebP de 2 Mo maximum."
 
@@ -1443,7 +1520,7 @@ msgstr "Imagerie rétinienne"
 msgid "Importer une photo"
 msgstr "Importer une photo"
 
-#: src/shared/api/errors.ts:32
+#: src/shared/api/errors.ts:36
 msgid "Impossible : c'est le dernier administrateur actif."
 msgstr "Impossible : c'est le dernier administrateur actif."
 
@@ -1455,6 +1532,10 @@ msgstr "Impossible de charger ces données pour le moment."
 #: src/features/assistant/components/ProfileSettings.tsx:255
 msgid "Impossible de lire cette image."
 msgstr "Impossible de lire cette image."
+
+#: src/features/auth/components/AdminSignIn.tsx:267
+msgid "Impossible de scanner ? Saisissez cette clé dans l'application :"
+msgstr "Impossible de scanner ? Saisissez cette clé dans l'application :"
 
 #: src/features/assistant/components/ConversationReport.tsx:63
 msgid "Imprimer ou enregistrer en PDF"
@@ -1526,6 +1607,10 @@ msgstr "Interne ou technicien de laboratoire"
 msgid "J'accepte les <0>conditions d'utilisation</0> et la <1>politique de confidentialité</1>, et je m'engage à ne saisir aucune donnée permettant d'identifier un patient."
 msgstr "J'accepte les <0>conditions d'utilisation</0> et la <1>politique de confidentialité</1>, et je m'engage à ne saisir aucune donnée permettant d'identifier un patient."
 
+#: src/features/auth/components/AdminSignIn.tsx:322
+msgid "J'ai enregistré mes codes de secours en lieu sûr."
+msgstr "J'ai enregistré mes codes de secours en lieu sûr."
+
 #: src/features/admin/components/AdminUserDetails.tsx:312
 msgid "Jamais"
 msgstr "Jamais"
@@ -1550,11 +1635,11 @@ msgstr "Journal d’audit"
 msgid "L'accès est réservé aux professionnels. Chaque demande est examinée par un administrateur."
 msgstr "L'accès est réservé aux professionnels. Chaque demande est examinée par un administrateur."
 
-#: src/shared/api/errors.ts:37
+#: src/shared/api/errors.ts:41
 msgid "L'assistant a atteint son budget du mois. Il sera de nouveau disponible le mois prochain."
 msgstr "L'assistant a atteint son budget du mois. Il sera de nouveau disponible le mois prochain."
 
-#: src/shared/api/errors.ts:40
+#: src/shared/api/errors.ts:44
 msgid "L'assistant ne répond pas pour le moment. Votre question n'a pas été décomptée."
 msgstr "L'assistant ne répond pas pour le moment. Votre question n'a pas été décomptée."
 
@@ -1562,7 +1647,7 @@ msgstr "L'assistant ne répond pas pour le moment. Votre question n'a pas été 
 msgid "L'assistant répond aux questions ponctuelles ; l'explorateur donne la vue d'ensemble. Les deux lisent les mêmes données, versionnées archive par archive."
 msgstr "L'assistant répond aux questions ponctuelles ; l'explorateur donne la vue d'ensemble. Les deux lisent les mêmes données, versionnées archive par archive."
 
-#: src/shared/api/errors.ts:39
+#: src/shared/api/errors.ts:43
 msgid "L'assistant traite beaucoup de questions. Réessayez dans quelques secondes."
 msgstr "L'assistant traite beaucoup de questions. Réessayez dans quelques secondes."
 
@@ -1586,7 +1671,7 @@ msgstr "L'outil interroge des bases publiques. Ne saisissez jamais d'information
 msgid "L’utilisateur gère ces informations et sa photo depuis son profil ; vous ne pouvez que les consulter."
 msgstr "L’utilisateur gère ces informations et sa photo depuis son profil ; vous ne pouvez que les consulter."
 
-#: src/shared/api/errors.ts:41
+#: src/shared/api/errors.ts:45
 msgid "La base de fiches est en cours de construction. Réessayez plus tard."
 msgstr "La base de fiches est en cours de construction. Réessayez plus tard."
 
@@ -1597,6 +1682,10 @@ msgstr "La connexion Microsoft sera disponible avec le backend. Utilisez votre e
 #: src/features/admin/components/AdminUserDetails.tsx:201
 msgid "La demande d’accès attend votre décision."
 msgstr "La demande d’accès attend votre décision."
+
+#: src/shared/api/errors.ts:24
+msgid "La double authentification est déjà activée pour ce compte."
+msgstr "La double authentification est déjà activée pour ce compte."
 
 #: src/features/admin/components/AdminSettings.tsx:46
 msgid "La durée de conservation doit être un nombre de jours positif ou vide."
@@ -1630,7 +1719,7 @@ msgstr "Le demandeur recevra un e-mail de refus contenant ce motif."
 msgid "Le demandeur recevra un e-mail de refus, sans motif."
 msgstr "Le demandeur recevra un e-mail de refus, sans motif."
 
-#: src/shared/api/errors.ts:38
+#: src/shared/api/errors.ts:42
 msgid "Le filtre par panel n'est pas encore disponible dans l'assistant."
 msgstr "Le filtre par panel n'est pas encore disponible dans l'assistant."
 
@@ -1663,7 +1752,11 @@ msgstr "Le quota personnalisé d’un compte peut remplacer cette valeur."
 msgid "Le variant rs334 de HBB est-il pathogène ?"
 msgstr "Le variant rs334 de HBB est-il pathogène ?"
 
-#: src/shared/api/errors.ts:29
+#: src/shared/api/errors.ts:22
+msgid "Les administrateurs se connectent depuis la page d'administration."
+msgstr "Les administrateurs se connectent depuis la page d'administration."
+
+#: src/shared/api/errors.ts:33
 msgid "Les inscriptions sont fermées pour le moment."
 msgstr "Les inscriptions sont fermées pour le moment."
 
@@ -1819,8 +1912,9 @@ msgstr "Modifier le profil"
 msgid "Modifiez les critères de recherche ou le filtre."
 msgstr "Modifiez les critères de recherche ou le filtre."
 
+#: src/features/auth/components/AdminSignIn.tsx:106
 #: src/features/auth/components/ResetPasswordForm.tsx:86
-#: src/features/auth/components/SignInForm.tsx:94
+#: src/features/auth/components/SignInForm.tsx:109
 #: src/features/auth/components/SignUpForm.tsx:93
 msgid "Mot de passe"
 msgstr "Mot de passe"
@@ -1837,7 +1931,7 @@ msgstr "Mot de passe modifié"
 msgid "Mot de passe oublié"
 msgstr "Mot de passe oublié"
 
-#: src/features/auth/components/SignInForm.tsx:103
+#: src/features/auth/components/SignInForm.tsx:118
 msgid "Mot de passe oublié ?"
 msgstr "Mot de passe oublié ?"
 
@@ -2148,6 +2242,14 @@ msgstr "Précédent"
 msgid "Premier compte pour @{domain} : aucun collègue n’utilise encore la plateforme."
 msgstr "Premier compte pour @{domain} : aucun collègue n’utilise encore la plateforme."
 
+#: src/features/auth/components/AdminSignIn.tsx:180
+msgid "Première connexion : liez une application d'authentification à ce compte."
+msgstr "Première connexion : liez une application d'authentification à ce compte."
+
+#: src/features/auth/components/AdminSignIn.tsx:248
+msgid "Préparation du QR code…"
+msgstr "Préparation du QR code…"
+
 #: src/features/assistant/components/ProfileSettings.tsx:80
 msgid "Prévention"
 msgstr "Prévention"
@@ -2185,6 +2287,10 @@ msgstr "Profil mis à jour."
 #: src/features/admin/components/AdminUserDetails.tsx:246
 msgid "Profil pas encore complété : l’utilisateur n’a renseigné ni son nom, ni sa fonction, ni son établissement."
 msgstr "Profil pas encore complété : l’utilisateur n’a renseigné ni son nom, ni sa fonction, ni son établissement."
+
+#: src/features/auth/components/AdminSignIn.tsx:262
+msgid "QR code à scanner avec l'application d'authentification"
+msgstr "QR code à scanner avec l'application d'authentification"
 
 #: src/features/assistant/components/ProfileSettings.tsx:391
 msgid "Qu'est-ce qui vous décrit le mieux ?"
@@ -2233,7 +2339,7 @@ msgstr "Questions aujourd’hui"
 msgid "Questions non journalisées"
 msgstr "Questions non journalisées"
 
-#: src/shared/api/errors.ts:36
+#: src/shared/api/errors.ts:40
 msgid "Quota de questions atteint pour aujourd'hui. Il sera remis à zéro demain."
 msgstr "Quota de questions atteint pour aujourd'hui. Il sera remis à zéro demain."
 
@@ -2261,7 +2367,7 @@ msgstr "Radiologie"
 msgid "Rapport (PDF, CSV)"
 msgstr "Rapport (PDF, CSV)"
 
-#: src/features/auth/components/SignInForm.tsx:75
+#: src/features/auth/components/SignInForm.tsx:78
 msgid "Ravi de vous revoir"
 msgstr "Ravi de vous revoir"
 
@@ -2322,6 +2428,10 @@ msgstr "Reclassifications"
 #: src/features/analytics/components/ReclassificationChart.tsx:54
 msgid "Reclassifications par mois sur {0} mois"
 msgstr "Reclassifications par mois sur {0} mois"
+
+#: src/features/auth/components/AdminSignIn.tsx:234
+msgid "Recommencer"
+msgstr "Recommencer"
 
 #: src/features/analytics/components/AnalyticsBlockState.tsx:95
 #: src/features/assistant/components/Thread.tsx:99
@@ -2446,7 +2556,7 @@ msgstr "Requêtes IA"
 msgid "Résumé d’activité"
 msgstr "Résumé d’activité"
 
-#: src/shared/api/errors.ts:27
+#: src/shared/api/errors.ts:31
 msgid "Retirez d'abord ce domaine de la liste des domaines autorisés."
 msgstr "Retirez d'abord ce domaine de la liste des domaines autorisés."
 
@@ -2485,14 +2595,32 @@ msgstr "Revus par experts (3–4 étoiles)"
 msgid "rs334 sur HBB est-il pathogène ?"
 msgstr "rs334 sur HBB est-il pathogène ?"
 
+#: src/features/auth/components/AdminSignIn.tsx:182
+msgid "Saisissez l'un de vos codes de secours. Chaque code ne sert qu'une fois."
+msgstr "Saisissez l'un de vos codes de secours. Chaque code ne sert qu'une fois."
+
+#: src/features/auth/components/AdminSignIn.tsx:184
+msgid "Saisissez le code à 6 chiffres affiché par votre application d'authentification."
+msgstr "Saisissez le code à 6 chiffres affiché par votre application d'authentification."
+
+#: src/features/auth/components/AdminSignIn.tsx:169
+msgid "Saisissez les 6 chiffres affichés par l'application."
+msgstr "Saisissez les 6 chiffres affichés par l'application."
+
+#: src/features/auth/components/AdminSignIn.tsx:166
+msgid "Saisissez un code de secours complet (XXXXX-XXXXX)."
+msgstr "Saisissez un code de secours complet (XXXXX-XXXXX)."
+
+#: src/features/auth/components/AdminSignIn.tsx:85
 #: src/features/auth/components/ForgotPasswordForm.tsx:20
 #: src/features/auth/components/ResendVerification.tsx:21
-#: src/features/auth/components/SignInForm.tsx:45
+#: src/features/auth/components/SignInForm.tsx:47
 #: src/features/auth/components/SignUpForm.tsx:45
 msgid "Saisissez une adresse e-mail valide."
 msgstr "Saisissez une adresse e-mail valide."
 
-#: src/features/auth/components/SignInForm.tsx:46
+#: src/features/auth/components/AdminSignIn.tsx:86
+#: src/features/auth/components/SignInForm.tsx:48
 msgid "Saisissez votre mot de passe."
 msgstr "Saisissez votre mot de passe."
 
@@ -2504,8 +2632,9 @@ msgstr "Sans critères (0 étoile)"
 msgid "Sans limite automatique"
 msgstr "Sans limite automatique"
 
+#: src/features/auth/components/AdminSignIn.tsx:212
 #: src/features/auth/components/ResetPasswordForm.tsx:62
-#: src/features/auth/components/SignInForm.tsx:106
+#: src/features/auth/components/SignInForm.tsx:121
 #: src/features/auth/components/VerifyEmailStatus.tsx:63
 #: src/features/landing/components/SiteHeader.tsx:56
 #: src/features/landing/components/SiteHeader.tsx:94
@@ -2534,7 +2663,7 @@ msgstr "Séquence codante de <0>HBB</0>, positions c.1 à c.24."
 msgid "Service dégradé"
 msgstr "Service dégradé"
 
-#: src/shared/api/errors.ts:42
+#: src/shared/api/errors.ts:46
 msgid "Service momentanément indisponible. Réessayez."
 msgstr "Service momentanément indisponible. Réessayez."
 
@@ -2684,6 +2813,10 @@ msgstr "Tableau de bord"
 msgid "Taux de réussite"
 msgstr "Taux de réussite"
 
+#: src/features/auth/components/AdminSignIn.tsx:312
+msgid "Télécharger (.txt)"
+msgstr "Télécharger (.txt)"
+
 #: src/features/assistant/components/ConversationReport.tsx:59
 msgid "Télécharger le CSV des sources"
 msgstr "Télécharger le CSV des sources"
@@ -2741,7 +2874,7 @@ msgstr "TP53 p.Arg175His a-t-il été reclassé ?"
 msgid "Traitées"
 msgstr "Traitées"
 
-#: src/shared/api/errors.ts:34
+#: src/shared/api/errors.ts:38
 msgid "Trop de tentatives. Réessayez dans quelques minutes."
 msgstr "Trop de tentatives. Réessayez dans quelques minutes."
 
@@ -2827,7 +2960,15 @@ msgstr "Utilisateurs actifs / inactifs"
 msgid "Utilisation par modèle"
 msgstr "Utilisation par modèle"
 
-#: src/shared/api/errors.ts:28
+#: src/features/auth/components/AdminSignIn.tsx:225
+msgid "Utiliser l'application"
+msgstr "Utiliser l'application"
+
+#: src/features/auth/components/AdminSignIn.tsx:225
+msgid "Utiliser un code de secours"
+msgstr "Utiliser un code de secours"
+
+#: src/shared/api/errors.ts:32
 msgid "Utilisez l'adresse de votre établissement ou laboratoire, pas une messagerie personnelle."
 msgstr "Utilisez l'adresse de votre établissement ou laboratoire, pas une messagerie personnelle."
 
@@ -2895,6 +3036,11 @@ msgstr "Variants par maladie"
 msgid "Variants par type"
 msgstr "Variants par type"
 
+#: src/features/auth/components/AdminSignIn.tsx:110
+#: src/features/auth/components/AdminSignIn.tsx:212
+msgid "Vérification…"
+msgstr "Vérification…"
+
 #: src/features/admin/components/AdminSettings.tsx:42
 msgid "Vérifiez le quota et le budget renseignés."
 msgstr "Vérifiez le quota et le budget renseignés."
@@ -2929,6 +3075,10 @@ msgstr "Voir un exemple de réponse"
 msgid "Vos autres sessions ont été fermées. Connectez-vous avec votre nouveau mot de passe."
 msgstr "Vos autres sessions ont été fermées. Connectez-vous avec votre nouveau mot de passe."
 
+#: src/features/auth/components/AdminSignIn.tsx:295
+msgid "Vos codes de secours"
+msgstr "Vos codes de secours"
+
 #: src/features/assistant/components/AppSidebar.tsx:129
 msgid "Vos conversations apparaîtront ici."
 msgstr "Vos conversations apparaîtront ici."
@@ -2941,7 +3091,7 @@ msgstr "Votre compte est activé"
 msgid "Votre compte est validé"
 msgstr "Votre compte est validé"
 
-#: src/shared/api/errors.ts:23
+#: src/shared/api/errors.ts:27
 msgid "Votre compte est validé : activez-le avec le lien reçu par e-mail."
 msgstr "Votre compte est validé : activez-le avec le lien reçu par e-mail."
 
@@ -2949,11 +3099,11 @@ msgstr "Votre compte est validé : activez-le avec le lien reçu par e-mail."
 msgid "Votre demande a bien été envoyée"
 msgstr "Votre demande a bien été envoyée"
 
-#: src/shared/api/errors.ts:22
+#: src/shared/api/errors.ts:26
 msgid "Votre demande d'accès est en cours d'examen."
 msgstr "Votre demande d'accès est en cours d'examen."
 
-#: src/shared/api/errors.ts:24
+#: src/shared/api/errors.ts:28
 msgid "Votre demande d'accès n'a pas été acceptée."
 msgstr "Votre demande d'accès n'a pas été acceptée."
 
@@ -2961,7 +3111,7 @@ msgstr "Votre demande d'accès n'a pas été acceptée."
 msgid "Votre demande de création de compte a été transmise à un administrateur. Veuillez patienter : vous recevrez un e-mail dès que votre compte sera validé."
 msgstr "Votre demande de création de compte a été transmise à un administrateur. Veuillez patienter : vous recevrez un e-mail dès que votre compte sera validé."
 
-#: src/features/auth/components/SignInForm.tsx:96
+#: src/features/auth/components/SignInForm.tsx:111
 msgid "Votre mot de passe"
 msgstr "Votre mot de passe"
 
@@ -2984,6 +3134,10 @@ msgstr "Vous"
 #: src/features/auth/components/SignUpForm.tsx:48
 msgid "Vous devez accepter ces conditions pour continuer."
 msgstr "Vous devez accepter ces conditions pour continuer."
+
+#: src/features/auth/components/AdminSignIn.tsx:117
+msgid "Vous êtes utilisateur ? Connexion utilisateur"
+msgstr "Vous êtes utilisateur ? Connexion utilisateur"
 
 #: src/shared/api/errors.ts:19
 msgid "Vous n'avez pas accès à cette action."

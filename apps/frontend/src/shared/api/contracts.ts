@@ -336,6 +336,10 @@ export type ApiErrorCode =
   | 'forbidden'
   | 'invalid_credentials'
   | 'invalid_password'
+  | 'admin_sign_in_required'
+  | 'invalid_mfa_code'
+  | 'mfa_already_enabled'
+  | 'mfa_not_enabled'
   | 'account_pending_review'
   | 'account_pending_activation'
   | 'account_rejected'
@@ -358,3 +362,24 @@ export type ApiErrorCode =
   | 'index_building'
   | 'unavailable'
   | 'internal'
+
+/** Admin sign-in (apps/backend/features/auth/admin_sign_in.py): password, then the authenticator code. */
+export type AdminSignInStep = 'enroll' | 'verify'
+
+export interface AdminChallenge {
+  challenge: string
+  step: AdminSignInStep
+}
+
+export interface AdminEnrolment {
+  secret: string
+  otpauthUri: string
+  /** SVG data URI of the QR code. */
+  qrCode: string
+}
+
+export interface AdminSession {
+  user: User
+  /** Filled only at enrolment: the one time the recovery codes are shown. */
+  recoveryCodes: string[]
+}
