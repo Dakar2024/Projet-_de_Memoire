@@ -678,6 +678,7 @@ export function mockGeneDetail(symbol: string): GeneDetailResponse | null {
   if (!seed) return null
   const total = sumClasses(seed.by_class)
   return {
+    archive: '2026-10',
     symbol: seed.symbol,
     panel: seed.panel,
     name: seed.name,

@@ -15,18 +15,13 @@ import {
   analyticsReviewStatusQuery,
   analyticsVariantTypesQuery,
 } from '@/features/analytics/hooks'
-import {
-  AVAILABLE_ARCHIVES,
-  DEFAULT_ARCHIVE,
-  analyticsSearchSchema,
-  type AnalyticsPanel,
-} from '@/features/analytics/schemas'
+import { analyticsSearchSchema, type AnalyticsPanel } from '@/features/analytics/schemas'
 
-export const Route = createFileRoute('/$lang/_app/analytics/')({
+export const Route = createFileRoute('/$lang/_app/_workspace/analytics/')({
   validateSearch: analyticsSearchSchema,
   loaderDeps: ({ search }) => ({
     panel: search.panel,
-    archive: search.archive ?? DEFAULT_ARCHIVE,
+    archive: search.archive,
   }),
   loader: async ({ context, deps }) => {
     await Promise.allSettled([
@@ -44,8 +39,7 @@ export const Route = createFileRoute('/$lang/_app/analytics/')({
 
 function AnalyticsOverviewPage() {
   const { t } = useLingui()
-  const { panel, archive: rawArchive } = Route.useSearch()
-  const archive = rawArchive ?? DEFAULT_ARCHIVE
+  const { panel, archive } = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
 
   const overview = useQuery(analyticsOverviewQuery(panel, archive))
@@ -54,6 +48,8 @@ function AnalyticsOverviewPage() {
   const variantTypes = useQuery(analyticsVariantTypesQuery(panel, archive))
   const diseases = useQuery(analyticsDiseasesQuery(panel, archive))
   const reclassifications = useQuery(analyticsReclassificationsQuery(panel, archive))
+  // The Gold keeps the latest archive only, so the list is the one the backend answered with.
+  const archives = overview.data ? [overview.data.archive] : []
 
   function updateFilters(next: { panel?: AnalyticsPanel; archive?: string }) {
     navigate({
@@ -102,11 +98,11 @@ function AnalyticsOverviewPage() {
             <span><Trans>Archive</Trans></span>
             <select
               aria-label={t`Choisir l'archive ClinVar`}
-              value={archive}
+              value={archive ?? overview.data?.archive ?? ''}
               onChange={(event) => updateFilters({ archive: event.target.value })}
               className="min-h-10 rounded-xl border border-input bg-card px-3 font-mono text-sm font-medium text-foreground shadow-xs outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
             >
-              {AVAILABLE_ARCHIVES.map((item) => (
+              {archives.map((item) => (
                 <option key={item} value={item}>
                   {item}
                 </option>

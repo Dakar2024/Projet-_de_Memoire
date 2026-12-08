@@ -9,7 +9,7 @@ import { Composer } from '@/features/assistant/components/Composer'
 import { Thread } from '@/features/assistant/components/Thread'
 import { conversationQuery, useAskQuestion } from '@/features/assistant/hooks'
 
-export const Route = createFileRoute('/$lang/_app/assistant/$conversationId')({
+export const Route = createFileRoute('/$lang/_app/_workspace/assistant/$conversationId')({
   loader: async ({ context, params }) => {
     const conversation = await context.queryClient.ensureQueryData(conversationQuery(params.conversationId))
     // Missing and foreign conversations look the same: the backend answers 404 for both.

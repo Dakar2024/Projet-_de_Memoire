@@ -1,9 +1,6 @@
 import { z } from 'zod'
 import type { SignificanceClass } from '@/features/assistant/significance'
 
-export const DEFAULT_ARCHIVE = '2026-10'
-export const AVAILABLE_ARCHIVES = ['2026-10'] as const
-
 export const analyticsPanelSchema = z.enum(['breast_cancer', 'sickle_cell'])
 export type AnalyticsPanel = z.infer<typeof analyticsPanelSchema>
 
@@ -13,15 +10,16 @@ export const analyticsSearchSchema = z.object({
 })
 export type AnalyticsSearch = z.infer<typeof analyticsSearchSchema>
 
+// No archive means the latest one: the Gold only keeps the archive of the last monthly run.
 export const analyticsFilterInputSchema = z.object({
   panel: analyticsPanelSchema.optional(),
-  archive: z.string().min(1).default(DEFAULT_ARCHIVE),
+  archive: z.string().min(1).optional(),
 })
 export type AnalyticsFilterInput = z.infer<typeof analyticsFilterInputSchema>
 
 export const geneSymbolInputSchema = z.object({
   symbol: z.string().trim().min(1).max(32),
-  archive: z.string().min(1).default(DEFAULT_ARCHIVE),
+  archive: z.string().min(1).optional(),
 })
 
 export type ByClassCounts = Record<SignificanceClass, number>
@@ -117,6 +115,7 @@ export type GenePhenotypeDetail = {
 }
 
 export type GeneDetailResponse = {
+  archive: string
   symbol: string
   panel: AnalyticsPanel
   name: string

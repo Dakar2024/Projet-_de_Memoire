@@ -1,4 +1,4 @@
-import { Link, useNavigate, useParams } from '@tanstack/react-router'
+import { Link, useLocation, useNavigate, useParams } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
@@ -28,6 +28,11 @@ import { conversationsQuery, useDeleteConversation } from '../hooks'
 import { groupByRecency, type RecencyGroup } from '../recency'
 import { ProfileAvatar, ProfileDialog, useUserAvatar } from './ProfileSettings'
 
+const SECTIONS = [
+  { to: '/$lang/assistant', label: msg`Assistant`, Icon: MessageSquare },
+  { to: '/$lang/analytics', label: msg`Analytique`, Icon: BarChart3 },
+] as const
+
 const GROUP_LABELS: Record<RecencyGroup, MessageDescriptor> = {
   today: msg`Aujourd'hui`,
   week: msg`7 derniers jours`,
@@ -47,6 +52,8 @@ export function AppSidebar({ user, open, collapsed, onClose, onCollapse }: AppSi
   const { t, i18n } = useLingui()
   const { lang } = useParams({ from: '/$lang' })
   const { conversationId } = useParams({ strict: false })
+  const onAnalytics = useLocation({ select: (location) => /^\/[^/]+\/analytics(\/|$)/.test(location.pathname) })
+  const section = onAnalytics ? '/$lang/analytics' : '/$lang/assistant'
   const navigate = useNavigate()
   const { data: conversations = [] } = useQuery(conversationsQuery)
   const remove = useDeleteConversation()
@@ -94,25 +101,26 @@ export function AppSidebar({ user, open, collapsed, onClose, onCollapse }: AppSi
           </div>
 
           <div className="flex flex-col gap-1 px-2 pb-2 pt-1">
-            <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted/60 p-1">
-              <Link
-                to="/$lang/assistant"
-                params={{ lang }}
-                aria-current="page"
-                className="flex min-h-8 items-center justify-center gap-1.5 rounded-lg bg-background px-2 text-xs font-semibold text-foreground shadow-xs"
-              >
-                <MessageSquare className="size-3.5 text-primary" aria-hidden="true" />
-                <Trans>Assistant</Trans>
-              </Link>
-              <Link
-                to="/$lang/analytics"
-                params={{ lang }}
-                className="flex min-h-8 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-              >
-                <BarChart3 className="size-3.5" aria-hidden="true" />
-                <Trans>Analytique</Trans>
-              </Link>
-            </div>
+            <nav aria-label={t`Sections`} className="grid grid-cols-2 gap-1 rounded-xl bg-muted/60 p-1">
+              {SECTIONS.map(({ to, label, Icon }) => {
+                const active = section === to
+                return (
+                  <Link
+                    key={to}
+                    to={to}
+                    params={{ lang }}
+                    aria-current={active ? 'page' : undefined}
+                    className={cn(
+                      'flex min-h-8 items-center justify-center gap-1.5 rounded-lg px-2 text-xs transition-colors',
+                      active ? 'bg-background font-semibold text-foreground shadow-xs' : 'font-medium text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    <Icon className={cn('size-3.5', active && 'text-primary')} aria-hidden="true" />
+                    {i18n._(label)}
+                  </Link>
+                )
+              })}
+            </nav>
             <Link
               to="/$lang/assistant"
               params={{ lang }}

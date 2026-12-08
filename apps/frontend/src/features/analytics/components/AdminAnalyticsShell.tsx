@@ -1,9 +1,10 @@
-import { Link, Outlet, createFileRoute, useNavigate } from '@tanstack/react-router'
-import { useQuery } from '@tanstack/react-query'
+import { Link, useNavigate, useParams } from '@tanstack/react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { BarChart3, ChevronDown, LogOut, MessageSquare, Monitor, Moon, ShieldCheck, SlidersHorizontal, Sun } from 'lucide-react'
+import { BarChart3, ChevronDown, LogOut, Monitor, Moon, ShieldCheck, SlidersHorizontal, Sun } from 'lucide-react'
 import { useTheme } from 'next-themes'
-import { sessionQuery, useSignOut } from '@/features/auth/hooks'
+import type { ReactNode } from 'react'
+import type { User } from '@/shared/api/contracts'
+import { useSignOut } from '@/features/auth/hooks'
 import { ProfileAvatar, useUserAvatar } from '@/features/assistant/components/ProfileSettings'
 import { Logo } from '@/shared/components/brand/Logo'
 import {
@@ -20,16 +21,10 @@ import {
   DropdownMenuTrigger,
 } from '@/shared/components/ui/dropdown-menu'
 
-export const Route = createFileRoute('/$lang/_app/analytics')({
-  component: AnalyticsLayout,
-})
-
-function AnalyticsLayout() {
+/** Admins have no conversations: on the analytics pages they keep a top bar back to the back office. */
+export function AdminAnalyticsShell({ user, children }: { user: User; children: ReactNode }) {
   const { t } = useLingui()
-  const { user: initialUser } = Route.useRouteContext()
-  const { data: sessionUser } = useQuery(sessionQuery)
-  const user = sessionUser ?? initialUser
-  const { lang } = Route.useParams()
+  const { lang } = useParams({ from: '/$lang' })
   const navigate = useNavigate()
   const signOut = useSignOut()
   const { theme, setTheme } = useTheme()
@@ -43,7 +38,7 @@ function AnalyticsLayout() {
         <div className="mx-auto flex min-h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex items-center gap-4 sm:gap-6">
             <Link
-              to={user.role === 'admin' ? '/$lang/admin/dashboard' : '/$lang/assistant'}
+              to="/$lang/admin/dashboard"
               params={{ lang }}
               aria-label={t`Accueil Genomica`}
               className="inline-flex items-center"
@@ -51,25 +46,14 @@ function AnalyticsLayout() {
               <Logo size={24} />
             </Link>
             <nav aria-label={t`Navigation principale`} className="flex items-center gap-1 rounded-xl bg-muted/60 p-1">
-              {user.role === 'admin' ? (
-                <Link
-                  to="/$lang/admin/dashboard"
-                  params={{ lang }}
-                  className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground sm:text-sm"
-                >
-                  <ShieldCheck className="size-3.5" aria-hidden="true" />
-                  <Trans>Administration</Trans>
-                </Link>
-              ) : (
-                <Link
-                  to="/$lang/assistant"
-                  params={{ lang }}
-                  className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground sm:text-sm"
-                >
-                  <MessageSquare className="size-3.5" aria-hidden="true" />
-                  <Trans>Assistant</Trans>
-                </Link>
-              )}
+              <Link
+                to="/$lang/admin/dashboard"
+                params={{ lang }}
+                className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground sm:text-sm"
+              >
+                <ShieldCheck className="size-3.5" aria-hidden="true" />
+                <Trans>Administration</Trans>
+              </Link>
               <Link
                 to="/$lang/analytics"
                 params={{ lang }}
@@ -137,9 +121,7 @@ function AnalyticsLayout() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
-        <Outlet />
-      </main>
+      {children}
     </div>
   )
 }

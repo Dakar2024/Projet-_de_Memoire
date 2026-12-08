@@ -7,7 +7,7 @@ import { Thread } from '@/features/assistant/components/Thread'
 import { useAskQuestion } from '@/features/assistant/hooks'
 import { AssistantFooter } from '@/features/assistant/components/AssistantFooter'
 
-export const Route = createFileRoute('/$lang/_app/assistant/')({
+export const Route = createFileRoute('/$lang/_app/_workspace/assistant/')({
   head: () => ({ meta: [{ title: 'Assistant · Genomica' }] }),
   component: NewConversation,
 })
@@ -38,7 +38,7 @@ function NewConversation() {
   if (!sent) {
     return (
       <main className="flex min-h-0 flex-1 flex-col items-center justify-center gap-6 overflow-y-auto px-4 py-8 sm:gap-8 sm:px-5 sm:py-10">
-        <EmptyState name={user.fullName} onPick={(question) => send(question, undefined)} />
+        <EmptyState name={user.fullName} />
         <div className="w-full max-w-[680px]">
           <Composer onSubmit={send} autoFocus />
         </div>

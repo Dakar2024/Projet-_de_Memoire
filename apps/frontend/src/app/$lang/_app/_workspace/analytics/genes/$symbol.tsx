@@ -15,13 +15,13 @@ import {
 import { GeneHeader } from '@/features/analytics/components/GeneHeader'
 import { ReviewStars } from '@/features/analytics/components/ReviewStars'
 import { analyticsGeneDetailQuery } from '@/features/analytics/hooks'
-import { DEFAULT_ARCHIVE, analyticsSearchSchema } from '@/features/analytics/schemas'
+import { analyticsSearchSchema } from '@/features/analytics/schemas'
 import { Button } from '@/shared/components/ui/button'
 
-export const Route = createFileRoute('/$lang/_app/analytics/genes/$symbol')({
+export const Route = createFileRoute('/$lang/_app/_workspace/analytics/genes/$symbol')({
   validateSearch: analyticsSearchSchema,
   loaderDeps: ({ search }) => ({
-    archive: search.archive ?? DEFAULT_ARCHIVE,
+    archive: search.archive,
   }),
   loader: async ({ context, params, deps }) => {
     await context.queryClient.ensureQueryData(analyticsGeneDetailQuery(params.symbol, deps.archive))
@@ -33,8 +33,7 @@ export const Route = createFileRoute('/$lang/_app/analytics/genes/$symbol')({
 function GeneDetailPage() {
   const { t, i18n } = useLingui()
   const { lang, symbol } = Route.useParams()
-  const { archive: rawArchive } = Route.useSearch()
-  const archive = rawArchive ?? DEFAULT_ARCHIVE
+  const { archive } = Route.useSearch()
 
   const query = useQuery(analyticsGeneDetailQuery(symbol, archive))
 
@@ -77,7 +76,7 @@ function GeneDetailPage() {
         title={<Trans>Répartition des variants par classe</Trans>}
         description={
           <Trans>
-            {i18n.number(totalVariants)} variants recensés dans ClinVar ({archive}) pour {gene.symbol}.
+            {i18n.number(totalVariants)} variants recensés dans ClinVar ({gene.archive}) pour {gene.symbol}.
           </Trans>
         }
       >

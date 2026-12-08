@@ -1,24 +1,17 @@
-import { Outlet, createFileRoute, useLocation } from '@tanstack/react-router'
 import { useLingui } from '@lingui/react/macro'
+import { useLocation } from '@tanstack/react-router'
 import { Menu, PanelLeftOpen } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { sessionQuery } from '@/features/auth/hooks'
-import { AppSidebar } from '@/features/assistant/components/AppSidebar'
-import { conversationsQuery } from '@/features/assistant/hooks'
+import { useEffect, useState, type ReactNode } from 'react'
+import type { User } from '@/shared/api/contracts'
 import { Logo } from '@/shared/components/brand/Logo'
+import { AppSidebar } from './AppSidebar'
 
-/** Assistant shell: conversation history on the left, the current thread on the right. */
-export const Route = createFileRoute('/$lang/_app/assistant')({
-  loader: ({ context }) => context.queryClient.ensureQueryData(conversationsQuery),
-  component: AssistantLayout,
-})
-
-function AssistantLayout() {
+/**
+ * Signed-in workspace: the sidebar (Assistant / Analytique tabs, conversations, account) stays in place and
+ * only the main area changes. Shared by both sections so switching tab keeps the sidebar state.
+ */
+export function WorkspaceShell({ user, children }: { user: User; children: ReactNode }) {
   const { t } = useLingui()
-  const { user: initialUser } = Route.useRouteContext()
-  const { data: sessionUser } = useQuery(sessionQuery)
-  const user = sessionUser ?? initialUser
   const [menuOpen, setMenuOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
   const pathname = useLocation({ select: (location) => location.pathname })
@@ -64,7 +57,7 @@ function AssistantLayout() {
             </span>
           </div>
         </div>
-        <Outlet />
+        {children}
       </div>
     </div>
   )
