@@ -242,6 +242,7 @@ services:
       - genomique-network
       - minio-backend
       - monitoring-network
+      - lake-app-ingress
     depends_on:
       minio-server:
         condition: service_healthy
@@ -282,6 +283,8 @@ services:
       MINIO_EXPORTER_PASSWORD: ${MINIO_EXPORTER_PASSWORD:?}
       MINIO_BACKUP_USER: ${MINIO_BACKUP_USER:?}
       MINIO_BACKUP_PASSWORD: ${MINIO_BACKUP_PASSWORD:?}
+      MINIO_APP_ANALYTICS_USER: ${MINIO_APP_ANALYTICS_USER:?}
+      MINIO_APP_ANALYTICS_PASSWORD: ${MINIO_APP_ANALYTICS_PASSWORD:?}
     entrypoint: ["/bin/sh", "/scripts/create-buckets.sh"]
     volumes:
       - ./docker/minio/create-buckets.sh:/scripts/create-buckets.sh:ro
@@ -957,6 +960,11 @@ networks:
     ipam:
       config:
         - subnet: 172.31.250.0/24
+  # API de l'application (pile genomica-apps) → proxy MinIO, pour lire gold/analytique avec son
+  # compte en lecture seule. Interne : l'API n'en tire aucun accès sortant.
+  lake-app-ingress:
+    driver: bridge
+    internal: true
   # Publication du port de la passerelle (un réseau interne ne publie aucun port).
   rag-api-ingress:
     driver: bridge

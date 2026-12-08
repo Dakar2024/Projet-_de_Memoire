@@ -98,3 +98,34 @@ echo "compte de service ${MINIO_EXPORTER_USER} pret (politique monitoring-lake-r
 mc admin user add local "$MINIO_BACKUP_USER" "$MINIO_BACKUP_PASSWORD"
 mc admin policy attach local monitoring-lake-read --user "$MINIO_BACKUP_USER" || true
 echo "compte de service ${MINIO_BACKUP_USER} pret (politique monitoring-lake-read)"
+
+# API de l'application : lecture de gold/analytique et de rien d'autre ; le listage est borné au même
+# préfixe, car delta-rs liste le journal _delta_log de chaque table.
+cat > /tmp/app-gold-analytique-read.json <<'POLICY'
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["s3:GetObject"],
+      "Resource": ["arn:aws:s3:::gold/analytique/*"]
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["s3:ListBucket"],
+      "Resource": ["arn:aws:s3:::gold"],
+      "Condition": {"StringLike": {"s3:prefix": ["analytique/*"]}}
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["s3:GetBucketLocation"],
+      "Resource": ["arn:aws:s3:::gold"]
+    }
+  ]
+}
+POLICY
+
+mc admin policy create local app-gold-analytique-read /tmp/app-gold-analytique-read.json || true
+mc admin user add local "$MINIO_APP_ANALYTICS_USER" "$MINIO_APP_ANALYTICS_PASSWORD"
+mc admin policy attach local app-gold-analytique-read --user "$MINIO_APP_ANALYTICS_USER" || true
+echo "compte de service ${MINIO_APP_ANALYTICS_USER} pret (politique app-gold-analytique-read)"
