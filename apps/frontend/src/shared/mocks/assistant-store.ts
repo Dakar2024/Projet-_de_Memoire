@@ -40,6 +40,7 @@ function source(
 ): AnswerSource {
   return {
     rank,
+    docId: `clinvar:${variationId}`,
     gene,
     variant,
     protein,

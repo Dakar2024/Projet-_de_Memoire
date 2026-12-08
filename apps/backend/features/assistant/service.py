@@ -298,6 +298,7 @@ class AssistantService:
             sources=[
                 SourceResponse(
                     rank=s.rank,
+                    doc_id=s.doc_id,
                     gene=s.gene,
                     variant=s.variant,
                     protein=s.protein,

@@ -100,7 +100,7 @@ msgid "{0}–{1} sur {2}"
 msgstr "{0}–{1} sur {2}"
 
 #. placeholder {0}: source.stars
-#: src/features/assistant/components/ConversationReport.tsx:157
+#: src/features/assistant/components/ConversationReport.tsx:160
 msgid "{0}/4 étoiles"
 msgstr "{0}/4 étoiles"
 
@@ -375,7 +375,7 @@ msgid "Archive"
 msgstr "Archive"
 
 #. placeholder {0}: source.archive
-#: src/features/assistant/components/ConversationReport.tsx:158
+#: src/features/assistant/components/ConversationReport.tsx:161
 msgid "archive {0}"
 msgstr "archive {0}"
 
@@ -539,7 +539,7 @@ msgid "Autres (e-mail non confirmé, refusés)"
 msgstr "Autres (e-mail non confirmé, refusés)"
 
 #. placeholder {0}: source.previousSignificanceFr
-#: src/features/assistant/components/ConversationReport.tsx:153
+#: src/features/assistant/components/ConversationReport.tsx:156
 msgid "avant : {0}"
 msgstr "avant : {0}"
 
@@ -1285,6 +1285,19 @@ msgstr "Fermer le menu"
 msgid "Fiabilité"
 msgstr "Fiabilité"
 
+#: src/features/assistant/components/ConversationReport.tsx:150
+#: src/features/assistant/components/SourceCard.tsx:82
+msgid "fiche du gène"
+msgstr "fiche du gène"
+
+#: src/features/assistant/components/ConversationReport.tsx:151
+msgid "fiche maladie"
+msgstr "fiche maladie"
+
+#: src/features/assistant/components/SourceCard.tsx:85
+msgid "Fiche maladie"
+msgstr "Fiche maladie"
+
 #: src/features/assistant/components/ConversationReport.tsx:77
 #: src/features/assistant/components/ConversationReport.tsx:129
 msgid "Fiches ClinVar citées"
@@ -1981,9 +1994,13 @@ msgid "Ouvrir la barre latérale"
 msgstr "Ouvrir la barre latérale"
 
 #. placeholder {0}: source.clinvarVariationId ?? ''
-#: src/features/assistant/components/SourceCard.tsx:93
+#: src/features/assistant/components/SourceCard.tsx:120
 msgid "Ouvrir la fiche ClinVar {0} dans un nouvel onglet"
 msgstr "Ouvrir la fiche ClinVar {0} dans un nouvel onglet"
+
+#: src/features/assistant/components/SourceCard.tsx:96
+msgid "Ouvrir la fiche MedGen dans un nouvel onglet"
+msgstr "Ouvrir la fiche MedGen dans un nouvel onglet"
 
 #: src/app/$lang/admin.tsx:82
 #: src/features/landing/components/SiteHeader.tsx:67
@@ -1991,7 +2008,7 @@ msgid "Ouvrir le menu"
 msgstr "Ouvrir le menu"
 
 #. placeholder {0}: accession ?? ''
-#: src/features/assistant/components/SourceCard.tsx:81
+#: src/features/assistant/components/SourceCard.tsx:108
 msgid "Ouvrir le transcrit RefSeq {0} dans un nouvel onglet"
 msgstr "Ouvrir le transcrit RefSeq {0} dans un nouvel onglet"
 

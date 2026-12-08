@@ -28,3 +28,19 @@ export function refseqLink(url: string | null): string | null {
 export function refseqAccession(url: string): string | null {
   return ncbiRecord(url, REFSEQ_RECORD_PATH)?.pathname.match(REFSEQ_RECORD_PATH)?.[1] ?? null
 }
+
+/** What a cited document is, read from its id: a ClinVar variant, an NCBI Gene summary or a MedGen condition. */
+export type SourceKind = 'variant' | 'gene' | 'disease'
+
+const MEDGEN_DOC_ID = /^medgen:(CN?\d+)$/
+
+export function sourceKind(docId: string): SourceKind {
+  if (docId.startsWith('gene:')) return 'gene'
+  return MEDGEN_DOC_ID.test(docId) ? 'disease' : 'variant'
+}
+
+/** Link to the MedGen record of a condition document (`/medgen/<CUI>`), else null. */
+export function medgenLink(docId: string): string | null {
+  const cui = docId.match(MEDGEN_DOC_ID)?.[1]
+  return cui ? `${NCBI_ORIGIN}/medgen/${cui}` : null
+}

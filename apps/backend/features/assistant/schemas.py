@@ -24,6 +24,7 @@ class AskQuestionRequest(CamelModel):
 
 class SourceResponse(CamelModel):
     rank:                     int
+    doc_id:                   str
     gene:                     str | None
     variant:                  str | None
     protein:                  str | None

@@ -20,6 +20,7 @@ export const CSV_COLUMNS = [
   'asked_at',
   'answer_status',
   'source_rank',
+  'source_doc_id',
   'gene',
   'variant',
   'protein',
@@ -49,6 +50,7 @@ export function sourceRows(conversation: Conversation): CsvRow[] {
     return sources.map((source) => ({
       ...base,
       source_rank: source?.rank ?? null,
+      source_doc_id: source?.docId ?? null,
       gene: source?.gene ?? null,
       variant: source?.variant ?? null,
       protein: source?.protein ?? null,

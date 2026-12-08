@@ -5,7 +5,7 @@ import { ArrowLeft, FileDown, Printer } from 'lucide-react'
 import type { AnswerSource, AnswerStatus, Conversation } from '@/shared/api/contracts'
 import { Button } from '@/shared/components/ui/button'
 import { Link, useParams } from '@tanstack/react-router'
-import { clinvarLink, refseqAccession, refseqLink } from '../links'
+import { clinvarLink, medgenLink, refseqAccession, refseqLink, sourceKind } from '../links'
 import { exchanges, reportFileName, sourceRows, toCsv } from '../report'
 import { AssistantMessageText } from './AnswerBlock'
 
@@ -140,12 +140,15 @@ function SourceTable({ sources }: { sources: AnswerSource[] }) {
         {sources.map((source) => {
           const clinvar = clinvarLink(source.clinvarUrl)
           const refseq = refseqLink(source.refseqUrl)
+          const medgen = medgenLink(source.docId)
           return (
             <tr key={source.rank} className="break-inside-avoid border-b border-neutral-200 align-top">
               <td className="py-1.5 pr-2 tabular-nums">{source.rank}</td>
               <td className="py-1.5 pr-2 font-mono text-[11px]">
                 <span className="font-semibold">{source.gene}</span> {source.variant}
                 {source.protein && <span className="block text-neutral-500">{source.protein}</span>}
+                {sourceKind(source.docId) === 'gene' && <span className="block text-neutral-500"><Trans>fiche du gène</Trans></span>}
+                {medgen && <span className="block text-neutral-500"><Trans>fiche maladie</Trans></span>}
               </td>
               <td className="py-1.5 pr-2">
                 {source.significanceFr ?? source.significance ?? '—'}
@@ -168,7 +171,12 @@ function SourceTable({ sources }: { sources: AnswerSource[] }) {
                     RefSeq {refseqAccession(refseq)} — {refseq}
                   </a>
                 )}
-                {!clinvar && !refseq && '—'}
+                {medgen && (
+                  <a href={medgen} className="block break-all text-teal-800 underline">
+                    MedGen {source.docId.slice('medgen:'.length)} — {medgen}
+                  </a>
+                )}
+                {!clinvar && !refseq && !medgen && '—'}
               </td>
             </tr>
           )

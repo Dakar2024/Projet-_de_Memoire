@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clinvarLink, refseqAccession, refseqLink } from './links'
+import { clinvarLink, medgenLink, refseqAccession, refseqLink, sourceKind } from './links'
 
 describe('clinvarLink', () => {
   it('keeps the page of one ClinVar variant', () => {
@@ -35,5 +35,26 @@ describe('refseqAccession', () => {
     expect(refseqAccession('https://www.ncbi.nlm.nih.gov/nuccore/NM_007294.4')).toBe('NM_007294.4')
     expect(refseqAccession('https://www.ncbi.nlm.nih.gov/nuccore/NM_000518.5/')).toBe('NM_000518.5')
     expect(refseqAccession('https://www.ncbi.nlm.nih.gov/nuccore/')).toBeNull()
+  })
+})
+
+describe('sourceKind', () => {
+  it('tells a ClinVar variant from an NCBI Gene summary and a MedGen condition', () => {
+    expect(sourceKind('clinvar:17677')).toBe('variant')
+    expect(sourceKind('gene:HBB')).toBe('gene')
+    expect(sourceKind('medgen:C0002895')).toBe('disease')
+    expect(sourceKind('medgen:CN169374')).toBe('disease')
+  })
+})
+
+describe('medgenLink', () => {
+  it('links a condition document to its MedGen record', () => {
+    expect(medgenLink('medgen:C0002895')).toBe('https://www.ncbi.nlm.nih.gov/medgen/C0002895')
+  })
+
+  it('gives no link for any other document or a malformed id', () => {
+    expect(medgenLink('clinvar:17677')).toBeNull()
+    expect(medgenLink('medgen:C0002895/../x')).toBeNull()
+    expect(medgenLink('medgen:')).toBeNull()
   })
 })

@@ -248,6 +248,8 @@ export type ScopeReason = 'counting' | 'acmg' | 'frequency' | 'clinical_advice' 
 /** Frozen copy of a cited ClinVar record, in citation order (`message_sources`). */
 export type AnswerSource = {
   rank: number
+  /** Cited document: `clinvar:<AlleleID>`, `gene:<symbol>` or `medgen:<CUI>`. */
+  docId: string
   gene: string | null
   variant: string | null
   protein: string | null

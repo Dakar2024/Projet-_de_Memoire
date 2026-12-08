@@ -4,6 +4,7 @@ import { csvCell, exchanges, reportFileName, sourceRows, toCsv } from './report'
 
 const source = (rank: number, gene: string): AnswerSource => ({
   rank,
+  docId: 'clinvar:32700',
   gene,
   variant: 'NM_007294.4:c.68_69del',
   protein: null,
@@ -56,8 +57,8 @@ describe('sourceRows', () => {
   it('writes one row per source and one row for a question without answer', () => {
     const rows = sourceRows(conversation)
     expect(rows).toHaveLength(3)
-    expect(rows[1]).toMatchObject({ question_number: 1, source_rank: 2, clinvar_variation_id: '17662' })
-    expect(rows[2]).toMatchObject({ question_number: 2, answer_status: 'no_answer', source_rank: null })
+    expect(rows[1]).toMatchObject({ question_number: 1, source_rank: 2, source_doc_id: 'clinvar:32700', clinvar_variation_id: '17662' })
+    expect(rows[2]).toMatchObject({ question_number: 2, answer_status: 'no_answer', source_rank: null, source_doc_id: null })
   })
 })
 
