@@ -4,6 +4,7 @@ from __future__ import annotations
 import polars as pl
 
 from ingestion.storage import layer_uri, storage_options
+from transformations.gold_disease import disease_dimension
 from transformations.silver_io import read_silver
 
 # Étoiles ClinVar par statut de revue ; « - » (aucun statut) absent exprès, donc nul.
@@ -113,33 +114,7 @@ def build_dimensions(
     month: str,
 ) -> dict[str, pl.DataFrame]:
     """Construit les dimensions du modèle en étoile."""
-    inheritance_by_cui = (
-        inheritance.group_by("cui", "panel")
-        # `drop_nulls()` : un mode nul laisserait une chaîne vide dans la liste.
-        .agg(
-            pl.col("mode_inheritance").drop_nulls().sort().str.join("; ")
-            .alias("modes_inheritance")
-        )
-    )
-    # Une ligne par CUI : le premier libellé non nul par ordre alphabétique, et les identifiants
-    # réunis entre les seules lignes de ce libellé (jamais ceux d'une autre maladie). Agréger plutôt
-    # que garder une ligne : entre lignes de même nom, le choix dépendait de l'ordre (défaut D-E3b-1).
-    retained_name = pl.col("disease_name").min().over("medgen_cui", "panel")
-    dim_disease = (
-        variant_disease.filter(pl.col("medgen_cui").is_not_null())
-        .filter(pl.col("disease_name").eq_missing(retained_name))
-        .group_by("medgen_cui", "panel")
-        .agg(
-            pl.col("disease_name").first(),
-            *[pl.col(column).drop_nulls().min() for column in ("omim_id", "orpha_id", "mondo_id")],
-        )
-        .select("medgen_cui", "disease_name", "omim_id", "orpha_id", "mondo_id", "panel")
-        .sort("medgen_cui", "panel")
-        .join(inheritance_by_cui, left_on=["medgen_cui", "panel"], right_on=["cui", "panel"],
-              how="left")
-        .join(concepts.select("cui", "clinical_summary", "panel"),
-              left_on=["medgen_cui", "panel"], right_on=["cui", "panel"], how="left")
-    )
+    dim_disease = disease_dimension(variant_disease, inheritance, concepts)
     # Mois courant et tous les mois de l'historique de reclassification.
     reclassification_months = (
         fact_reclassification["changed_on"].str.slice(0, 7).unique().to_list()

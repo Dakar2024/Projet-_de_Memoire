@@ -1,7 +1,9 @@
-"""Passage silver → gold/rag : un document textuel anglais par variant et par gène."""
+"""Passage silver → gold/rag : un document textuel anglais par variant, par gène et par maladie MedGen."""
 from __future__ import annotations
 
 import hashlib
+import re
+from collections import Counter
 
 import polars as pl
 from deltalake import DeltaTable
@@ -9,11 +11,32 @@ from deltalake import DeltaTable
 from ingestion.config import PANEL_GENES
 from ingestion.storage import layer_uri, storage_options
 from transformations.bronze_to_silver import CLINVAR_DATE_FORMAT
+from transformations.gold_disease import disease_dimension
 from transformations.silver_io import read_silver
 
 # Plafonds de listes : le modèle d'embedding tronque silencieusement au-delà de 512 tokens.
 MAX_DISEASES = 5
 MAX_PHENOTYPES = 10
+# Une fiche maladie porte l'identifiant HP: de chaque phénotype ; 15 garde le texte sous 512 tokens (mesuré le 08/12/2026).
+MAX_DISEASE_PHENOTYPES = 15
+
+# Pourcentage représentatif (milieu de plage) des termes de fréquence HPO ; Excluded (0 %) = signe absent.
+# Source : Köhler et al., Nucleic Acids Research 47(D1), 2019, D1018 (tableau des fréquences).
+HPO_FREQUENCY_PERCENT = {
+    "HP:0040280": 100.0,  # Obligate
+    "HP:0040281": 89.5,   # Very frequent, 80-99 %
+    "HP:0040282": 54.5,   # Frequent, 30-79 %
+    "HP:0040283": 17.0,   # Occasional, 5-29 %
+    "HP:0040284": 2.5,    # Very rare, 1-4 %
+    "HP:0040285": 0.0,    # Excluded
+}
+_FRACTION = re.compile(r"^(\d+)/(\d+)$")
+_PERCENT = re.compile(r"^(\d+(?:\.\d+)?)%$")
+# Les termes de mode de transmission (sous-ontologie HP:0000005) ne sont pas des signes cliniques.
+_INHERITANCE_TERM = re.compile(r"\binheritance$", re.IGNORECASE)
+
+# Phénotype annoté : (nom HPO, fréquence en %, ou None si HPO ne la donne pas).
+Phenotype = tuple[str, float | None]
 
 # Garde chaque document sous les 2 000 caractères du contrôle qualité Gold.
 MAX_SUMMARY_CHARS = 800
@@ -145,6 +168,33 @@ def render_gene_document(gene: dict, diseases: list[str], phenotypes: list[str])
     return "\n".join(lines)
 
 
+def _by_variant_count(names: set[str], counts: Counter[str]) -> list[str]:
+    """Trie par nombre de variants décroissant, puis par nom : ordre stable, donc `chunk_id` stable."""
+    return sorted(names, key=lambda name: (-counts[name], name))
+
+
+def render_disease_document(disease: dict, genes: list[str], phenotypes: list[tuple[str, str]]) -> str:
+    """Rend le texte anglais d'une fiche maladie MedGen (fonction pure), sans aucun décompte ni classification de variant."""
+    identifiers = [f"MedGen {disease['medgen_cui']}"]
+    if disease.get("omim_id"):
+        identifiers.append(f"OMIM {disease['omim_id']}")
+    if disease.get("orpha_id"):
+        identifiers.append(f"Orphanet {disease['orpha_id']}")
+    if disease.get("mondo_id"):
+        identifiers.append(disease["mondo_id"])
+    lines = [f"Condition {disease['disease_name']} ({'; '.join(identifiers)})."]
+    if disease.get("modes_inheritance"):
+        lines.append(f"Inheritance: {disease['modes_inheritance']}.")
+    if disease.get("clinical_summary"):
+        lines.append(_truncate_summary(disease["clinical_summary"]))
+    if genes:
+        lines.append(f"Panel genes with ClinVar variants for this condition: {'; '.join(genes)}.")
+    if phenotypes:
+        rendered = [f"{name} ({hpo_id})" for hpo_id, name in phenotypes]
+        lines.append(f"Related phenotypes (HPO): {format_list(rendered, MAX_DISEASE_PHENOTYPES)}.")
+    return "\n".join(lines)
+
+
 def documents_uri(lake_uri: str | None = None) -> str:
     """Renvoie l'URI de la table `gold/rag/documents`."""
     return f"{layer_uri('gold', lake_uri=lake_uri)}/rag/documents"
@@ -174,13 +224,52 @@ def _previous_significance(variants: pl.DataFrame) -> dict[str, tuple[str, str]]
     }
 
 
-def _phenotypes_by_disease(hpo_gene_phenotype: pl.DataFrame) -> dict[tuple[str, str], list[str]]:
-    """Associe (gène, `OMIM:`/`ORPHA:` maladie) aux noms de phénotypes, triés par identifiant HPO."""
-    mapping: dict[tuple[str, str], list[str]] = {}
-    for row in hpo_gene_phenotype.sort("hpo_id").iter_rows(named=True):
-        key = (row["gene_symbol"], row["disease_id"])
-        mapping.setdefault(key, []).append(row["hpo_name"])
+def hpo_frequency_percent(frequency: str | None) -> float | None:
+    """Convertit une fréquence HPO (terme HP:00402xx, « n/m » ou « x% ») en pourcentage ; None si inconnue."""
+    if frequency in HPO_FREQUENCY_PERCENT:
+        return HPO_FREQUENCY_PERCENT[frequency]
+    fraction = _FRACTION.match(frequency or "")
+    if fraction and int(fraction.group(2)) > 0:
+        return 100 * int(fraction.group(1)) / int(fraction.group(2))
+    percent = _PERCENT.match(frequency or "")
+    return float(percent.group(1)) if percent else None
+
+
+def _rank(percent: float | None) -> float:
+    """Clé de tri d'une fréquence : inconnue en dernier."""
+    return -1.0 if percent is None else percent
+
+
+def _merge_phenotypes(target: dict[str, Phenotype], source: dict[str, Phenotype]) -> None:
+    """Ajoute les phénotypes de `source` à `target`, en gardant pour chacun sa fréquence la plus haute."""
+    for hpo_id, (name, percent) in source.items():
+        known = target.get(hpo_id)
+        if known is None or _rank(percent) > _rank(known[1]):
+            target[hpo_id] = (name, percent)
+
+
+def _by_frequency(phenotypes: dict[str, Phenotype]) -> list[tuple[str, str]]:
+    """Renvoie les (identifiant HPO, nom) du plus fréquent au moins fréquent ; à égalité, par identifiant."""
+    ranked = sorted(phenotypes.items(), key=lambda item: (-_rank(item[1][1]), item[0]))
+    return [(hpo_id, name) for hpo_id, (name, _) in ranked]
+
+
+def _phenotype_annotations(hpo_gene_phenotype: pl.DataFrame) -> dict[tuple[str, str], dict[str, Phenotype]]:
+    """(gène, maladie `OMIM:`/`ORPHA:`) → phénotypes annotés, sans signe exclu ni terme de mode de transmission."""
+    mapping: dict[tuple[str, str], dict[str, Phenotype]] = {}
+    for row in hpo_gene_phenotype.iter_rows(named=True):
+        percent = hpo_frequency_percent(row["frequency"])
+        # Fréquence nulle : HPO déclare le signe absent ; le citer comme associé serait faux.
+        if percent == 0 or _INHERITANCE_TERM.search(row["hpo_name"]):
+            continue
+        entries = mapping.setdefault((row["gene_symbol"], row["disease_id"]), {})
+        _merge_phenotypes(entries, {row["hpo_id"]: (row["hpo_name"], percent)})
     return mapping
+
+
+def _hpo_disease_ids(disease: dict) -> list[str]:
+    """Identifiants sous lesquels HPO annote la maladie : `OMIM:` et `ORPHA:`, jamais le CUI MedGen."""
+    return [f"{prefix}{disease[key]}" for prefix, key in (("OMIM:", "omim_id"), ("ORPHA:", "orpha_id")) if disease[key]]
 
 
 def build_documents(logical_date: str, panel: str, lake_uri: str | None = None) -> pl.DataFrame:
@@ -192,6 +281,7 @@ def build_documents(logical_date: str, panel: str, lake_uri: str | None = None) 
     genes_table = read_silver("ncbi_gene", panel, lake_uri)
     gene_phenotype = read_silver("hpo_gene_phenotype", panel, lake_uri)
     refseq = read_silver("refseq_transcript", panel, lake_uri)
+    concepts = read_silver("medgen_concept", panel, lake_uri)
 
     history = _previous_significance(variants)
     # Date réécrite comme ClinVar l'écrit (`Jul 14, 2026`) : le texte, donc le hash, ne change pas avec
@@ -208,7 +298,7 @@ def build_documents(logical_date: str, panel: str, lake_uri: str | None = None) 
         .filter(pl.col("mode_inheritance") != "")
         .iter_rows()
     )
-    phenotypes_of = _phenotypes_by_disease(gene_phenotype)
+    annotations = _phenotype_annotations(gene_phenotype)
     # Une accession peut figurer sous deux gènes du panel : sa version courante est la plus haute.
     current_refseq = dict(refseq.group_by("accession").agg(pl.col("version").max()).iter_rows())
 
@@ -226,16 +316,22 @@ def build_documents(logical_date: str, panel: str, lake_uri: str | None = None) 
 
     source_version = logical_date[:7]
     rows = []
+    # Comptés sur les variants courants : la fiche gène cite d'abord ce qui est le plus documenté.
+    disease_counts: dict[str, Counter[str]] = {}
+    phenotype_counts: dict[str, Counter[str]] = {}
     for variant in current.iter_rows(named=True):
         allele = variant["alleleid"]
         gene_symbol = gene_of.get(allele, variant["genesymbol"])
         diseases = diseases_of.get(allele, [])
-        phenotypes: list[str] = []
+        annotated: dict[str, Phenotype] = {}
         for disease in diseases:
-            for prefix, key in (("OMIM:", "omim_id"), ("ORPHA:", "orpha_id")):
-                if disease[key]:
-                    phenotypes += phenotypes_of.get((gene_symbol, f"{prefix}{disease[key]}"), [])
-        phenotypes = sorted(dict.fromkeys(phenotypes))
+            for disease_id in _hpo_disease_ids(disease):
+                _merge_phenotypes(annotated, annotations.get((gene_symbol, disease_id), {}))
+        phenotypes = [name for _, name in _by_frequency(annotated)]
+        disease_counts.setdefault(gene_symbol, Counter()).update(
+            {disease["disease_name"] for disease in diseases if disease["disease_name"]}
+        )
+        phenotype_counts.setdefault(gene_symbol, Counter()).update(phenotypes)
         accession, cited_version = variant["refseq_accession"], variant["refseq_version"]
         current_version = current_refseq.get(accession)
         text = render_variant_document(
@@ -256,17 +352,14 @@ def build_documents(logical_date: str, panel: str, lake_uri: str | None = None) 
     gene_rows = {row["gene_symbol"]: row for row in genes_table.iter_rows(named=True)}
     for gene_symbol in PANEL_GENES[panel]:
         gene = gene_rows.get(gene_symbol, {"gene_symbol": gene_symbol})
-        gene_diseases = sorted({
-            disease["disease_name"]
-            for allele, diseases in diseases_of.items()
-            for disease in diseases
-            if gene_of.get(allele) == gene_symbol and disease["disease_name"]
-        })
-        gene_phenotypes = sorted({
-            name
-            for (symbol, _), names in phenotypes_of.items() if symbol == gene_symbol
-            for name in names
-        })
+        diseases_counted = disease_counts.get(gene_symbol, Counter())
+        gene_diseases = _by_variant_count(set(diseases_counted), diseases_counted)
+        # Tous les phénotypes HPO du gène, même ceux qu'aucun variant ne porte : ils passent en dernier.
+        gene_phenotypes = _by_variant_count(
+            {name for (symbol, _), entries in annotations.items() if symbol == gene_symbol
+             for name, _ in entries.values()},
+            phenotype_counts.get(gene_symbol, Counter()),
+        )
         text = render_gene_document({**gene, "gene_symbol": gene_symbol}, gene_diseases, gene_phenotypes)
         rows.append({
             "doc_id": f"gene:{gene_symbol}", "chunk_id": chunk_id(text), "doc_type": "gene",
@@ -276,7 +369,42 @@ def build_documents(logical_date: str, panel: str, lake_uri: str | None = None) 
             "source_version": source_version, "collected_at": logical_date, "panel": panel,
         })
 
+    rows += _disease_rows(
+        disease_dimension(variant_disease, inheritance, concepts), variant_disease, gene_of, annotations,
+        source_version, logical_date, panel,
+    )
     return pl.DataFrame(rows, schema=_DOCUMENT_SCHEMA)
+
+
+def _disease_rows(
+    diseases: pl.DataFrame, variant_disease: pl.DataFrame, gene_of: dict[str, str],
+    annotations: dict[tuple[str, str], dict[str, Phenotype]], source_version: str, logical_date: str, panel: str,
+) -> list[dict]:
+    """Une fiche par CUI MedGen du panel : gènes classés par nombre de variants, phénotypes HPO de la maladie."""
+    variant_counts: dict[str, Counter[str]] = {}
+    for allele, cui in variant_disease.select("alleleid", "medgen_cui").unique().iter_rows():
+        if cui is not None and allele in gene_of:
+            variant_counts.setdefault(cui, Counter())[gene_of[allele]] += 1
+    # Une maladie rassemble les annotations HPO de tous les gènes du panel.
+    phenotypes_of: dict[str, dict[str, Phenotype]] = {}
+    for (_, disease_id), entries in annotations.items():
+        _merge_phenotypes(phenotypes_of.setdefault(disease_id, {}), entries)
+
+    rows = []
+    for disease in diseases.iter_rows(named=True):
+        counts = variant_counts.get(disease["medgen_cui"], Counter())
+        phenotypes: dict[str, Phenotype] = {}
+        for disease_id in _hpo_disease_ids(disease):
+            _merge_phenotypes(phenotypes, phenotypes_of.get(disease_id, {}))
+        text = render_disease_document(disease, _by_variant_count(set(counts), counts), _by_frequency(phenotypes))
+        rows.append({
+            "doc_id": f"medgen:{disease['medgen_cui']}", "chunk_id": chunk_id(text), "doc_type": "disease",
+            "text": text, "gene_symbol": None, "clinical_significance": None,
+            "review_status": None, "rs_dbsnp": None, "hgvs_c": None, "hgvs_p": None,
+            "clinvar_variation_id": None, "clinvar_url": None, "refseq_url": None,
+            "source_version": source_version, "collected_at": logical_date, "panel": panel,
+        })
+    return rows
 
 
 # Schéma explicite : une colonne entièrement nulle serait typée `Null` et ferait échouer le MERGE.

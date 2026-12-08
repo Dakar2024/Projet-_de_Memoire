@@ -6,6 +6,7 @@ import pytest
 from ingestion.config import BREAST_CANCER_GENES
 from transformations.bronze_to_silver import _write_silver_snapshot
 from transformations.silver_to_gold_rag import (
+    MAX_DISEASE_PHENOTYPES,
     MAX_PHENOTYPES,
     MAX_SUMMARY_CHARS,
     _previous_significance,
@@ -13,8 +14,10 @@ from transformations.silver_to_gold_rag import (
     chunk_id,
     documents_uri,
     format_list,
+    hpo_frequency_percent,
     refseq_line,
     refseq_url,
+    render_disease_document,
     render_gene_document,
     render_variant_document,
     silver_to_gold_rag,
@@ -539,3 +542,119 @@ def test_build_documents_ignores_a_null_inheritance_mode(tmp_path):
     text = docs.filter(pl.col("doc_id") == "clinvar:1")["text"].item()
     assert "Hereditary cancer (OMIM 604370, inheritance: Autosomal dominant)" in text
 
+
+
+def test_build_documents_lists_a_gene_conditions_by_number_of_variants(tmp_path):
+    """La spec veut les maladies « les plus fréquentes » du gène ; l'ordre alphabétique plaçait
+    HBB « - ; 6 conditions… » en tête et coupait la drépanocytose (08/12/2026)."""
+    lake = _seed_silver(f"file://{tmp_path}/lake", extra_variant=True)
+    _write_silver_snapshot(
+        pl.DataFrame(
+            [{"alleleid": allele, "disease_name": name, "medgen_cui": cui, "omim_id": None,
+              "orpha_id": None, "mondo_id": None, "panel": "brca"}
+             for allele, name, cui in [("1", "Alpha syndrome", "C9"), ("1", "Zeta cancer", "C1"),
+                                       ("2", "Zeta cancer", "C1")]],
+            schema_overrides={"omim_id": pl.Utf8, "orpha_id": pl.Utf8, "mondo_id": pl.Utf8}),
+        f"{lake}/silver/clinvar_variant_disease", "brca")
+
+    docs = build_documents("2026-09-01", "brca", lake_uri=lake)
+
+    gene_text = docs.filter(pl.col("doc_id") == f"gene:{BREAST_CANCER_GENES[0]}")["text"].item()
+    assert "Associated conditions: Zeta cancer; Alpha syndrome." in gene_text
+
+
+SICKLE_CELL = {
+    "medgen_cui": "C0002895", "disease_name": "Sickle cell anemia", "omim_id": "603903",
+    "orpha_id": "232", "mondo_id": "MONDO:0011382", "modes_inheritance": "Autosomal recessive inheritance",
+    "clinical_summary": "Sickle cell disease is a hemoglobinopathy.",
+}
+
+
+def test_render_disease_document_carries_every_source_identifier():
+    text = render_disease_document(SICKLE_CELL, ["HBB"], [("HP:0001903", "Anemia"), ("HP:0001744", "Splenomegaly")])
+
+    assert text.splitlines() == [
+        "Condition Sickle cell anemia (MedGen C0002895; OMIM 603903; Orphanet 232; MONDO:0011382).",
+        "Inheritance: Autosomal recessive inheritance.",
+        "Sickle cell disease is a hemoglobinopathy.",
+        "Panel genes with ClinVar variants for this condition: HBB.",
+        "Related phenotypes (HPO): Anemia (HP:0001903); Splenomegaly (HP:0001744).",
+    ]
+
+
+def test_render_disease_document_omits_sections_that_have_no_content():
+    bare = {"medgen_cui": "C9", "disease_name": "Rare condition"}
+
+    assert render_disease_document(bare, ["HBB"], []) == (
+        "Condition Rare condition (MedGen C9).\n"
+        "Panel genes with ClinVar variants for this condition: HBB."
+    )
+
+
+def test_render_disease_document_never_states_a_variant_count_or_classification():
+    """Compter ou classer revient à l'Analytique : les contrôles n'acceptent une signification
+    clinique que depuis une fiche de variant."""
+    text = render_disease_document(SICKLE_CELL, ["HBB"], [])
+
+    assert "athogenic" not in text and "enign" not in text and "variants:" not in text
+
+
+def test_render_disease_document_caps_the_phenotypes():
+    phenotypes = [(f"HP:{i:07d}", f"Sign {i}") for i in range(MAX_DISEASE_PHENOTYPES + 3)]
+
+    text = render_disease_document(SICKLE_CELL, ["HBB"], phenotypes)
+
+    assert text.endswith("; and 3 more.")
+
+
+def test_build_documents_writes_one_disease_document_per_medgen_concept(tmp_path):
+    lake = _seed_silver(f"file://{tmp_path}/lake")
+
+    docs = build_documents("2026-09-01", "brca", lake_uri=lake)
+
+    disease = docs.filter(pl.col("doc_type") == "disease").row(0, named=True)
+    assert docs.filter(pl.col("doc_type") == "disease").height == 1
+    assert disease["doc_id"] == "medgen:C1"
+    assert disease["gene_symbol"] is None and disease["clinvar_url"] is None
+    assert disease["text"].splitlines() == [
+        "Condition Hereditary cancer (MedGen C1; OMIM 604370).",
+        "Inheritance: Autosomal dominant.",
+        "A hereditary cancer predisposition syndrome.",
+        f"Panel genes with ClinVar variants for this condition: {BREAST_CANCER_GENES[0]}.",
+        "Related phenotypes (HPO): Breast carcinoma (HP:0003002).",
+    ]
+
+
+@pytest.mark.parametrize(("frequency", "expected"), [
+    ("HP:0040281", 89.5), ("HP:0040285", 0.0), ("3/4", 75.0), ("0/5", 0.0), ("12%", 12.0),
+    ("-", None), (None, None), ("1/0", None),
+])
+def test_hpo_frequency_percent_reads_every_hpo_notation(frequency, expected):
+    assert hpo_frequency_percent(frequency) == expected
+
+
+def test_build_documents_ranks_phenotypes_by_frequency_and_drops_excluded_and_inheritance_terms(tmp_path):
+    """Un signe « Excluded » est absent de la maladie ; un mode de transmission n'est pas un signe."""
+    lake = _seed_silver(f"file://{tmp_path}/lake")
+    gene = BREAST_CANCER_GENES[0]
+    _write_silver_snapshot(
+        pl.DataFrame([
+            {"gene_symbol": gene, "hpo_id": hpo_id, "hpo_name": name, "disease_id": "OMIM:604370",
+             "frequency": frequency, "ncbi_gene_id": "672", "panel": "brca"}
+            for hpo_id, name, frequency in [
+                ("HP:0000006", "Autosomal dominant inheritance", "-"),
+                ("HP:0000100", "Rare sign", "HP:0040284"),
+                ("HP:0000200", "Unknown frequency sign", "-"),
+                ("HP:0000300", "Absent sign", "HP:0040285"),
+                ("HP:0000400", "Frequent sign", "HP:0040281"),
+            ]
+        ]),
+        f"{lake}/silver/hpo_gene_phenotype", "brca")
+
+    docs = build_documents("2026-09-01", "brca", lake_uri=lake)
+
+    variant = docs.filter(pl.col("doc_id") == "clinvar:1")["text"].item()
+    disease = docs.filter(pl.col("doc_id") == "medgen:C1")["text"].item()
+    assert "Related phenotypes (HPO): Frequent sign; Rare sign; Unknown frequency sign." in variant
+    assert ("Related phenotypes (HPO): Frequent sign (HP:0000400); Rare sign (HP:0000100); "
+            "Unknown frequency sign (HP:0000200).") in disease

@@ -25,7 +25,7 @@ def _read_gold(uri: str, panel: str) -> pl.DataFrame:
 
 
 def quality_check_gold(logical_date: str, panel: str, lake_uri: str | None = None) -> None:
-    """Vérifie les deux cibles Gold du panel, en levant toutes les erreurs à la fois."""
+    """Vérifie les deux cibles Gold du panel (fiches variant, gène et maladie comprises), en levant toutes les erreurs à la fois."""
     errors: list[str] = []
 
     current_variants = read_silver("clinvar_variant", panel, lake_uri).filter(pl.col("is_current"))
@@ -52,6 +52,14 @@ def quality_check_gold(logical_date: str, panel: str, lake_uri: str | None = Non
     if set(gene_docs["doc_id"].to_list()) != {f"gene:{g}" for g in PANEL_GENES[panel]}:
         errors.append("documents : un document de gène manque ou est en trop")
 
+    variant_disease = read_silver("clinvar_variant_disease", panel, lake_uri)
+    expected_cuis = set(variant_disease["medgen_cui"].drop_nulls().to_list())
+    disease_docs = documents.filter(pl.col("doc_type") == "disease")
+    if set(disease_docs["doc_id"].to_list()) != {f"medgen:{cui}" for cui in expected_cuis}:
+        errors.append(
+            f"documents : {len(expected_cuis)} document(s) maladie attendu(s), {disease_docs.height} présent(s)"
+        )
+
     if documents["doc_id"].n_unique() != documents.height:
         errors.append("documents : doc_id en double")
     if documents["chunk_id"].null_count() > 0:
@@ -71,7 +79,6 @@ def quality_check_gold(logical_date: str, panel: str, lake_uri: str | None = Non
     if unknown_genes:
         errors.append(f"dim_gene : gènes absents de la dimension : {sorted(unknown_genes)}")
 
-    variant_disease = read_silver("clinvar_variant_disease", panel, lake_uri)
     known_cuis = set(_read_gold(gold_table_uri("dim_disease", lake_uri), panel)["medgen_cui"].to_list())
     unknown_cuis = set(variant_disease["medgen_cui"].drop_nulls().to_list()) - known_cuis
     if unknown_cuis:

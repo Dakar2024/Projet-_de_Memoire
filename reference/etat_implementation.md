@@ -269,7 +269,7 @@ Aucun consommateur n'existe pour ces tables.
 
 **`quality_check_gold`** vérifie :
 - la conservation des variants ;
-- un document par variant et par gène ;
+- un document par variant, par gène et par maladie MedGen (depuis le 08/12/2026, `reference/fiches_maladie_rag.md`) ;
 - l'unicité des identifiants ;
 - un texte d'au plus 2 000 caractères ;
 - l'absence de clé pendante vers `dim_gene` et `dim_disease`.
