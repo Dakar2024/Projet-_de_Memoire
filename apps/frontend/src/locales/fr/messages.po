@@ -140,17 +140,9 @@ msgstr "1 étoile"
 msgid "1 étoile sur 4"
 msgstr "1 étoile sur 4"
 
-#: src/features/auth/components/AdminSignIn.tsx:256
-msgid "1. Ouvrez une application d'authentification (Google Authenticator, Microsoft Authenticator…) et scannez ce code."
-msgstr "1. Ouvrez une application d'authentification (Google Authenticator, Microsoft Authenticator…) et scannez ce code."
-
 #: src/features/auth/components/FormBits.tsx:99
 msgid "12 caractères minimum, avec majuscules, chiffres et symboles."
 msgstr "12 caractères minimum, avec majuscules, chiffres et symboles."
-
-#: src/features/auth/components/AdminSignIn.tsx:271
-msgid "2. Saisissez ci-dessous le code à 6 chiffres affiché par l'application."
-msgstr "2. Saisissez ci-dessous le code à 6 chiffres affiché par l'application."
 
 #: src/features/admin/components/AdminUi.tsx:48
 msgid "30 derniers jours"
@@ -178,7 +170,7 @@ msgstr "À valider"
 msgid "Abstention plutôt qu'invention"
 msgstr "Abstention plutôt qu'invention"
 
-#: src/features/auth/components/AdminSignIn.tsx:325
+#: src/features/auth/components/AdminSignIn.tsx:331
 msgid "Accéder à l'administration"
 msgstr "Accéder à l'administration"
 
@@ -265,11 +257,11 @@ msgstr "Activation du compte"
 msgid "Activation en attente"
 msgstr "Activation en attente"
 
-#: src/features/auth/components/AdminSignIn.tsx:212
+#: src/features/auth/components/AdminSignIn.tsx:228
 msgid "Activer et se connecter"
 msgstr "Activer et se connecter"
 
-#: src/features/auth/components/AdminSignIn.tsx:177
+#: src/features/auth/components/AdminSignIn.tsx:188
 msgid "Activer la double authentification"
 msgstr "Activer la double authentification"
 
@@ -774,15 +766,15 @@ msgstr "ClinVar, NCBI Gene, MedGen, HPO et RefSeq, téléchargés chaque mois. L
 msgid "Cliquez sur l'avatar pour importer une photo ou choisir un avatar médical."
 msgstr "Cliquez sur l'avatar pour importer une photo ou choisir un avatar médical."
 
-#: src/features/auth/components/AdminSignIn.tsx:191
+#: src/features/auth/components/AdminSignIn.tsx:205
 msgid "Code à 6 chiffres"
 msgstr "Code à 6 chiffres"
 
-#: src/features/auth/components/AdminSignIn.tsx:191
+#: src/features/auth/components/AdminSignIn.tsx:205
 msgid "Code de secours"
 msgstr "Code de secours"
 
-#: src/features/auth/components/AdminSignIn.tsx:177
+#: src/features/auth/components/AdminSignIn.tsx:188
 msgid "Code de vérification"
 msgstr "Code de vérification"
 
@@ -960,19 +952,15 @@ msgstr "Contrôle qualité"
 msgid "Conversations"
 msgstr "Conversations"
 
-#: src/features/auth/components/AdminSignIn.tsx:344
+#: src/features/auth/components/AdminSignIn.tsx:349
 msgid "Copié"
 msgstr "Copié"
-
-#: src/features/auth/components/AdminSignIn.tsx:268
-msgid "Copier la clé"
-msgstr "Copier la clé"
 
 #: src/features/assistant/components/AnswerBlock.tsx:163
 msgid "Copier la réponse"
 msgstr "Copier la réponse"
 
-#: src/features/auth/components/AdminSignIn.tsx:309
+#: src/features/auth/components/AdminSignIn.tsx:315
 msgid "Copier les codes"
 msgstr "Copier les codes"
 
@@ -1276,7 +1264,7 @@ msgstr "Erreur inattendue. Elle a été signalée."
 msgid "Erreurs à surveiller"
 msgstr "Erreurs à surveiller"
 
-#: src/features/auth/components/AdminSignIn.tsx:360
+#: src/features/auth/components/AdminSignIn.tsx:358
 msgid "Espace administrateur"
 msgstr "Espace administrateur"
 
@@ -1498,7 +1486,7 @@ msgstr "Identifiant rs, notation HGVS ou phrase libre"
 msgid "Identifiants OMIM, Orphanet, MONDO et modes de transmission."
 msgstr "Identifiants OMIM, Orphanet, MONDO et modes de transmission."
 
-#: src/features/auth/components/AdminSignIn.tsx:297
+#: src/features/auth/components/AdminSignIn.tsx:303
 msgid "Ils remplacent l'application si vous perdez votre téléphone. Chaque code sert une fois. Ils ne seront plus jamais affichés : rangez-les hors de cet ordinateur."
 msgstr "Ils remplacent l'application si vous perdez votre téléphone. Chaque code sert une fois. Ils ne seront plus jamais affichés : rangez-les hors de cet ordinateur."
 
@@ -1530,10 +1518,6 @@ msgstr "Impossible de charger ces données pour le moment."
 #: src/features/assistant/components/ProfileSettings.tsx:255
 msgid "Impossible de lire cette image."
 msgstr "Impossible de lire cette image."
-
-#: src/features/auth/components/AdminSignIn.tsx:267
-msgid "Impossible de scanner ? Saisissez cette clé dans l'application :"
-msgstr "Impossible de scanner ? Saisissez cette clé dans l'application :"
 
 #: src/features/assistant/components/ConversationReport.tsx:63
 msgid "Imprimer ou enregistrer en PDF"
@@ -1605,7 +1589,7 @@ msgstr "Interne ou technicien de laboratoire"
 msgid "J'accepte les <0>conditions d'utilisation</0> et la <1>politique de confidentialité</1>, et je m'engage à ne saisir aucune donnée permettant d'identifier un patient."
 msgstr "J'accepte les <0>conditions d'utilisation</0> et la <1>politique de confidentialité</1>, et je m'engage à ne saisir aucune donnée permettant d'identifier un patient."
 
-#: src/features/auth/components/AdminSignIn.tsx:322
+#: src/features/auth/components/AdminSignIn.tsx:328
 msgid "J'ai enregistré mes codes de secours en lieu sûr."
 msgstr "J'ai enregistré mes codes de secours en lieu sûr."
 
@@ -2070,6 +2054,10 @@ msgstr "ou avec votre e-mail professionnel"
 msgid "Ouvert aux domaines autorisés"
 msgstr "Ouvert aux domaines autorisés"
 
+#: src/features/auth/components/AdminSignIn.tsx:272
+msgid "Ouvrez Google Authenticator (ou une autre application d'authentification) et scannez ce code."
+msgstr "Ouvrez Google Authenticator (ou une autre application d'authentification) et scannez ce code."
+
 #: src/features/auth/components/PendingStatus.tsx:29
 msgid "Ouvrez l’e-mail « Compte validé » et cliquez sur « Activer mon compte » : vous pourrez ensuite vous connecter."
 msgstr "Ouvrez l’e-mail « Compte validé » et cliquez sur « Activer mon compte » : vous pourrez ensuite vous connecter."
@@ -2239,11 +2227,11 @@ msgstr "Précédent"
 msgid "Premier compte pour @{domain} : aucun collègue n’utilise encore la plateforme."
 msgstr "Premier compte pour @{domain} : aucun collègue n’utilise encore la plateforme."
 
-#: src/features/auth/components/AdminSignIn.tsx:180
-msgid "Première connexion : liez une application d'authentification à ce compte."
-msgstr "Première connexion : liez une application d'authentification à ce compte."
+#: src/features/auth/components/AdminSignIn.tsx:191
+msgid "Première connexion : scannez le QR code, puis saisissez le code affiché par l'application. La connexion se fait dès le 6e chiffre."
+msgstr "Première connexion : scannez le QR code, puis saisissez le code affiché par l'application. La connexion se fait dès le 6e chiffre."
 
-#: src/features/auth/components/AdminSignIn.tsx:248
+#: src/features/auth/components/AdminSignIn.tsx:264
 msgid "Préparation du QR code…"
 msgstr "Préparation du QR code…"
 
@@ -2285,7 +2273,7 @@ msgstr "Profil mis à jour."
 msgid "Profil pas encore complété : l’utilisateur n’a renseigné ni son nom, ni sa fonction, ni son établissement."
 msgstr "Profil pas encore complété : l’utilisateur n’a renseigné ni son nom, ni sa fonction, ni son établissement."
 
-#: src/features/auth/components/AdminSignIn.tsx:262
+#: src/features/auth/components/AdminSignIn.tsx:276
 msgid "QR code à scanner avec l'application d'authentification"
 msgstr "QR code à scanner avec l'application d'authentification"
 
@@ -2426,7 +2414,7 @@ msgstr "Reclassifications"
 msgid "Reclassifications par mois sur {0} mois"
 msgstr "Reclassifications par mois sur {0} mois"
 
-#: src/features/auth/components/AdminSignIn.tsx:234
+#: src/features/auth/components/AdminSignIn.tsx:250
 msgid "Recommencer"
 msgstr "Recommencer"
 
@@ -2592,19 +2580,19 @@ msgstr "Revus par experts (3–4 étoiles)"
 msgid "rs334 sur HBB est-il pathogène ?"
 msgstr "rs334 sur HBB est-il pathogène ?"
 
-#: src/features/auth/components/AdminSignIn.tsx:182
+#: src/features/auth/components/AdminSignIn.tsx:196
 msgid "Saisissez l'un de vos codes de secours. Chaque code ne sert qu'une fois."
 msgstr "Saisissez l'un de vos codes de secours. Chaque code ne sert qu'une fois."
 
-#: src/features/auth/components/AdminSignIn.tsx:184
+#: src/features/auth/components/AdminSignIn.tsx:198
 msgid "Saisissez le code à 6 chiffres affiché par votre application d'authentification."
 msgstr "Saisissez le code à 6 chiffres affiché par votre application d'authentification."
 
-#: src/features/auth/components/AdminSignIn.tsx:169
+#: src/features/auth/components/AdminSignIn.tsx:180
 msgid "Saisissez les 6 chiffres affichés par l'application."
 msgstr "Saisissez les 6 chiffres affichés par l'application."
 
-#: src/features/auth/components/AdminSignIn.tsx:166
+#: src/features/auth/components/AdminSignIn.tsx:177
 msgid "Saisissez un code de secours complet (XXXXX-XXXXX)."
 msgstr "Saisissez un code de secours complet (XXXXX-XXXXX)."
 
@@ -2629,7 +2617,7 @@ msgstr "Sans critères (0 étoile)"
 msgid "Sans limite automatique"
 msgstr "Sans limite automatique"
 
-#: src/features/auth/components/AdminSignIn.tsx:212
+#: src/features/auth/components/AdminSignIn.tsx:228
 #: src/features/auth/components/ResetPasswordForm.tsx:62
 #: src/features/auth/components/SignInForm.tsx:121
 #: src/features/auth/components/VerifyEmailStatus.tsx:63
@@ -2814,7 +2802,7 @@ msgstr "Tableau de bord"
 msgid "Taux de réussite"
 msgstr "Taux de réussite"
 
-#: src/features/auth/components/AdminSignIn.tsx:312
+#: src/features/auth/components/AdminSignIn.tsx:318
 msgid "Télécharger (.txt)"
 msgstr "Télécharger (.txt)"
 
@@ -2960,11 +2948,11 @@ msgstr "Utilisateurs actifs / inactifs"
 msgid "Utilisation par modèle"
 msgstr "Utilisation par modèle"
 
-#: src/features/auth/components/AdminSignIn.tsx:225
+#: src/features/auth/components/AdminSignIn.tsx:241
 msgid "Utiliser l'application"
 msgstr "Utiliser l'application"
 
-#: src/features/auth/components/AdminSignIn.tsx:225
+#: src/features/auth/components/AdminSignIn.tsx:241
 msgid "Utiliser un code de secours"
 msgstr "Utiliser un code de secours"
 
@@ -3037,7 +3025,7 @@ msgid "Variants par type"
 msgstr "Variants par type"
 
 #: src/features/auth/components/AdminSignIn.tsx:110
-#: src/features/auth/components/AdminSignIn.tsx:212
+#: src/features/auth/components/AdminSignIn.tsx:228
 msgid "Vérification…"
 msgstr "Vérification…"
 
@@ -3048,6 +3036,10 @@ msgstr "Vérifiez le quota et le budget renseignés."
 #: src/features/auth/components/ForgotPasswordForm.tsx:29
 msgid "Vérifiez votre messagerie"
 msgstr "Vérifiez votre messagerie"
+
+#: src/features/auth/components/AdminSignIn.tsx:216
+msgid "Veuillez saisir le code généré par Google"
+msgstr "Veuillez saisir le code généré par Google"
 
 #: src/features/admin/components/AccessRequests.tsx:434
 msgid "Voir la fiche"
@@ -3075,7 +3067,7 @@ msgstr "Voir un exemple de réponse"
 msgid "Vos autres sessions ont été fermées. Connectez-vous avec votre nouveau mot de passe."
 msgstr "Vos autres sessions ont été fermées. Connectez-vous avec votre nouveau mot de passe."
 
-#: src/features/auth/components/AdminSignIn.tsx:295
+#: src/features/auth/components/AdminSignIn.tsx:301
 msgid "Vos codes de secours"
 msgstr "Vos codes de secours"
 

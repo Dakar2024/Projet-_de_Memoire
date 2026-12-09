@@ -2,7 +2,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { useNavigate, useParams, useHydrated } from '@tanstack/react-router'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Check, Copy, Download, ShieldCheck } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Button } from '@/shared/components/ui/button'
 import { LocalizedLink } from '@/shared/components/LocalizedLink'
 import { errorMessage, ApiError } from '@/shared/api/errors'
@@ -134,6 +134,8 @@ function CodeStep({
   const enrolling = challenge.step === 'enroll'
   const [useRecovery, setUseRecovery] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
+  // Bumped after a refused code so the field comes back empty and focused for the next one.
+  const [attempt, setAttempt] = useState(0)
 
   const setup = useMutation({
     mutationFn: async () => unwrap(await adminTotpSetupFn({ data: { challenge: challenge.challenge } })),
@@ -152,11 +154,20 @@ function CodeStep({
         }),
       ),
     onSuccess: onSession,
-    onError: (error) => setFormError(i18n._(errorMessage(error))),
+    onError: (error) => {
+      setFormError(i18n._(errorMessage(error)))
+      setAttempt((value) => value + 1)
+    },
   })
 
   // An expired challenge (5 min) or a password changed meanwhile: back to the first step.
   const expired = submit.error instanceof ApiError && ['unauthorized', 'invalid_credentials'].includes(submit.error.code)
+
+  // Six digits typed or pasted is a complete code: submit without a click, as authenticator prompts usually do.
+  function onCodeInput(event: ChangeEvent<HTMLInputElement>) {
+    if (useRecovery || submit.isPending || (enrolling && !setup.data)) return
+    if (/^\d{6}$/.test(event.currentTarget.value.replace(/\s/g, ''))) event.currentTarget.form?.requestSubmit()
+  }
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -177,7 +188,10 @@ function CodeStep({
         title={enrolling ? <Trans>Activer la double authentification</Trans> : <Trans>Code de vérification</Trans>}
         lead={
           enrolling ? (
-            <Trans>Première connexion : liez une application d'authentification à ce compte.</Trans>
+            <Trans>
+              Première connexion : scannez le QR code, puis saisissez le code affiché par l'application. La connexion
+              se fait dès le 6e chiffre.
+            </Trans>
           ) : useRecovery ? (
             <Trans>Saisissez l'un de vos codes de secours. Chaque code ne sert qu'une fois.</Trans>
           ) : (
@@ -192,14 +206,16 @@ function CodeStep({
           {(a11y) => (
             <input
               {...a11y}
-              key={useRecovery ? 'recovery' : 'totp'}
+              key={`${useRecovery ? 'recovery' : 'totp'}-${attempt}`}
               name="code"
               autoFocus
               autoComplete="one-time-code"
+              onChange={onCodeInput}
               inputMode={useRecovery ? 'text' : 'numeric'}
               maxLength={useRecovery ? 20 : 7}
-              placeholder={useRecovery ? 'XXXXX-XXXXX' : '123 456'}
-              className={`${inputClass} font-mono tracking-[0.2em]`}
+              placeholder={useRecovery ? 'XXXXX-XXXXX' : t`Veuillez saisir le code généré par Google`}
+              // The sentence placeholder keeps the normal font; the typed code stays spaced out for reading.
+              className={`${inputClass} font-mono tracking-[0.2em] placeholder:font-sans placeholder:tracking-normal`}
             />
           )}
         </Field>
@@ -251,26 +267,16 @@ function EnrolmentCard({ enrolment, pending }: { enrolment: AdminEnrolment | und
     )
   }
   return (
-    <ol className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 text-sm">
-      <li>
-        <Trans>
-          1. Ouvrez une application d'authentification (Google Authenticator, Microsoft Authenticator…) et scannez ce
-          code.
-        </Trans>
-        <img
-          src={enrolment.qrCode}
-          alt={t`QR code à scanner avec l'application d'authentification`}
-          className="mx-auto mt-3 size-44 rounded-lg bg-white p-2"
-        />
-      </li>
-      <li className="flex flex-col gap-1.5">
-        <Trans>Impossible de scanner ? Saisissez cette clé dans l'application :</Trans>
-        <CopyValue value={enrolment.secret} label={t`Copier la clé`} />
-      </li>
-      <li>
-        <Trans>2. Saisissez ci-dessous le code à 6 chiffres affiché par l'application.</Trans>
-      </li>
-    </ol>
+    <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5 text-sm">
+      <p>
+        <Trans>Ouvrez Google Authenticator (ou une autre application d'authentification) et scannez ce code.</Trans>
+      </p>
+      <img
+        src={enrolment.qrCode}
+        alt={t`QR code à scanner avec l'application d'authentification`}
+        className="mx-auto size-44 rounded-lg bg-white p-2"
+      />
+    </div>
   )
 }
 
@@ -306,7 +312,7 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
         ))}
       </ul>
       <div className="flex flex-wrap gap-2">
-        <CopyValue value={text} label={t`Copier les codes`} bare />
+        <CopyButton value={text} label={t`Copier les codes`} />
         <Button type="button" variant="outline" onClick={download}>
           <Download aria-hidden className="size-4" />
           <Trans>Télécharger (.txt)</Trans>
@@ -328,13 +334,12 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
   )
 }
 
-function CopyValue({ value, label, bare = false }: { value: string; label: string; bare?: boolean }) {
+function CopyButton({ value, label }: { value: string; label: string }) {
   const [copied, setCopied] = useState(false)
-  const button = (
+  return (
     <Button
       type="button"
       variant="outline"
-      size={bare ? 'default' : 'sm'}
       onClick={async () => {
         await navigator.clipboard.writeText(value)
         setCopied(true)
@@ -343,13 +348,6 @@ function CopyValue({ value, label, bare = false }: { value: string; label: strin
       {copied ? <Check aria-hidden className="size-4" /> : <Copy aria-hidden className="size-4" />}
       {copied ? <Trans>Copié</Trans> : label}
     </Button>
-  )
-  if (bare) return button
-  return (
-    <div className="flex items-center gap-2">
-      <code className="min-w-0 flex-1 break-all rounded-lg bg-muted px-3 py-2 font-mono text-[13px]">{value}</code>
-      {button}
-    </div>
   )
 }
 
