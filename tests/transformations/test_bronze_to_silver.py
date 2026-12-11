@@ -19,6 +19,7 @@ from transformations.bronze_to_silver import (
     _build_ncbi_gene,
     _build_refseq_transcript,
     _check_month_order,
+    _inheritance_with_fallback,
     _load_clinvar_variants,
     _misaligned_disease_variants,
     _read_bronze_table,
@@ -954,3 +955,67 @@ def test_bronze_to_silver_publishes_a_month_with_a_few_retired_variants(tmp_path
     assert variants.filter(pl.col("is_current")).height == 39
     assert variants.filter(~pl.col("is_current"))["alleleid"].to_list() == ["40"]
 
+
+
+_INHERITANCE_SCHEMA = {"cui": pl.Utf8, "mode_inheritance": pl.Utf8}
+
+
+def test_inheritance_fallback_keeps_fresh_modes_when_the_source_returns_some():
+    fresh = pl.DataFrame({"cui": ["C1"], "mode_inheritance": ["Autosomal dominant inheritance"]})
+    published = pl.DataFrame({"cui": ["C1"], "mode_inheritance": ["Autosomal recessive inheritance"]})
+
+    result = _inheritance_with_fallback(fresh, pl.DataFrame({"cui": ["C1"]}), published)
+
+    assert result["mode_inheritance"].to_list() == ["Autosomal dominant inheritance"]
+
+
+def test_inheritance_fallback_reuses_published_modes_of_concepts_still_present(caplog):
+    fresh = pl.DataFrame(schema=_INHERITANCE_SCHEMA)
+    published = pl.DataFrame({
+        "cui": ["C1", "C2"], "mode_inheritance": ["Autosomal dominant inheritance", "X-linked inheritance"],
+        "panel": ["brca", "brca"],
+    })
+
+    result = _inheritance_with_fallback(fresh, pl.DataFrame({"cui": ["C1"]}), published)
+
+    assert result.to_dicts() == [{"cui": "C1", "mode_inheritance": "Autosomal dominant inheritance"}]
+    assert "source dégradée" in caplog.text
+
+
+def test_inheritance_fallback_stays_empty_without_a_published_version():
+    fresh = pl.DataFrame(schema=_INHERITANCE_SCHEMA)
+
+    result = _inheritance_with_fallback(fresh, pl.DataFrame({"cui": ["C1"]}), None)
+
+    assert result.is_empty()
+
+
+def _seed_medgen_without_inheritance(tmp_path, panel):
+    _seed_bronze_parquet(tmp_path, "medgen", panel, pl.DataFrame({
+        "cui": ["C0002895"],
+        "esummary_json": [_json.dumps({
+            "conceptid": "C0002895",
+            "conceptmeta": "<ModesOfInheritance></ModesOfInheritance><OMIM><MIM>603903</MIM></OMIM>",
+        })],
+    }))
+
+
+def test_bronze_to_silver_keeps_the_published_inheritance_when_medgen_returns_none(tmp_path):
+    lake = f"file://{tmp_path}/lake"
+    _seed_all_bronze(tmp_path, lake, "sickle")
+    bronze_to_silver("2026-09-01", "sickle", lake_uri=lake)
+    _seed_medgen_without_inheritance(tmp_path, "sickle")
+
+    bronze_to_silver("2026-09-01", "sickle", lake_uri=lake)
+
+    result = pl.read_delta(f"{lake}/silver/medgen_inheritance")
+    assert result["mode_inheritance"].to_list() == ["Autosomal recessive inheritance"]
+
+
+def test_bronze_to_silver_refuses_a_first_run_without_any_inheritance(tmp_path):
+    lake = f"file://{tmp_path}/lake"
+    _seed_all_bronze(tmp_path, lake, "sickle")
+    _seed_medgen_without_inheritance(tmp_path, "sickle")
+
+    with pytest.raises(SilverQualityError, match="medgen_inheritance"):
+        bronze_to_silver("2026-09-01", "sickle", lake_uri=lake)

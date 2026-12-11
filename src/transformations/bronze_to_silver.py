@@ -331,6 +331,26 @@ def _build_medgen_tables(bronze_partition: str) -> tuple[pl.DataFrame, pl.DataFr
     )
 
 
+def _inheritance_with_fallback(
+    fresh: pl.DataFrame, concept: pl.DataFrame, published: pl.DataFrame | None
+) -> pl.DataFrame:
+    """Reprend la transmission publiée si MedGen n'en renvoie aucune, limitée aux CUI encore présents.
+
+    Aucun mode pour tout un panel est une panne de la source (10/12/2026 : 0 sur 352, contre 85 sur 351
+    en novembre), pas une absence réelle ; sans version publiée, la table reste vide et le contrôle bloque.
+    """
+    if not fresh.is_empty() or published is None:
+        return fresh
+    kept = published.filter(pl.col("cui").is_in(concept["cui"].to_list())).select(fresh.columns)
+    if not kept.is_empty():
+        log.warning(
+            "medgen_inheritance : source dégradée (aucun mode de transmission renvoyé), "
+            "%d ligne(s) reprises de la version publiée",
+            kept.height,
+        )
+    return kept
+
+
 def _build_hpo_gene_phenotype(bronze_partition: str, genes: list[str]) -> pl.DataFrame:
     """Garde les lignes HPO des gènes du panel (vide pour HBS1L et MYB, c'est attendu)."""
     df = _read_bronze_table(bronze_partition)
@@ -409,8 +429,8 @@ def _retired_variants(rows: pl.DataFrame, current: pl.DataFrame) -> pl.DataFrame
     return current.join(rows.select("alleleid"), on="alleleid", how="anti")
 
 
-def _read_published_variants(table_uri: str, panel: str) -> pl.DataFrame | None:
-    """Lit `clinvar_variant` du panel tel qu'il est publié ; `None` si la table n'existe pas encore."""
+def _read_published_panel(table_uri: str, panel: str) -> pl.DataFrame | None:
+    """Lit une table Silver du panel telle qu'elle est publiée ; `None` si la table n'existe pas encore."""
     if not DeltaTable.is_deltatable(table_uri, storage_options=storage_options(table_uri)):
         return None
     return pl.read_delta(table_uri, storage_options=storage_options(table_uri)).filter(
@@ -538,6 +558,10 @@ def bronze_to_silver(logical_date: str, panel: str, lake_uri: str | None = None)
     variant_rows = _build_clinvar_variant_rows(clinvar_variants, refseq_transcript, variant_gene)
 
     concept, mim, inheritance = _build_medgen_tables(medgen_partition)
+    if inheritance.is_empty():
+        inheritance = _inheritance_with_fallback(
+            inheritance, concept, _read_published_panel(silver_table_uri("medgen_inheritance", lake_uri), panel)
+        )
     hpo_gene_phenotype = _build_hpo_gene_phenotype(hpo_partition, genes)
     hpo_term = _build_hpo_term(hpo_terms_partition)
     ncbi_gene = _build_ncbi_gene(ncbi_gene_partition)
@@ -556,7 +580,7 @@ def bronze_to_silver(logical_date: str, panel: str, lake_uri: str | None = None)
         "hpo_term": hpo_term,
     }
     # Contrôle avant publication (O-E3b-2) : refusé, le Silver garde sa version précédente.
-    published = _read_published_variants(variant_uri, panel)
+    published = _read_published_panel(variant_uri, panel)
     _check_typed_schema(published)
     errors = find_silver_errors(
         {"clinvar_variant": _project_clinvar_variant(variant_rows, published), **snapshots},
