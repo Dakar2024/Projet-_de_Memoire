@@ -144,13 +144,19 @@ type Stored = Conversation & { ownerId: string; deleted: boolean }
 const conversations = new Map<string, Stored>()
 const asked = new Map<string, number>()
 
-function summary({ id, title, updatedAt }: Stored): ConversationSummary {
-  return { id, title, updatedAt }
+function summary({ id, title, updatedAt, pinned = false }: Stored): ConversationSummary {
+  return { id, title, updatedAt, pinned }
 }
 
-export function mockListConversations(userId: string): ConversationSummary[] {
+export function mockListConversations(userId: string, q?: string, pinned?: boolean): ConversationSummary[] {
+  const needle = q?.toLowerCase()
+  const matches = (c: Stored) =>
+    !needle ||
+    c.title.toLowerCase().includes(needle) ||
+    c.messages.some((m) => m.role === 'user' && m.content.toLowerCase().includes(needle))
   return [...conversations.values()]
-    .filter((c) => c.ownerId === userId && !c.deleted)
+    .filter((c) => c.ownerId === userId && !c.deleted && matches(c))
+    .filter((c) => pinned === undefined || (c.pinned ?? false) === pinned)
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     .map(summary)
 }
@@ -170,6 +176,29 @@ export function mockDeleteConversation(userId: string, id: string): MockResult<n
   return { ok: true, value: null }
 }
 
+/** Index from which messages are dropped, as the backend `messages_to_drop`; -1 if not a question. */
+function cutIndex(stored: Stored, questionId: string, keepAnswer: boolean): number {
+  const index = stored.messages.findIndex((m) => m.id === questionId && m.role === 'user')
+  if (index < 0 || !keepAnswer) return index
+  return stored.messages[index + 1]?.role === 'assistant' ? index + 2 : index + 1
+}
+
+export function mockSetPinned(userId: string, id: string, pinned: boolean): MockResult<null> {
+  const stored = conversations.get(id)
+  if (!stored || stored.ownerId !== userId || stored.deleted) return { ok: false, code: 'not_found' }
+  stored.pinned = pinned
+  return { ok: true, value: null }
+}
+
+export function mockRewind(userId: string, id: string, messageId: string): MockResult<null> {
+  const stored = conversations.get(id)
+  if (!stored || stored.ownerId !== userId || stored.deleted) return { ok: false, code: 'not_found' }
+  const cut = cutIndex(stored, messageId, true)
+  if (cut < 0) return { ok: false, code: 'not_found' }
+  stored.messages.splice(cut)
+  return { ok: true, value: null }
+}
+
 export function mockAsk(userId: string, input: AskQuestionInput, now = new Date()): MockResult<AskQuestionResponse> {
   const used = asked.get(userId) ?? 0
   if (used >= DAILY_QUOTA) return { ok: false, code: 'quota_exceeded' }
@@ -178,6 +207,12 @@ export function mockAsk(userId: string, input: AskQuestionInput, now = new Date(
   if (input.conversationId) {
     stored = conversations.get(input.conversationId)
     if (!stored || stored.ownerId !== userId || stored.deleted) return { ok: false, code: 'not_found' }
+    if (input.replaceMessageId) {
+      const cut = cutIndex(stored, input.replaceMessageId, false)
+      if (cut < 0) return { ok: false, code: 'not_found' }
+      stored.messages.splice(cut)
+      if (cut === 0) stored.title = conversationTitle(input.question)
+    }
   } else {
     stored = {
       id: crypto.randomUUID(),

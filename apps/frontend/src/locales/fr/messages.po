@@ -149,7 +149,7 @@ msgid "30 derniers jours"
 msgstr "30 derniers jours"
 
 #: src/features/admin/components/AdminUi.tsx:47
-#: src/features/assistant/components/AppSidebar.tsx:38
+#: src/features/assistant/components/AppSidebar.tsx:47
 msgid "7 derniers jours"
 msgstr "7 derniers jours"
 
@@ -235,7 +235,7 @@ msgid "Actions"
 msgstr "Actions"
 
 #. placeholder {0}: item.title
-#: src/features/assistant/components/AppSidebar.tsx:166
+#: src/features/assistant/components/AppSidebar.tsx:380
 msgid "Actions pour « {0} »"
 msgstr "Actions pour « {0} »"
 
@@ -366,7 +366,7 @@ msgid "Aller à la connexion administrateur"
 msgstr "Aller à la connexion administrateur"
 
 #: src/features/analytics/components/AdminAnalyticsShell.tsx:64
-#: src/features/assistant/components/AppSidebar.tsx:33
+#: src/features/assistant/components/AppSidebar.tsx:42
 msgid "Analytique"
 msgstr "Analytique"
 
@@ -377,6 +377,7 @@ msgstr "Analytique ClinVar"
 #: src/features/admin/components/AccessRequests.tsx:284
 #: src/features/assistant/components/ProfileSettings.tsx:428
 #: src/features/assistant/components/ProfileSettings.tsx:552
+#: src/features/assistant/components/Thread.tsx:255
 msgid "Annuler"
 msgstr "Annuler"
 
@@ -414,7 +415,7 @@ msgstr "Archive ClinVar"
 msgid "Arrêter la lecture vocale"
 msgstr "Arrêter la lecture vocale"
 
-#: src/features/assistant/components/AppSidebar.tsx:32
+#: src/features/assistant/components/AppSidebar.tsx:41
 msgid "Assistant"
 msgstr "Assistant"
 
@@ -495,6 +496,10 @@ msgstr "Aucune activité utilisateur récente."
 msgid "Aucune connexion réussie au cours des 30 derniers jours."
 msgstr "Aucune connexion réussie au cours des 30 derniers jours."
 
+#: src/features/assistant/components/AppSidebar.tsx:210
+msgid "Aucune conversation ne contient « {term} »."
+msgstr "Aucune conversation ne contient « {term} »."
+
 #: src/features/admin/components/AccessRequests.tsx:402
 msgid "Aucune décision enregistrée pour le moment."
 msgstr "Aucune décision enregistrée pour le moment."
@@ -541,7 +546,7 @@ msgid "Aucune question sur la période"
 msgstr "Aucune question sur la période"
 
 #: src/features/admin/components/AdminUi.tsx:46
-#: src/features/assistant/components/AppSidebar.tsx:37
+#: src/features/assistant/components/AppSidebar.tsx:46
 msgid "Aujourd'hui"
 msgstr "Aujourd'hui"
 
@@ -738,7 +743,7 @@ msgstr "Cible"
 
 #: src/app/$lang/admin.tsx:128
 #: src/features/analytics/components/AdminAnalyticsShell.tsx:97
-#: src/features/assistant/components/AppSidebar.tsx:260
+#: src/features/assistant/components/AppSidebar.tsx:471
 msgid "Clair"
 msgstr "Clair"
 
@@ -948,13 +953,18 @@ msgstr "Continuer avec Microsoft"
 msgid "Contrôle qualité"
 msgstr "Contrôle qualité"
 
-#: src/features/assistant/components/AppSidebar.tsx:73
+#: src/features/assistant/components/AppSidebar.tsx:98
 msgid "Conversations"
 msgstr "Conversations"
 
+#: src/features/assistant/components/Thread.tsx:173
 #: src/features/auth/components/AdminSignIn.tsx:349
 msgid "Copié"
 msgstr "Copié"
+
+#: src/features/assistant/components/Thread.tsx:173
+msgid "Copier"
+msgstr "Copier"
 
 #: src/features/assistant/components/AnswerBlock.tsx:163
 msgid "Copier la réponse"
@@ -1056,7 +1066,7 @@ msgstr "Demander un nouveau lien"
 msgid "Demandes à traiter"
 msgstr "Demandes à traiter"
 
-#: src/features/assistant/components/AppSidebar.tsx:273
+#: src/features/assistant/components/AppSidebar.tsx:484
 msgid "Demandes d'accès"
 msgstr "Demandes d'accès"
 
@@ -1102,6 +1112,10 @@ msgstr "Des fiches retrouvées"
 #: src/features/landing/components/Panels.tsx:15
 msgid "Des panels de gènes cliniques, extensibles."
 msgstr "Des panels de gènes cliniques, extensibles."
+
+#: src/features/assistant/components/AppSidebar.tsx:390
+msgid "Désépingler"
+msgstr "Désépingler"
 
 #: src/features/admin/components/ServiceQuality.tsx:67
 msgid "Détail par jour et par modèle"
@@ -1244,6 +1258,10 @@ msgstr "Envoi…"
 msgid "Envoyée le {0} ({1})"
 msgstr "Envoyée le {0} ({1})"
 
+#: src/features/assistant/components/Thread.tsx:263
+msgid "Envoyer"
+msgstr "Envoyer"
+
 #: src/features/assistant/components/Composer.tsx:96
 msgid "Envoyer la question"
 msgstr "Envoyer la question"
@@ -1255,6 +1273,14 @@ msgstr "Envoyer le lien"
 #: src/features/auth/components/SignUpForm.tsx:140
 msgid "Envoyer ma demande"
 msgstr "Envoyer ma demande"
+
+#: src/features/assistant/components/AppSidebar.tsx:222
+msgid "Épinglées"
+msgstr "Épinglées"
+
+#: src/features/assistant/components/AppSidebar.tsx:390
+msgid "Épingler"
+msgstr "Épingler"
 
 #: src/shared/api/errors.ts:47
 msgid "Erreur inattendue. Elle a été signalée."
@@ -1334,8 +1360,8 @@ msgstr "Fermer la barre latérale"
 
 #: src/app/$lang/admin.tsx:82
 #: src/app/$lang/admin.tsx:159
-#: src/features/assistant/components/AppSidebar.tsx:89
-#: src/features/assistant/components/AppSidebar.tsx:97
+#: src/features/assistant/components/AppSidebar.tsx:114
+#: src/features/assistant/components/AppSidebar.tsx:122
 #: src/features/landing/components/SiteHeader.tsx:67
 msgid "Fermer le menu"
 msgstr "Fermer le menu"
@@ -1432,6 +1458,10 @@ msgstr "Genomica · Rapport de conversation"
 msgid "Genomica en trois étapes"
 msgstr "Genomica en trois étapes"
 
+#: src/features/assistant/components/Thread.tsx:278
+msgid "Genomica recherche la réponse…"
+msgstr "Genomica recherche la réponse…"
+
 #: src/features/assistant/components/AssistantFooter.tsx:6
 msgid "Genomica restitue ClinVar et peut se tromper : vérifiez chaque fiche citée avant toute décision."
 msgstr "Genomica restitue ClinVar et peut se tromper : vérifiez chaque fiche citée avant toute décision."
@@ -1445,6 +1475,10 @@ msgstr "Genomica restitue les classifications déposées ; l'interprétation cli
 msgid "Genomica, accueil"
 msgstr "Genomica, accueil"
 
+#: src/features/assistant/components/AppSidebar.tsx:291
+msgid "Genomica, accueil de l'assistant"
+msgstr "Genomica, accueil de l'assistant"
+
 #: src/features/admin/components/AdminUsers.tsx:54
 msgid "Gestion des utilisateurs"
 msgstr "Gestion des utilisateurs"
@@ -1454,7 +1488,7 @@ msgid "Hématologie"
 msgstr "Hématologie"
 
 #: src/features/admin/components/AdminUserDetails.tsx:66
-#: src/features/assistant/components/AppSidebar.tsx:134
+#: src/features/assistant/components/AppSidebar.tsx:192
 msgid "Historique"
 msgstr "Historique"
 
@@ -1518,6 +1552,10 @@ msgstr "Impossible de charger ces données pour le moment."
 #: src/features/assistant/components/ProfileSettings.tsx:255
 msgid "Impossible de lire cette image."
 msgstr "Impossible de lire cette image."
+
+#: src/app/$lang/_app/_workspace/assistant/$conversationId.tsx:74
+msgid "Impossible de revenir à ce message. Réessayez."
+msgstr "Impossible de revenir à ce message. Réessayez."
 
 #: src/features/assistant/components/ConversationReport.tsx:63
 msgid "Imprimer ou enregistrer en PDF"
@@ -1677,6 +1715,10 @@ msgstr "La durée de conservation doit être un nombre de jours positif ou vide.
 msgid "La lecture vocale n'est pas prise en charge par ce navigateur."
 msgstr "La lecture vocale n'est pas prise en charge par ce navigateur."
 
+#: src/features/assistant/components/AppSidebar.tsx:205
+msgid "La recherche a échoué. Réessayez."
+msgstr "La recherche a échoué. Réessayez."
+
 #: src/features/assistant/components/ProfileSettings.tsx:75
 msgid "Laboratoire"
 msgstr "Laboratoire"
@@ -1832,6 +1874,10 @@ msgstr "Médicament"
 msgid "Mensuelle"
 msgstr "Mensuelle"
 
+#: src/features/assistant/components/AppSidebar.tsx:287
+msgid "Menu réduit"
+msgstr "Menu réduit"
+
 #: src/features/analytics/components/AdminAnalyticsShell.tsx:72
 msgid "Menu utilisateur : {displayName}"
 msgstr "Menu utilisateur : {displayName}"
@@ -1881,11 +1927,19 @@ msgstr "Modification de compte"
 msgid "Modification des paramètres"
 msgstr "Modification des paramètres"
 
+#: src/features/assistant/components/Thread.tsx:177
+msgid "Modifier"
+msgstr "Modifier"
+
 #: src/features/assistant/components/ProfileSettings.tsx:319
 msgid "Modifier la photo de profil"
 msgstr "Modifier la photo de profil"
 
-#: src/features/assistant/components/AppSidebar.tsx:243
+#: src/features/assistant/components/Thread.tsx:245
+msgid "Modifier la question"
+msgstr "Modifier la question"
+
+#: src/features/assistant/components/AppSidebar.tsx:454
 msgid "Modifier le profil"
 msgstr "Modifier le profil"
 
@@ -2013,8 +2067,10 @@ msgstr "Notation HGVS, identifiant rs, nom de protéine ou question libre : l'as
 msgid "Nouveau mot de passe"
 msgstr "Nouveau mot de passe"
 
-#: src/features/assistant/components/AppSidebar.tsx:81
-#: src/features/assistant/components/AppSidebar.tsx:130
+#: src/features/assistant/components/AppSidebar.tsx:106
+#: src/features/assistant/components/AppSidebar.tsx:156
+#: src/features/assistant/components/AppSidebar.tsx:300
+#: src/features/assistant/components/AppSidebar.tsx:301
 msgid "Nouvelle conversation"
 msgstr "Nouvelle conversation"
 
@@ -2062,13 +2118,14 @@ msgstr "Ouvrez Google Authenticator (ou une autre application d'authentification
 msgid "Ouvrez l’e-mail « Compte validé » et cliquez sur « Activer mon compte » : vous pourrez ensuite vous connecter."
 msgstr "Ouvrez l’e-mail « Compte validé » et cliquez sur « Activer mon compte » : vous pourrez ensuite vous connecter."
 
-#: src/features/assistant/components/WorkspaceShell.tsx:40
-#: src/features/assistant/components/WorkspaceShell.tsx:50
+#: src/features/assistant/components/WorkspaceShell.tsx:46
 msgid "Ouvrir l'historique"
 msgstr "Ouvrir l'historique"
 
 #: src/app/$lang/admin.tsx:182
 #: src/app/$lang/admin.tsx:183
+#: src/features/assistant/components/AppSidebar.tsx:295
+#: src/features/assistant/components/AppSidebar.tsx:296
 msgid "Ouvrir la barre latérale"
 msgstr "Ouvrir la barre latérale"
 
@@ -2085,6 +2142,10 @@ msgstr "Ouvrir la fiche MedGen dans un nouvel onglet"
 #: src/features/landing/components/SiteHeader.tsx:67
 msgid "Ouvrir le menu"
 msgstr "Ouvrir le menu"
+
+#: src/features/assistant/components/AppSidebar.tsx:326
+msgid "Ouvrir le menu du compte"
+msgstr "Ouvrir le menu du compte"
 
 #. placeholder {0}: accession ?? ''
 #: src/features/assistant/components/SourceCard.tsx:108
@@ -2198,7 +2259,7 @@ msgstr "Phénotypes HPO de {0}"
 msgid "Photo de profil"
 msgstr "Photo de profil"
 
-#: src/features/assistant/components/AppSidebar.tsx:39
+#: src/features/assistant/components/AppSidebar.tsx:48
 msgid "Plus ancien"
 msgstr "Plus ancien"
 
@@ -2257,7 +2318,7 @@ msgid "Probablement pathogène"
 msgstr "Probablement pathogène"
 
 #: src/features/admin/components/AdminUserDetails.tsx:64
-#: src/features/assistant/components/AppSidebar.tsx:228
+#: src/features/assistant/components/AppSidebar.tsx:439
 msgid "Profil"
 msgstr "Profil"
 
@@ -2348,7 +2409,7 @@ msgstr "Quota par défaut"
 msgid "Radiologie"
 msgstr "Radiologie"
 
-#: src/app/$lang/_app/_workspace/assistant/$conversationId.tsx:49
+#: src/app/$lang/_app/_workspace/assistant/$conversationId.tsx:61
 msgid "Rapport (PDF, CSV)"
 msgstr "Rapport (PDF, CSV)"
 
@@ -2377,8 +2438,8 @@ msgid "Recherche clinique"
 msgstr "Recherche clinique"
 
 #: src/features/assistant/components/Thread.tsx:137
-msgid "Recherche dans les fiches ClinVar…"
-msgstr "Recherche dans les fiches ClinVar…"
+#~ msgid "Recherche dans les fiches ClinVar…"
+#~ msgstr "Recherche dans les fiches ClinVar…"
 
 #: src/features/admin/components/AccessRequests.tsx:327
 msgid "Recherche des collègues…"
@@ -2388,9 +2449,20 @@ msgstr "Recherche des collègues…"
 msgid "Recherche sémantique et par identifiant, génération contrainte aux fiches retrouvées, vérifications avant affichage."
 msgstr "Recherche sémantique et par identifiant, génération contrainte aux fiches retrouvées, vérifications avant affichage."
 
+#: src/features/assistant/components/AppSidebar.tsx:200
+msgid "Recherche…"
+msgstr "Recherche…"
+
 #: src/features/admin/components/AdminUsers.tsx:69
 msgid "Rechercher"
 msgstr "Rechercher"
+
+#: src/features/assistant/components/AppSidebar.tsx:161
+#: src/features/assistant/components/AppSidebar.tsx:164
+#: src/features/assistant/components/AppSidebar.tsx:305
+#: src/features/assistant/components/AppSidebar.tsx:306
+msgid "Rechercher dans l'historique"
+msgstr "Rechercher dans l'historique"
 
 #: src/features/admin/components/AdminUsers.tsx:60
 msgid "Rechercher par nom ou e-mail"
@@ -2400,6 +2472,11 @@ msgstr "Rechercher par nom ou e-mail"
 #: src/features/admin/components/AccessRequests.tsx:91
 msgid "Rechercher une adresse"
 msgstr "Rechercher une adresse"
+
+#: src/features/assistant/components/AppSidebar.tsx:184
+#: src/features/assistant/components/AppSidebar.tsx:185
+msgid "Rechercher une conversation"
+msgstr "Rechercher une conversation"
 
 #: src/features/admin/components/AdminUsers.tsx:55
 msgid "Recherchez les comptes, consultez leur activité et gérez leur accès."
@@ -2419,7 +2496,7 @@ msgid "Recommencer"
 msgstr "Recommencer"
 
 #: src/features/analytics/components/AnalyticsBlockState.tsx:95
-#: src/features/assistant/components/Thread.tsx:99
+#: src/features/assistant/components/Thread.tsx:114
 msgid "Réessayer"
 msgstr "Réessayer"
 
@@ -2537,6 +2614,10 @@ msgstr "Requêtes à l’assistant"
 msgid "Requêtes IA"
 msgstr "Requêtes IA"
 
+#: src/features/assistant/components/AppSidebar.tsx:196
+msgid "Résultats"
+msgstr "Résultats"
+
 #: src/features/admin/components/ActivityPage.tsx:23
 msgid "Résumé d’activité"
 msgstr "Résumé d’activité"
@@ -2567,6 +2648,14 @@ msgstr "Retour à la conversation"
 #: src/features/admin/components/AnalyticsPage.tsx:16
 msgid "Réussies"
 msgstr "Réussies"
+
+#: src/features/assistant/components/Thread.tsx:178
+msgid "Revenir à ce message"
+msgstr "Revenir à ce message"
+
+#: src/features/assistant/components/Thread.tsx:160
+msgid "Revenir à ce message ? Les échanges qui suivent seront supprimés."
+msgstr "Revenir à ce message ? Les échanges qui suivent seront supprimés."
 
 #: src/features/assistant/components/ConversationReport.tsx:135
 msgid "Revue"
@@ -2628,11 +2717,11 @@ msgstr "Se connecter"
 
 #: src/app/$lang/admin.tsx:148
 #: src/features/analytics/components/AdminAnalyticsShell.tsx:117
-#: src/features/assistant/components/AppSidebar.tsx:283
+#: src/features/assistant/components/AppSidebar.tsx:494
 msgid "Se déconnecter"
 msgstr "Se déconnecter"
 
-#: src/features/assistant/components/AppSidebar.tsx:104
+#: src/features/assistant/components/AppSidebar.tsx:129
 msgid "Sections"
 msgstr "Sections"
 
@@ -2691,7 +2780,7 @@ msgstr "Soins infirmiers"
 
 #: src/app/$lang/admin.tsx:132
 #: src/features/analytics/components/AdminAnalyticsShell.tsx:101
-#: src/features/assistant/components/AppSidebar.tsx:264
+#: src/features/assistant/components/AppSidebar.tsx:475
 msgid "Sombre"
 msgstr "Sombre"
 
@@ -2739,7 +2828,7 @@ msgstr "Suivi patient"
 msgid "Suppression de compte"
 msgstr "Suppression de compte"
 
-#: src/features/assistant/components/AppSidebar.tsx:183
+#: src/features/assistant/components/AppSidebar.tsx:404
 msgid "Supprimer"
 msgstr "Supprimer"
 
@@ -2788,7 +2877,7 @@ msgstr "Suspension"
 
 #: src/app/$lang/admin.tsx:124
 #: src/features/analytics/components/AdminAnalyticsShell.tsx:93
-#: src/features/assistant/components/AppSidebar.tsx:256
+#: src/features/assistant/components/AppSidebar.tsx:467
 msgid "Système"
 msgstr "Système"
 
@@ -2817,7 +2906,7 @@ msgstr "Temps de réponse moyen"
 
 #: src/app/$lang/admin.tsx:118
 #: src/features/analytics/components/AdminAnalyticsShell.tsx:87
-#: src/features/assistant/components/AppSidebar.tsx:250
+#: src/features/assistant/components/AppSidebar.tsx:461
 msgid "Thème"
 msgstr "Thème"
 
@@ -3071,7 +3160,7 @@ msgstr "Vos autres sessions ont été fermées. Connectez-vous avec votre nouvea
 msgid "Vos codes de secours"
 msgstr "Vos codes de secours"
 
-#: src/features/assistant/components/AppSidebar.tsx:137
+#: src/features/assistant/components/AppSidebar.tsx:229
 msgid "Vos conversations apparaîtront ici."
 msgstr "Vos conversations apparaîtront ici."
 
@@ -3119,7 +3208,7 @@ msgstr "Votre question"
 msgid "Votre session a expiré. Reconnectez-vous."
 msgstr "Votre session a expiré. Reconnectez-vous."
 
-#: src/features/assistant/components/Thread.tsx:116
+#: src/features/assistant/components/Thread.tsx:167
 msgid "Vous"
 msgstr "Vous"
 

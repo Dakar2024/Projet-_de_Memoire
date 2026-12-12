@@ -3,13 +3,15 @@ import { useQuery } from '@tanstack/react-query'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
 import type { MessageDescriptor } from '@lingui/core'
-import { BarChart3, ChevronRight, LogOut, MessageSquare, Monitor, Moon, MoreHorizontal, PanelLeftClose, Pencil, ShieldCheck, SlidersHorizontal, SquarePen, Sun, Trash2, UserRound, X } from 'lucide-react'
+import { BarChart3, ChevronRight, LogOut, MessageSquare, Monitor, Moon, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Pin, PinOff, Search, ShieldCheck, SlidersHorizontal, SquarePen, Sun, Trash2, UserRound, X } from 'lucide-react'
 import { useTheme } from 'next-themes'
-import { useState } from 'react'
-import type { User } from '@/shared/api/contracts'
+import { useEffect, useState, type ReactElement } from 'react'
+import type { ConversationSummary, User } from '@/shared/api/contracts'
 import { useSignOut } from '@/features/auth/hooks'
 import { PROFESSION_LABELS } from '@/features/auth/professions'
 import { Logo } from '@/shared/components/brand/Logo'
+import { LogoMark } from '@/shared/components/brand/LogoMark'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/components/ui/tooltip'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -24,7 +26,14 @@ import {
   DropdownMenuTrigger,
 } from '@/shared/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
-import { conversationsQuery, useDeleteConversation } from '../hooks'
+import {
+  conversationSearchQuery,
+  conversationsQuery,
+  pinnedConversationsQuery,
+  useDeleteConversation,
+  usePinConversation,
+} from '../hooks'
+import { SEARCH_MAX } from '../schemas'
 import { groupByRecency, type RecencyGroup } from '../recency'
 import { ProfileAvatar, ProfileDialog, useUserAvatar } from './ProfileSettings'
 
@@ -46,24 +55,40 @@ type AppSidebarProps = {
   collapsed: boolean
   onClose: () => void
   onCollapse: () => void
+  /** Reopens the collapsed sidebar, with the search field open when `search` is set. */
+  onExpand: (search?: boolean) => void
+  /** Incremented to open the search field from outside (the collapsed rail). */
+  searchSignal: number
 }
 
-export function AppSidebar({ user, open, collapsed, onClose, onCollapse }: AppSidebarProps) {
+export function AppSidebar({ user, open, collapsed, onClose, onCollapse, onExpand, searchSignal }: AppSidebarProps) {
   const { t, i18n } = useLingui()
   const { lang } = useParams({ from: '/$lang' })
   const { conversationId } = useParams({ strict: false })
   const onAnalytics = useLocation({ select: (location) => /^\/[^/]+\/analytics(\/|$)/.test(location.pathname) })
   const section = onAnalytics ? '/$lang/analytics' : '/$lang/assistant'
-  const navigate = useNavigate()
   const { data: conversations = [] } = useQuery(conversationsQuery)
-  const remove = useDeleteConversation()
+  const { data: pinned = [] } = useQuery(pinnedConversationsQuery)
   const groups = groupByRecency(conversations, new Date())
+  const [searchOpen, setSearchOpen] = useState(false)
+  useEffect(() => {
+    if (searchSignal > 0) setSearchOpen(true)
+  }, [searchSignal])
+  const [query, setQuery] = useState('')
+  const term = useDebounced(query.trim(), SEARCH_DELAY_MS)
+  const search = useQuery({ ...conversationSearchQuery(term), enabled: searchOpen && term.length > 0 })
+
+  function closeSearch() {
+    setSearchOpen(false)
+    setQuery('')
+  }
 
   return (
     <>
       {open && (
         <div className="fixed inset-0 z-30 bg-black/40 lg:hidden" onClick={onClose} aria-hidden="true" />
       )}
+      {collapsed && <SidebarRail user={user} lang={lang} section={section} onExpand={onExpand} />}
       <aside
         className={cn(
           'fixed inset-y-0 left-0 z-40 flex w-[270px] flex-col overflow-hidden border-r border-border bg-[var(--sidebar)] transition-[transform,width] duration-200 lg:static lg:translate-x-0',
@@ -121,75 +146,99 @@ export function AppSidebar({ user, open, collapsed, onClose, onCollapse }: AppSi
                 )
               })}
             </nav>
-            <Link
-              to="/$lang/assistant"
-              params={{ lang }}
-              className="flex min-h-10 items-center gap-2.5 rounded-[10px] px-2.5 text-[13.5px] font-medium text-foreground/80 transition-colors hover:bg-muted hover:text-foreground"
-            >
-              <SquarePen className="size-4 text-primary" aria-hidden="true" />
-              <Trans>Nouvelle conversation</Trans>
-            </Link>
+            <div className="flex items-center gap-1">
+              <Link
+                to="/$lang/assistant"
+                params={{ lang }}
+                className="flex min-h-10 min-w-0 flex-1 items-center gap-2.5 rounded-[10px] px-2.5 text-[13.5px] font-medium text-foreground/80 transition-colors hover:bg-muted hover:text-foreground"
+              >
+                <SquarePen className="size-4 text-primary" aria-hidden="true" />
+                <Trans>Nouvelle conversation</Trans>
+              </Link>
+              <button
+                type="button"
+                onClick={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
+                aria-label={t`Rechercher dans l'historique`}
+                aria-expanded={searchOpen}
+                aria-controls="history-search"
+                title={t`Rechercher dans l'historique`}
+                className={cn(
+                  'inline-flex size-10 shrink-0 items-center justify-center rounded-[10px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground',
+                  searchOpen && 'bg-muted text-foreground',
+                )}
+              >
+                <Search className="size-4" aria-hidden="true" />
+              </button>
+            </div>
+            {searchOpen && (
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-faint" aria-hidden="true" />
+                <input
+                  id="history-search"
+                  type="search"
+                  value={query}
+                  autoFocus
+                  maxLength={SEARCH_MAX}
+                  onChange={(event) => setQuery(event.target.value)}
+                  onKeyDown={(event) => event.key === 'Escape' && closeSearch()}
+                  placeholder={t`Rechercher une conversation`}
+                  aria-label={t`Rechercher une conversation`}
+                  className="min-h-9 w-full rounded-[10px] border border-border bg-background pl-8 pr-2.5 text-[13px] outline-none focus:border-primary/60 focus:ring-2 focus:ring-primary/10"
+                />
+              </div>
+            )}
           </div>
 
           <nav className="flex-1 overflow-y-auto px-2 pb-4" aria-label={t`Historique`}>
-            {groups.length === 0 && (
-              <p className="px-2.5 py-2 text-[12.5px] leading-relaxed text-faint">
-                <Trans>Vos conversations apparaîtront ici.</Trans>
-              </p>
-            )}
-            {groups.map(({ group, items }) => (
-              <section key={group} className="mt-4 first:mt-1">
+            {searchOpen && term ? (
+              <section className="mt-1" aria-live="polite">
                 <h2 className="px-2.5 pb-1.5 text-[12px] font-medium tracking-wide text-faint">
-                  {i18n._(GROUP_LABELS[group])}
+                  <Trans>Résultats</Trans>
                 </h2>
-                <ul className="flex flex-col gap-0.5">
-                  {items.map((item) => {
-                    const active = item.id === conversationId
-                    return (
-                      <li key={item.id} className="group relative">
-                        <Link
-                          to="/$lang/assistant/$conversationId"
-                          params={{ lang, conversationId: item.id }}
-                          aria-current={active ? 'page' : undefined}
-                          className={cn(
-                            'flex min-h-9 items-center rounded-lg py-1.5 pl-2.5 pr-10 text-[13px] transition-colors',
-                            active
-                              ? 'bg-muted font-medium text-foreground'
-                              : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
-                          )}
-                        >
-                          <span className="truncate">{item.title}</span>
-                        </Link>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger
-                            className="absolute right-1 top-1/2 inline-flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-background focus-visible:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100 max-lg:opacity-100"
-                            aria-label={t`Actions pour « ${item.title} »`}
-                          >
-                            <MoreHorizontal className="size-4" aria-hidden="true" />
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem
-                              variant="destructive"
-                              disabled={remove.isPending}
-                              onSelect={() =>
-                                remove.mutate(item.id, {
-                                  onSuccess: () => {
-                                    if (active) navigate({ to: '/$lang/assistant', params: { lang } })
-                                  },
-                                })
-                              }
-                            >
-                              <Trash2 aria-hidden="true" />
-                              <Trans>Supprimer</Trans>
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </li>
-                    )
-                  })}
-                </ul>
+                {search.isPending && (
+                  <p className="px-2.5 py-2 text-[12.5px] text-faint">
+                    <Trans>Recherche…</Trans>
+                  </p>
+                )}
+                {search.isError && (
+                  <p className="px-2.5 py-2 text-[12.5px] text-destructive">
+                    <Trans>La recherche a échoué. Réessayez.</Trans>
+                  </p>
+                )}
+                {search.data?.length === 0 && (
+                  <p className="px-2.5 py-2 text-[12.5px] leading-relaxed text-faint">
+                    <Trans>Aucune conversation ne contient « {term} ».</Trans>
+                  </p>
+                )}
+                {search.data && search.data.length > 0 && (
+                  <ConversationList items={search.data} lang={lang} activeId={conversationId} />
+                )}
               </section>
-            ))}
+            ) : (
+              <>
+                {pinned.length > 0 && (
+                  <section className="mt-1">
+                    <h2 className="px-2.5 pb-1.5 text-[12px] font-medium tracking-wide text-faint">
+                      <Trans>Épinglées</Trans>
+                    </h2>
+                    <ConversationList items={pinned} lang={lang} activeId={conversationId} />
+                  </section>
+                )}
+                {groups.length === 0 && pinned.length === 0 && (
+                  <p className="px-2.5 py-2 text-[12.5px] leading-relaxed text-faint">
+                    <Trans>Vos conversations apparaîtront ici.</Trans>
+                  </p>
+                )}
+                {groups.map(({ group, items }) => (
+                  <section key={group} className="mt-4 first:mt-1">
+                    <h2 className="px-2.5 pb-1.5 text-[12px] font-medium tracking-wide text-faint">
+                      {i18n._(GROUP_LABELS[group])}
+                    </h2>
+                    <ConversationList items={items} lang={lang} activeId={conversationId} />
+                  </section>
+                ))}
+              </>
+            )}
           </nav>
 
           <div className="border-t border-border p-2">
@@ -198,6 +247,168 @@ export function AppSidebar({ user, open, collapsed, onClose, onCollapse }: AppSi
         </div>
       </aside>
     </>
+  )
+}
+
+const SEARCH_DELAY_MS = 250
+
+/** The value once it has stopped changing for `delay` ms: one search per pause in typing, not per key. */
+function useDebounced(value: string, delay: number): string {
+  const [settled, setSettled] = useState(value)
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(value), delay)
+    return () => clearTimeout(timer)
+  }, [value, delay])
+  return settled
+}
+
+/**
+ * Collapsed sidebar on large screens: a narrow strip that keeps the main actions within reach, as an icon each
+ * with its name on hover. Under 1024 px the sidebar is a drawer, so the strip is not shown.
+ */
+function SidebarRail({
+  user,
+  lang,
+  section,
+  onExpand,
+}: {
+  user: User
+  lang: string
+  section: (typeof SECTIONS)[number]['to']
+  onExpand: (search?: boolean) => void
+}) {
+  const { t, i18n } = useLingui()
+  const { avatar } = useUserAvatar()
+  const itemClass =
+    'inline-flex size-10 items-center justify-center rounded-[10px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground'
+
+  return (
+    <nav
+      aria-label={t`Menu réduit`}
+      className="flex w-14 shrink-0 flex-col items-center gap-1 border-r border-border bg-[var(--sidebar)] py-2 max-lg:hidden"
+    >
+      <RailItem label="Genomica">
+        <Link to="/$lang/assistant" params={{ lang }} aria-label={t`Genomica, accueil de l'assistant`} className="mb-1 inline-flex size-10 items-center justify-center">
+          <LogoMark size={26} />
+        </Link>
+      </RailItem>
+      <RailItem label={t`Ouvrir la barre latérale`}>
+        <button type="button" onClick={() => onExpand()} aria-label={t`Ouvrir la barre latérale`} className={itemClass}>
+          <PanelLeftOpen className="size-[18px]" aria-hidden="true" />
+        </button>
+      </RailItem>
+      <RailItem label={t`Nouvelle conversation`}>
+        <Link to="/$lang/assistant" params={{ lang }} aria-label={t`Nouvelle conversation`} className={itemClass}>
+          <SquarePen className="size-[18px] text-primary" aria-hidden="true" />
+        </Link>
+      </RailItem>
+      <RailItem label={t`Rechercher dans l'historique`}>
+        <button type="button" onClick={() => onExpand(true)} aria-label={t`Rechercher dans l'historique`} className={itemClass}>
+          <Search className="size-[18px]" aria-hidden="true" />
+        </button>
+      </RailItem>
+      <span className="my-1 h-px w-6 bg-border" aria-hidden="true" />
+      {SECTIONS.map(({ to, label, Icon }) => (
+        <RailItem key={to} label={i18n._(label)}>
+          <Link
+            to={to}
+            params={{ lang }}
+            aria-label={i18n._(label)}
+            aria-current={section === to ? 'page' : undefined}
+            className={cn(itemClass, section === to && 'bg-muted text-foreground')}
+          >
+            <Icon className={cn('size-[18px]', section === to && 'text-primary')} aria-hidden="true" />
+          </Link>
+        </RailItem>
+      ))}
+      <div className="mt-auto">
+        <RailItem label={user.fullName || user.email}>
+          <button type="button" onClick={() => onExpand()} aria-label={t`Ouvrir le menu du compte`} className={itemClass}>
+            <ProfileAvatar avatar={avatar} fallback={initials(user)} className="size-8 text-xs" />
+          </button>
+        </RailItem>
+      </div>
+    </nav>
+  )
+}
+
+function RailItem({ label, children }: { label: string; children: ReactElement }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent side="right">{label}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+/** Conversation links with their pin and delete menu, shared by the sections and the search results. */
+function ConversationList({
+  items,
+  lang,
+  activeId,
+}: {
+  items: ConversationSummary[]
+  lang: string
+  activeId: string | undefined
+}) {
+  const { t } = useLingui()
+  const navigate = useNavigate()
+  const remove = useDeleteConversation()
+  const pin = usePinConversation()
+  return (
+    <ul className="flex flex-col gap-0.5">
+      {items.map((item) => {
+        const active = item.id === activeId
+        return (
+          <li key={item.id} className="group relative">
+            <Link
+              to="/$lang/assistant/$conversationId"
+              params={{ lang, conversationId: item.id }}
+              aria-current={active ? 'page' : undefined}
+              className={cn(
+                'flex min-h-9 items-center rounded-lg py-1.5 pl-2.5 pr-10 text-[13px] transition-colors',
+                active
+                  ? 'bg-muted font-medium text-foreground'
+                  : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
+              )}
+            >
+              <span className="truncate">{item.title}</span>
+            </Link>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                className="absolute right-1 top-1/2 inline-flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-background focus-visible:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100 max-lg:opacity-100"
+                aria-label={t`Actions pour « ${item.title} »`}
+              >
+                <MoreHorizontal className="size-4" aria-hidden="true" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem
+                  disabled={pin.isPending}
+                  onSelect={() => pin.mutate({ id: item.id, pinned: !item.pinned })}
+                >
+                  {item.pinned ? <PinOff aria-hidden="true" /> : <Pin aria-hidden="true" />}
+                  {item.pinned ? <Trans>Désépingler</Trans> : <Trans>Épingler</Trans>}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  variant="destructive"
+                  disabled={remove.isPending}
+                  onSelect={() =>
+                    remove.mutate(item.id, {
+                      onSuccess: () => {
+                        if (active) navigate({ to: '/$lang/assistant', params: { lang } })
+                      },
+                    })
+                  }
+                >
+                  <Trash2 aria-hidden="true" />
+                  <Trans>Supprimer</Trans>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 

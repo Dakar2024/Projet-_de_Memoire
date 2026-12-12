@@ -1,13 +1,35 @@
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 import type { AskQuestionInput, Conversation } from '@/shared/api/contracts'
 import { useLocale } from '@/lib/i18n-utils'
-import { askQuestionFn, deleteConversationFn, getConversationFn, listConversationsFn } from './server'
+import {
+  askQuestionFn,
+  deleteConversationFn,
+  getConversationFn,
+  listConversationsFn,
+  pinConversationFn,
+  rewindConversationFn,
+} from './server'
 
+/** Unpinned conversations, newest first; the pinned ones have their own section. */
 export const conversationsQuery = queryOptions({
   queryKey: ['assistant', 'conversations'],
-  queryFn: () => listConversationsFn(),
+  queryFn: () => listConversationsFn({ data: { pinned: false } }),
   staleTime: 30_000,
 })
+
+export const pinnedConversationsQuery = queryOptions({
+  queryKey: [...conversationsQuery.queryKey, 'pinned'],
+  queryFn: () => listConversationsFn({ data: { pinned: true } }),
+  staleTime: 30_000,
+})
+
+/** Sidebar search; under the conversations key so asking, editing or deleting refreshes it too. */
+export const conversationSearchQuery = (q: string) =>
+  queryOptions({
+    queryKey: [...conversationsQuery.queryKey, 'search', q],
+    queryFn: () => listConversationsFn({ data: { q } }),
+    staleTime: 30_000,
+  })
 
 export const conversationQuery = (id: string) =>
   queryOptions({
@@ -33,6 +55,22 @@ export function useAskQuestion() {
         queryClient.invalidateQueries({ queryKey: conversationQuery(result.value.conversationId).queryKey }),
       ])
     },
+  })
+}
+
+export function useRewindConversation(conversationId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (messageId: string) => rewindConversationFn({ data: { id: conversationId, messageId } }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: conversationQuery(conversationId).queryKey }),
+  })
+}
+
+export function usePinConversation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { id: string; pinned: boolean }) => pinConversationFn({ data: input }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: conversationsQuery.queryKey }),
   })
 }
 

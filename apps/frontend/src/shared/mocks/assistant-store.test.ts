@@ -6,6 +6,8 @@ import {
   mockDeleteConversation,
   mockGetConversation,
   mockListConversations,
+  mockRewind,
+  mockSetPinned,
 } from './assistant-store'
 
 describe('cannedAnswer', () => {
@@ -56,5 +58,63 @@ describe('mock conversations', () => {
 
     expect(mockDeleteConversation('owner', id).ok).toBe(true)
     expect(mockListConversations('owner').map((c) => c.id)).not.toContain(id)
+  })
+})
+
+describe('editing, rewinding and searching a thread', () => {
+  function threeQuestions(owner: string) {
+    const first = mockAsk(owner, { question: 'Première question' })
+    if (!first.ok) throw new Error('mock refused the first question')
+    const conversationId = first.value.conversationId
+    mockAsk(owner, { conversationId, question: 'Deuxième question sur rs334' })
+    mockAsk(owner, { conversationId, question: 'Troisième question' })
+    const thread = mockGetConversation(owner, conversationId)
+    if (!thread.ok) throw new Error('thread missing')
+    return { conversationId, ids: thread.value.messages.map((m) => m.id) }
+  }
+
+  const questions = (owner: string, id: string) => {
+    const thread = mockGetConversation(owner, id)
+    return thread.ok ? thread.value.messages.filter((m) => m.role === 'user').map((m) => m.content) : []
+  }
+
+  it('replaces an edited question and everything after it', () => {
+    const { conversationId, ids } = threeQuestions('editor')
+    mockAsk('editor', { conversationId, question: 'Deuxième, corrigée', replaceMessageId: ids[2] })
+    expect(questions('editor', conversationId)).toEqual(['Première question', 'Deuxième, corrigée'])
+  })
+
+  it('renames the conversation when its first question is edited', () => {
+    const { conversationId, ids } = threeQuestions('renamer')
+    mockAsk('renamer', { conversationId, question: 'Nouveau départ', replaceMessageId: ids[0] })
+    const thread = mockGetConversation('renamer', conversationId)
+    expect(thread.ok && thread.value.title).toBe('Nouveau départ')
+  })
+
+  it('keeps the rewound question and its answer only', () => {
+    const { conversationId, ids } = threeQuestions('rewinder')
+    expect(mockRewind('rewinder', conversationId, ids[2]).ok).toBe(true)
+    const thread = mockGetConversation('rewinder', conversationId)
+    expect(thread.ok && thread.value.messages.map((m) => m.id)).toEqual(ids.slice(0, 4))
+    expect(mockRewind('rewinder', conversationId, ids[1]).ok).toBe(false)
+    expect(mockRewind('stranger', conversationId, ids[0]).ok).toBe(false)
+  })
+
+  it('finds a conversation by a later question, whatever the case', () => {
+    const { conversationId } = threeQuestions('searcher')
+    expect(mockListConversations('searcher', 'RS334').map((c) => c.id)).toEqual([conversationId])
+    expect(mockListConversations('searcher', 'absent')).toEqual([])
+  })
+})
+
+describe('pinning', () => {
+  it('lists pinned and unpinned conversations apart, and refuses a stranger', () => {
+    const first = mockAsk('pinner', { question: 'À épingler' })
+    const second = mockAsk('pinner', { question: 'Récente' })
+    if (!first.ok || !second.ok) throw new Error('mock refused a question')
+    expect(mockSetPinned('pinner', first.value.conversationId, true).ok).toBe(true)
+    expect(mockListConversations('pinner', undefined, true).map((c) => c.id)).toEqual([first.value.conversationId])
+    expect(mockListConversations('pinner', undefined, false).map((c) => c.id)).toEqual([second.value.conversationId])
+    expect(mockSetPinned('stranger', first.value.conversationId, false).ok).toBe(false)
   })
 })

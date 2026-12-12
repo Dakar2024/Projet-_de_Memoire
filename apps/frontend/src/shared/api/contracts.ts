@@ -315,6 +315,8 @@ export type AskQuestionInput = {
   panel?: PanelId
   /** Interface language: the RAG uses it only when the question's own language is unclear. */
   lang?: 'fr' | 'en'
+  /** Edit: this question and everything after it are replaced by the new exchange. */
+  replaceMessageId?: string
 }
 
 export type AskQuestionResponse = {
