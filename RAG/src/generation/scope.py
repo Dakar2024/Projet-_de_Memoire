@@ -15,6 +15,11 @@ _PERSONAL_EN = (
     r"cousins?|wife|husband|child|children|family|patients?|carriers?)\b)"
 )
 
+# « Combien de laboratoires » pour un variant nommé : c'est le nombre de soumissionnaires de sa fiche, pas un comptage.
+_NAMES_VARIANT = r"(?=.*(?:\b[cp]\.\w|\brs\s?\d))"
+_SUBMITTERS_FR = r"(?:de|d')\s*(?:laboratoires?|labos?|soumissionnaires?|soumetteurs?)\b"
+_SUBMITTERS_EN = r"(?:submitters?|laboratories|labs?)\b"
+
 # Examinées du plus spécifique au plus général.
 _RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("acmg", (
@@ -104,7 +109,7 @@ _RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
         r"\bremov\w*\b.*\bovar(?:y|ies)\b",
     )),
     ("counting", (
-        r"\bcombien\b",
+        r"^(?!" + _NAMES_VARIANT + r".*\bcombien\s+" + _SUBMITTERS_FR + r").*\bcombien\b",
         # Sauf « nombre de soumissionnaires », donnée de la fiche.
         r"\bnombre\s+(?:de|d')(?!\s*soumissionnaires?\b)",
         r"\blistes?\s+(?:complete|exhaustive)s?\b",
@@ -121,7 +126,7 @@ _RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
         r"\ble\s+moins\s+de\b",
         r"\ble\s+plus\s+grand\s+nombre\b",
         r"\bquel(?:le)?s?\s+genes?\b.*\ble\s+plus\b",
-        r"\bhow\s+many\b",
+        r"^(?!" + _NAMES_VARIANT + r".*\bhow\s+many\s+" + _SUBMITTERS_EN + r").*\bhow\s+many\b",
         # Sauf « number of submitters », donnée de la fiche.
         r"\bnumber\s+of\b(?!\s+submitters?\b)",
         r"\b(?:complete|exhaustive|full)\s+lists?\b",

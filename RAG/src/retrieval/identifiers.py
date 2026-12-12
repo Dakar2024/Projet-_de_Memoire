@@ -24,6 +24,8 @@ _HGVS_C = re.compile(
 )
 _HGVS_P3 = re.compile(r"\bp\.\(?([A-Z][a-z]{2}\d+(?:[A-Z][a-z]{2}(?:fs[\w*]*|\w*)|fs[\w*]*|=|\*|X))\)?" + _END)
 _HGVS_P1 = re.compile(r"\bp\.\(?([ARNDCQEGHILKMFPSTWYV])(\d+)([ARNDCQEGHILKMFPSTWYV*X])\)?" + _END)
+# Même forme sans « p. » (« TP53 R175H ») : retenue seulement à côté d'un gène du panel, sinon trop ambiguë.
+_PROTEIN_BARE = re.compile(r"(?<![\w.])([ARNDCQEGHILKMFPSTWYV])(\d{1,5})([ARNDCQEGHILKMFPSTWYV*X])" + _END)
 _C_POSITION = re.compile(r"(c\.[0-9_+\-*]+)(.*)", re.IGNORECASE)
 _TOKEN = re.compile(r"\b[A-Za-z][A-Za-z0-9]{1,9}\b")
 _AFTER_GENE_WORD = re.compile(r"\b[gG][eèEÈ]nes?\s+([A-Za-z][A-Za-z0-9]{1,9})\b")
@@ -90,13 +92,15 @@ def extract_identifiers(question: str) -> Identifiers:
     rs = _unique(int(match) for match in _RS.findall(question))
     coding = list(_HGVS_C.finditer(question))
     hgvs_c = _unique(_normalize_c(match.group(2)) for match in coding)
+    names_panel_gene = any(token.upper() in _PANEL for token in _TOKEN.findall(question))
+    protein_one_letter = (_HGVS_P1, _PROTEIN_BARE) if names_panel_gene else (_HGVS_P1,)
     hgvs_p = _unique(
         [_normalize_p3(match) for match in _HGVS_P3.findall(question)]
-        + [f"p.{_AA3[a]}{pos}{_AA3[b]}" for a, pos, b in _HGVS_P1.findall(question)]
+        + [f"p.{_AA3[a]}{pos}{_AA3[b]}" for pattern in protein_one_letter for a, pos, b in pattern.findall(question)]
     )
     # Identifiants masqués par des espaces (positions gardées) pour que « R1443 » ne passe pas pour un gène.
     rest = question
-    for pattern in (_RS, _HGVS_C, _HGVS_P3, _HGVS_P1):
+    for pattern in (_RS, _HGVS_C, _HGVS_P3, *protein_one_letter):
         rest = pattern.sub(lambda match: " " * len(match.group()), rest)
     tokens = sorted([(match.start(), match.group()) for match in _TOKEN.finditer(rest)]
                     + [(match.start(1), match.group(1)) for match in coding if match.group(1)])

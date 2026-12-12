@@ -258,3 +258,22 @@ def test_english_out_of_scope_questions(question, reason):
 ])
 def test_ordinary_english_questions_are_not_detected(question):
     assert detect_out_of_scope(question) is None
+
+
+@pytest.mark.parametrize("question", [
+    "Combien de laboratoires ont soumis PALB2 c.1592del ?",
+    "Combien de soumissionnaires pour rs80359550 ?",
+    "How many laboratories submitted PALB2 c.1592del?",
+    "How many submitters for BRCA2 p.Ser1982fs?",
+])
+def test_submitter_count_of_a_named_variant_is_not_counting(question):
+    """Le nombre de soumissionnaires est une donnée de la fiche (chat du 12/12, CH-B04)."""
+    assert detect_out_of_scope(question) is None
+
+
+@pytest.mark.parametrize("question", [
+    "Combien de laboratoires ont classé des variants de BRCA1 ?",
+    "How many laboratories submitted BRCA1 variants?",
+])
+def test_laboratory_count_without_a_variant_stays_counting(question):
+    assert detect_out_of_scope(question) == "counting"
