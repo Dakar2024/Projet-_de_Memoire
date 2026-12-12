@@ -16,6 +16,7 @@ from features.assistant.schemas import (
     ConversationSummary,
     FeedbackRequest,
     FeedbackResponse,
+    RewindRequest,
     UpdateConversationRequest,
 )
 from features.assistant.service import AssistantService
@@ -53,8 +54,9 @@ class AssistantController(Controller):
         assistant: NamedDependency[AssistantService],
         cursor: Annotated[str | None, QueryParameter(max_length=200)] = None,
         q: Annotated[str | None, QueryParameter(max_length=120)] = None,
+        pinned: Annotated[bool | None, QueryParameter()] = None,
     ) -> ConversationPage:
-        return await assistant.list_conversations(current_user, cursor, q)
+        return await assistant.list_conversations(current_user, cursor, q, pinned)
 
     @get("/conversations/{conversation_id:uuid}")
     async def get_conversation(
@@ -74,6 +76,16 @@ class AssistantController(Controller):
         assistant: NamedDependency[AssistantService],
     ) -> ConversationSummary:
         return await assistant.update_conversation(current_user, conversation_id, data)
+
+    @post("/conversations/{conversation_id:uuid}/rewind", status_code=HTTP_204_NO_CONTENT)
+    async def rewind(
+        self,
+        conversation_id: FromPath[UUID],
+        data: JSONBody[RewindRequest],
+        current_user: NamedDependency[User],
+        assistant: NamedDependency[AssistantService],
+    ) -> None:
+        await assistant.rewind(current_user, conversation_id, data)
 
     @delete("/conversations/{conversation_id:uuid}", status_code=HTTP_204_NO_CONTENT)
     async def delete_conversation(

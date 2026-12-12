@@ -1,4 +1,4 @@
-"""Small pure helpers for the conversation list: titles and pagination cursors."""
+"""Small pure helpers for conversations: titles, pagination cursors and thread cuts."""
 
 import base64
 from datetime import datetime
@@ -36,3 +36,19 @@ def decode_cursor(cursor: str) -> tuple[datetime, UUID]:
 def escape_like(text: str) -> str:
     """Escape LIKE wildcards so a search for "50%" matches the characters, not a pattern."""
     return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def messages_to_drop(thread: list[tuple[UUID, str]], question_id: UUID, *, keep_answer: bool) -> list[UUID] | None:
+    """Ids removed when a question is edited (it and what follows) or rewound to (what follows its answer).
+
+    `thread` is the (id, role) list in display order. None when the id is not a question of this thread.
+    """
+    index = next((i for i, (mid, role) in enumerate(thread) if mid == question_id and role == "user"), None)
+    if index is None:
+        return None
+    start = index
+    if keep_answer:
+        start += 1
+        if start < len(thread) and thread[start][1] == "assistant":
+            start += 1
+    return [mid for mid, _ in thread[start:]]

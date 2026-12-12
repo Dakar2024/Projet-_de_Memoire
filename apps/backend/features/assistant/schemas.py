@@ -20,6 +20,14 @@ class AskQuestionRequest(CamelModel):
     question:        Question
     panel:           PanelId | None = None
     lang:            Lang | None = None
+    # Edit: this question and everything after it are replaced by the new exchange, once the answer is in.
+    replace_message_id: UUID | None = None
+
+
+class RewindRequest(CamelModel):
+    """Question to go back to: it and its answer stay, the exchanges after it are deleted."""
+
+    message_id: UUID
 
 
 class SourceResponse(CamelModel):

@@ -22,12 +22,19 @@ from features.assistant.schemas import (
     FeedbackRequest,
     FeedbackResponse,
     PanelId,
+    RewindRequest,
     SourceResponse,
     UpdateConversationRequest,
     UserMessageResponse,
 )
 from features.assistant.tables import Conversation, Feedback, Message, MessageSource
-from features.assistant.threads import conversation_title, decode_cursor, encode_cursor, escape_like
+from features.assistant.threads import (
+    conversation_title,
+    decode_cursor,
+    encode_cursor,
+    escape_like,
+    messages_to_drop,
+)
 from features.auth.tables import User
 from features.usage import service as usage
 from features.usage.activity import record_activity
@@ -40,6 +47,16 @@ class ConversationNotFoundError(NotFoundError):
     def __init__(self) -> None:
         # Same answer for "absent" and "someone else's": existence is not revealed.
         super().__init__("Conversation introuvable")
+
+
+class MessageNotFoundError(NotFoundError):
+    def __init__(self) -> None:
+        super().__init__("Message introuvable")
+
+
+class EditWithoutConversationError(ValidationError):
+    def __init__(self) -> None:
+        super().__init__("Une question modifiée appartient à une conversation.")
 
 
 class PanelFilterUnavailableError(ValidationError):
@@ -69,6 +86,11 @@ class AssistantService:
             # No decorative filter: the RAG cannot restrict its search to a panel yet (§ 4.2).
             raise PanelFilterUnavailableError()
         conversation = await self._get_owned(user, data.conversation_id) if data.conversation_id else None
+        if data.replace_message_id is not None:
+            if conversation is None:
+                raise EditWithoutConversationError()
+            # Checked before the RAG call: a wrong id must not spend a quota unit.
+            await self._ids_to_drop(conversation.id, data.replace_message_id, keep_answer=False)
 
         config = await get_settings()
         await usage.ensure_budget(config)
@@ -104,6 +126,14 @@ class AssistantService:
                 await Conversation.update({Conversation.updated_at: answered_at}).where(
                     Conversation.id == conversation.id
                 ).run()
+                if data.replace_message_id is not None:
+                    dropped = await self._ids_to_drop(conversation.id, data.replace_message_id, keep_answer=False)
+                    await self._delete_messages(dropped)
+                    if not await Message.exists().where(Message.conversation == conversation.id).run():
+                        # The first question was edited: the title follows it.
+                        await Conversation.update({Conversation.title: conversation_title(data.question)}).where(
+                            Conversation.id == conversation.id
+                        ).run()
             question = Message(conversation=conversation.id, role="user", content=data.question, created_at=asked_at)
             await question.save().run()
             reply = await self._save_answer(conversation.id, answer, answered_at)
@@ -152,10 +182,30 @@ class AssistantService:
 
     # ── History ──────────────────────────────────────────────────────────────
 
-    async def list_conversations(self, user: User, cursor: str | None, q: str | None) -> ConversationPage:
+    async def list_conversations(
+        self, user: User, cursor: str | None, q: str | None, pinned: bool | None = None
+    ) -> ConversationPage:
+        """Newest first; `pinned` keeps only pinned (true) or unpinned (false) threads, for the sidebar sections."""
         where = _owned(user)
+        if pinned is not None:
+            where &= Conversation.pinned == pinned
         if q and q.strip():
-            where &= Conversation.title.ilike(f"%{escape_like(q.strip())}%")
+            pattern = f"%{escape_like(q.strip())}%"
+            # The title is the first question only: later questions of the thread are searched too.
+            asked = await (
+                Message.select(Message.conversation)
+                .where(
+                    (Message.conversation.user == user.id)
+                    & (Message.role == "user")
+                    & Message.content.ilike(pattern)
+                )
+                .distinct()
+                .run()
+            )
+            matches = Conversation.title.ilike(pattern)
+            if asked:
+                matches |= Conversation.id.is_in([row["conversation"] for row in asked])
+            where &= matches
         if cursor:
             updated_at, last_id = decode_cursor(cursor)
             # Keyset pagination on (updated_at, id), newest first: stable while new questions arrive.
@@ -216,6 +266,12 @@ class AssistantService:
             id=conversation.id, title=conversation.title, updated_at=conversation.updated_at, pinned=conversation.pinned
         )
 
+    async def rewind(self, user: User, conversation_id: UUID, data: RewindRequest) -> None:
+        """Goes back to a question: the exchanges after its answer are deleted, the RAG having no memory to undo."""
+        conversation = await self._get_owned(user, conversation_id)
+        async with Conversation._meta.db.transaction():
+            await self._delete_messages(await self._ids_to_drop(conversation.id, data.message_id, keep_answer=True))
+
     async def delete_conversation(self, user: User, conversation_id: UUID) -> None:
         updated = (
             await Conversation.update({Conversation.deleted_at: _now()})
@@ -253,6 +309,24 @@ class AssistantService:
         if conversation is None:
             raise ConversationNotFoundError()
         return conversation
+
+    async def _ids_to_drop(self, conversation_id: UUID, question_id: UUID, *, keep_answer: bool) -> list[UUID]:
+        rows = await (
+            Message.select(Message.id, Message.role)
+            .where(Message.conversation == conversation_id)
+            .order_by(Message.created_at, Message.id)
+            .run()
+        )
+        dropped = messages_to_drop([(r["id"], r["role"]) for r in rows], question_id, keep_answer=keep_answer)
+        if dropped is None:
+            raise MessageNotFoundError()
+        return dropped
+
+    @staticmethod
+    async def _delete_messages(ids: list[UUID]) -> None:
+        # Sources and feedback follow by cascade; usage events keep their cost, unlinked (set null).
+        if ids:
+            await Message.delete().where(Message.id.is_in(ids)).run()
 
     async def _sources_by_message(self, message_ids: list[UUID]) -> dict[UUID, list[MessageSource]]:
         if not message_ids:

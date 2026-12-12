@@ -290,3 +290,87 @@ def test_erasing_the_account_erases_the_history(client: TestClient, mailer: Reco
     assert sql("SELECT count(*) FROM conversations")[0]["count"] == 0
     # The month's spending is kept, without anyone attached to it.
     assert sql("SELECT count(*) FROM usage_events WHERE \"user\" IS NULL")[0]["count"] == 1
+
+
+def _thread(client: TestClient, conversation_id: str) -> list[tuple[str, str]]:
+    messages = client.get(f"/api/assistant/conversations/{conversation_id}").json()["messages"]
+    return [(m["role"], m["content"]) for m in messages]
+
+
+def test_editing_a_question_replaces_it_and_what_follows(client: TestClient, mailer: RecordingMailer, rag: FakeRag):
+    active_user(client, mailer, EMAIL)
+    conversation = ask(client, "Première question").json()["conversationId"]
+    ask(client, "Deuxième question", conversationId=conversation)
+    ask(client, "Troisième question", conversationId=conversation)
+    second = client.get(f"/api/assistant/conversations/{conversation}").json()["messages"][2]["id"]
+
+    assert ask(client, "Deuxième, corrigée", conversationId=conversation, replaceMessageId=second).status_code == 200
+
+    questions = [content for role, content in _thread(client, conversation) if role == "user"]
+    assert questions == ["Première question", "Deuxième, corrigée"]
+    assert len(_thread(client, conversation)) == 4
+    # The deleted answers keep their cost in the usage events, unlinked.
+    assert sql("SELECT count(*) FROM usage_events WHERE message IS NULL")[0]["count"] == 2
+
+
+def test_editing_the_first_question_renames_the_conversation(
+    client: TestClient, mailer: RecordingMailer, rag: FakeRag
+):
+    active_user(client, mailer, EMAIL)
+    conversation = ask(client, "Premiere questoin").json()["conversationId"]
+    first = client.get(f"/api/assistant/conversations/{conversation}").json()["messages"][0]["id"]
+    ask(client, "Première question", conversationId=conversation, replaceMessageId=first)
+    assert client.get(f"/api/assistant/conversations/{conversation}").json()["title"] == "Première question"
+
+
+def test_a_wrong_edit_target_spends_nothing(client: TestClient, mailer: RecordingMailer, rag: FakeRag):
+    active_user(client, mailer, EMAIL)
+    conversation = ask(client).json()["conversationId"]
+    answer = client.get(f"/api/assistant/conversations/{conversation}").json()["messages"][1]["id"]
+
+    assert ask(client, "x", conversationId=conversation, replaceMessageId=answer).status_code == 404
+    assert ask(client, "x", conversationId=conversation, replaceMessageId=str(uuid4())).status_code == 404
+    assert ask(client, "x", replaceMessageId=answer).status_code == 422
+    assert len(rag.requests) == 1
+    assert client.get("/api/me/usage").json()["used"] == 1
+
+
+def test_rewinding_keeps_the_question_and_its_answer(client: TestClient, mailer: RecordingMailer, rag: FakeRag):
+    active_user(client, mailer, EMAIL)
+    conversation = ask(client, "Première question").json()["conversationId"]
+    ask(client, "Deuxième question", conversationId=conversation)
+    first = client.get(f"/api/assistant/conversations/{conversation}").json()["messages"][0]["id"]
+    rewind = f"/api/assistant/conversations/{conversation}/rewind"
+
+    assert client.post(rewind, json={"messageId": first}).status_code == 204
+    assert [role for role, _ in _thread(client, conversation)] == ["user", "assistant"]
+    assert client.post(rewind, json={"messageId": str(uuid4())}).status_code == 404
+
+    # Someone else's thread: same 404 as a missing one.
+    active_user(client, mailer, OTHER)
+    assert client.post(rewind, json={"messageId": first}).status_code == 404
+    assert sql("SELECT count(*) FROM messages")[0]["count"] == 2
+
+
+def test_search_finds_a_later_question_of_a_thread(client: TestClient, mailer: RecordingMailer, rag: FakeRag):
+    active_user(client, mailer, EMAIL)
+    conversation = ask(client, "Que sait-on de BRCA2 c.5946del ?").json()["conversationId"]
+    ask(client, "Et rs334 dans HBB ?", conversationId=conversation)
+    ask(client, "Une autre conversation")
+
+    found = client.get("/api/assistant/conversations", params={"q": "RS334"}).json()["items"]
+    assert [item["id"] for item in found] == [conversation]
+
+
+def test_pinned_conversations_are_listed_apart(client: TestClient, mailer: RecordingMailer, rag: FakeRag):
+    active_user(client, mailer, EMAIL)
+    old = ask(client, "Ancienne conversation").json()["conversationId"]
+    recent = ask(client, "Conversation récente").json()["conversationId"]
+    assert client.patch(f"/api/assistant/conversations/{old}", json={"pinned": True}).status_code == 200
+
+    def listed(**params: str) -> list[str]:
+        return [item["id"] for item in client.get("/api/assistant/conversations", params=params).json()["items"]]
+
+    assert listed(pinned="true") == [old]
+    assert listed(pinned="false") == [recent]
+    assert listed() == [recent, old]

@@ -4,7 +4,7 @@ from uuid import uuid4
 import pytest
 
 from core.exceptions import ValidationError
-from features.assistant.threads import conversation_title, decode_cursor, encode_cursor, escape_like
+from features.assistant.threads import conversation_title, decode_cursor, encode_cursor, escape_like, messages_to_drop
 
 
 def test_short_question_is_the_title():
@@ -32,3 +32,29 @@ def test_bad_cursor_is_a_validation_error(cursor: str):
 
 def test_like_wildcards_are_escaped():
     assert escape_like("50%_a\\b") == "50\\%\\_a\\\\b"
+
+
+def _thread(n_exchanges: int):
+    ids = [uuid4() for _ in range(2 * n_exchanges)]
+    return ids, [(i, "user" if k % 2 == 0 else "assistant") for k, i in enumerate(ids)]
+
+
+def test_editing_a_question_drops_it_and_everything_after():
+    ids, thread = _thread(3)
+    assert messages_to_drop(thread, ids[2], keep_answer=False) == ids[2:]
+
+
+def test_rewinding_keeps_the_question_and_its_answer():
+    ids, thread = _thread(3)
+    assert messages_to_drop(thread, ids[2], keep_answer=True) == ids[4:]
+
+
+def test_rewinding_to_the_last_question_drops_nothing():
+    ids, thread = _thread(2)
+    assert messages_to_drop(thread, ids[2], keep_answer=True) == []
+
+
+@pytest.mark.parametrize("target", ["answer", "unknown"])
+def test_only_a_question_of_the_thread_can_be_a_target(target: str):
+    ids, thread = _thread(2)
+    assert messages_to_drop(thread, ids[1] if target == "answer" else uuid4(), keep_answer=False) is None
