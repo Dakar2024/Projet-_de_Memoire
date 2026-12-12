@@ -101,7 +101,7 @@ msgid "{0}–{1} sur {2}"
 msgstr "{0}–{1} sur {2}"
 
 #. placeholder {0}: source.stars
-#: src/features/assistant/components/ConversationReport.tsx:160
+#: src/features/assistant/components/ConversationReport.tsx:161
 msgid "{0}/4 étoiles"
 msgstr "{0}/4 étoiles"
 
@@ -402,7 +402,7 @@ msgid "Archive"
 msgstr "Archive"
 
 #. placeholder {0}: source.archive
-#: src/features/assistant/components/ConversationReport.tsx:161
+#: src/features/assistant/components/ConversationReport.tsx:162
 msgid "archive {0}"
 msgstr "archive {0}"
 
@@ -410,8 +410,8 @@ msgstr "archive {0}"
 msgid "Archive ClinVar"
 msgstr "Archive ClinVar"
 
-#: src/features/assistant/components/AnswerBlock.tsx:110
-#: src/features/assistant/components/AnswerBlock.tsx:112
+#: src/features/assistant/components/AnswerBlock.tsx:113
+#: src/features/assistant/components/AnswerBlock.tsx:115
 msgid "Arrêter la lecture vocale"
 msgstr "Arrêter la lecture vocale"
 
@@ -569,7 +569,7 @@ msgid "Autres (e-mail non confirmé, refusés)"
 msgstr "Autres (e-mail non confirmé, refusés)"
 
 #. placeholder {0}: source.previousSignificanceFr
-#: src/features/assistant/components/ConversationReport.tsx:156
+#: src/features/assistant/components/ConversationReport.tsx:157
 msgid "avant : {0}"
 msgstr "avant : {0}"
 
@@ -680,6 +680,10 @@ msgstr "Champs modifiés"
 msgid "Changement"
 msgstr "Changement"
 
+#: src/shared/components/LanguageSwitcher.tsx:39
+msgid "Changer de langue"
+msgstr "Changer de langue"
+
 #: src/features/auth/components/AuthArt.tsx:60
 msgid "Chaque affirmation reliée à sa fiche"
 msgstr "Chaque affirmation reliée à sa fiche"
@@ -747,7 +751,7 @@ msgstr "Cible"
 msgid "Clair"
 msgstr "Clair"
 
-#: src/features/assistant/components/ConversationReport.tsx:134
+#: src/features/assistant/components/ConversationReport.tsx:135
 msgid "Classification"
 msgstr "Classification"
 
@@ -966,7 +970,7 @@ msgstr "Copié"
 msgid "Copier"
 msgstr "Copier"
 
-#: src/features/assistant/components/AnswerBlock.tsx:163
+#: src/features/assistant/components/AnswerBlock.tsx:166
 msgid "Copier la réponse"
 msgstr "Copier la réponse"
 
@@ -1196,7 +1200,7 @@ msgstr "E-mail professionnel"
 msgid "Écrire un motif…"
 msgstr "Écrire un motif…"
 
-#: src/features/assistant/components/ConversationReport.tsx:75
+#: src/features/assistant/components/ConversationReport.tsx:76
 msgid "Édité le"
 msgstr "Édité le"
 
@@ -1370,12 +1374,12 @@ msgstr "Fermer le menu"
 msgid "Fiabilité"
 msgstr "Fiabilité"
 
-#: src/features/assistant/components/ConversationReport.tsx:150
+#: src/features/assistant/components/ConversationReport.tsx:151
 #: src/features/assistant/components/SourceCard.tsx:82
 msgid "fiche du gène"
 msgstr "fiche du gène"
 
-#: src/features/assistant/components/ConversationReport.tsx:151
+#: src/features/assistant/components/ConversationReport.tsx:152
 msgid "fiche maladie"
 msgstr "fiche maladie"
 
@@ -1383,12 +1387,12 @@ msgstr "fiche maladie"
 msgid "Fiche maladie"
 msgstr "Fiche maladie"
 
-#: src/features/assistant/components/ConversationReport.tsx:77
-#: src/features/assistant/components/ConversationReport.tsx:129
+#: src/features/assistant/components/ConversationReport.tsx:78
+#: src/features/assistant/components/ConversationReport.tsx:130
 msgid "Fiches ClinVar citées"
 msgstr "Fiches ClinVar citées"
 
-#: src/features/assistant/components/ConversationReport.tsx:136
+#: src/features/assistant/components/ConversationReport.tsx:137
 msgid "Fiches NCBI"
 msgstr "Fiches NCBI"
 
@@ -1450,7 +1454,7 @@ msgstr "Génétique ADN"
 msgid "Genomica — aide à la consultation de ClinVar, MedGen, HPO et NCBI Gene. Ne remplace pas l'interprétation clinique d'un biologiste."
 msgstr "Genomica — aide à la consultation de ClinVar, MedGen, HPO et NCBI Gene. Ne remplace pas l'interprétation clinique d'un biologiste."
 
-#: src/features/assistant/components/ConversationReport.tsx:71
+#: src/features/assistant/components/ConversationReport.tsx:72
 msgid "Genomica · Rapport de conversation"
 msgstr "Genomica · Rapport de conversation"
 
@@ -1557,7 +1561,7 @@ msgstr "Impossible de lire cette image."
 msgid "Impossible de revenir à ce message. Réessayez."
 msgstr "Impossible de revenir à ce message. Réessayez."
 
-#: src/features/assistant/components/ConversationReport.tsx:63
+#: src/features/assistant/components/ConversationReport.tsx:64
 msgid "Imprimer ou enregistrer en PDF"
 msgstr "Imprimer ou enregistrer en PDF"
 
@@ -1711,7 +1715,7 @@ msgstr "La double authentification est déjà activée pour ce compte."
 msgid "La durée de conservation doit être un nombre de jours positif ou vide."
 msgstr "La durée de conservation doit être un nombre de jours positif ou vide."
 
-#: src/features/assistant/components/AnswerBlock.tsx:112
+#: src/features/assistant/components/AnswerBlock.tsx:115
 msgid "La lecture vocale n'est pas prise en charge par ce navigateur."
 msgstr "La lecture vocale n'est pas prise en charge par ce navigateur."
 
@@ -1824,8 +1828,8 @@ msgstr "Lien expiré ou e-mail introuvable ? Recevoir un nouveau lien d’activa
 msgid "Lien non valable"
 msgstr "Lien non valable"
 
-#: src/features/assistant/components/AnswerBlock.tsx:110
-#: src/features/assistant/components/AnswerBlock.tsx:112
+#: src/features/assistant/components/AnswerBlock.tsx:113
+#: src/features/assistant/components/AnswerBlock.tsx:115
 msgid "Lire la réponse à voix haute"
 msgstr "Lire la réponse à voix haute"
 
@@ -1886,6 +1890,10 @@ msgstr "Menu utilisateur : {displayName}"
 msgid "Merci d’utiliser l’adresse de votre établissement."
 msgstr "Merci d’utiliser l’adresse de votre établissement."
 
+#: src/features/assistant/components/ConversationReport.tsx:18
+msgid "Message de conversation"
+msgstr "Message de conversation"
+
 #: src/features/admin/components/AdminSettings.tsx:147
 msgid "Message facultatif visible dans l’application · 1 000 caractères maximum."
 msgstr "Message facultatif visible dans l’application · 1 000 caractères maximum."
@@ -1907,7 +1915,7 @@ msgstr "Mise à jour mensuelle"
 msgid "Mode d’inscription"
 msgstr "Mode d’inscription"
 
-#: src/features/assistant/components/ConversationReport.tsx:96
+#: src/features/assistant/components/ConversationReport.tsx:97
 msgid "modèle"
 msgstr "modèle"
 
@@ -1915,7 +1923,7 @@ msgstr "modèle"
 msgid "Modèle"
 msgstr "Modèle"
 
-#: src/features/assistant/components/ConversationReport.tsx:79
+#: src/features/assistant/components/ConversationReport.tsx:80
 msgid "Modèle de génération"
 msgstr "Modèle de génération"
 
@@ -2046,7 +2054,7 @@ msgstr "Nombre d’étoiles de revue (0 à 4) reflétant le consensus des labora
 msgid "Nombre de variants par chromosome portant les gènes du panel."
 msgstr "Nombre de variants par chromosome portant les gènes du panel."
 
-#: src/features/assistant/components/ConversationReport.tsx:80
+#: src/features/assistant/components/ConversationReport.tsx:81
 msgid "non renseigné"
 msgstr "non renseigné"
 
@@ -2200,7 +2208,7 @@ msgstr "Paramètres jamais modifiés."
 msgid "Part P + LP"
 msgstr "Part P + LP"
 
-#: src/features/assistant/components/ConversationReport.tsx:109
+#: src/features/assistant/components/ConversationReport.tsx:110
 msgid "Pas de réponse enregistrée pour cette question."
 msgstr "Pas de réponse enregistrée pour cette question."
 
@@ -2351,7 +2359,7 @@ msgid "Quel variant examinons-nous aujourd'hui ?"
 msgstr "Quel variant examinons-nous aujourd'hui ?"
 
 #. placeholder {0}: index + 1
-#: src/features/assistant/components/ConversationReport.tsx:88
+#: src/features/assistant/components/ConversationReport.tsx:89
 msgid "Question {0}"
 msgstr "Question {0}"
 
@@ -2369,7 +2377,7 @@ msgid "Question hors du périmètre de l'outil."
 msgstr "Question hors du périmètre de l'outil."
 
 #: src/features/admin/components/AdminDashboard.tsx:96
-#: src/features/assistant/components/ConversationReport.tsx:76
+#: src/features/assistant/components/ConversationReport.tsx:77
 msgid "Questions"
 msgstr "Questions"
 
@@ -2574,7 +2582,7 @@ msgstr "Répartition des variants sur {0} chromosomes"
 msgid "Répartition par nombre d'étoiles ClinVar"
 msgstr "Répartition par nombre d'étoiles ClinVar"
 
-#: src/features/assistant/components/AnswerBlock.tsx:163
+#: src/features/assistant/components/AnswerBlock.tsx:166
 msgid "Réponse copiée"
 msgstr "Réponse copiée"
 
@@ -2641,7 +2649,7 @@ msgstr "Retour à l’analytique"
 msgid "Retour à la connexion"
 msgstr "Retour à la connexion"
 
-#: src/features/assistant/components/ConversationReport.tsx:54
+#: src/features/assistant/components/ConversationReport.tsx:55
 msgid "Retour à la conversation"
 msgstr "Retour à la conversation"
 
@@ -2657,7 +2665,7 @@ msgstr "Revenir à ce message"
 msgid "Revenir à ce message ? Les échanges qui suivent seront supprimés."
 msgstr "Revenir à ce message ? Les échanges qui suivent seront supprimés."
 
-#: src/features/assistant/components/ConversationReport.tsx:135
+#: src/features/assistant/components/ConversationReport.tsx:136
 msgid "Revue"
 msgstr "Revue"
 
@@ -2784,7 +2792,7 @@ msgstr "Soins infirmiers"
 msgid "Sombre"
 msgstr "Sombre"
 
-#: src/features/assistant/components/ConversationReport.tsx:117
+#: src/features/assistant/components/ConversationReport.tsx:118
 msgid "Sources : ClinVar et RefSeq (NCBI). Chaque lien ouvre la fiche exacte du variant ou du transcrit cité ; l’archive indique la version mensuelle de ClinVar utilisée."
 msgstr "Sources : ClinVar et RefSeq (NCBI). Chaque lien ouvre la fiche exacte du variant ou du transcrit cité ; l’archive indique la version mensuelle de ClinVar utilisée."
 
@@ -2895,7 +2903,7 @@ msgstr "Taux de réussite"
 msgid "Télécharger (.txt)"
 msgstr "Télécharger (.txt)"
 
-#: src/features/assistant/components/ConversationReport.tsx:59
+#: src/features/assistant/components/ConversationReport.tsx:60
 msgid "Télécharger le CSV des sources"
 msgstr "Télécharger le CSV des sources"
 
@@ -3083,7 +3091,7 @@ msgstr "Valider envoie au demandeur un e-mail avec le lien d’activation de son
 msgid "Valider le compte de {name} ?"
 msgstr "Valider le compte de {name} ?"
 
-#: src/features/assistant/components/ConversationReport.tsx:133
+#: src/features/assistant/components/ConversationReport.tsx:134
 msgid "Variant"
 msgstr "Variant"
 

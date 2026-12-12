@@ -241,7 +241,8 @@ export type PanelsResponse = {
  * Assistant answer statuses. The first four are the RAG generation schema; `unverifiable` is set by
  * the RAG itself when the generated text fails its deterministic checks (RAG/src/generation/answer.py).
  */
-export type AnswerStatus = 'answered' | 'partial' | 'not_in_sources' | 'out_of_scope' | 'unverifiable'
+/** `conversational`: a greeting or a question about Genomica, answered by a fixed text, without sources. */
+export type AnswerStatus = 'answered' | 'partial' | 'not_in_sources' | 'out_of_scope' | 'unverifiable' | 'conversational'
 
 export type ScopeReason = 'counting' | 'acmg' | 'frequency' | 'clinical_advice' | 'other' | 'gene_out_of_panel'
 

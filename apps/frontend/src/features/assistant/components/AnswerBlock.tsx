@@ -102,7 +102,10 @@ export function AnswerBlock({
       )}
 
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border/70 pt-2">
-        <p className="min-w-0 flex-1 text-xs leading-normal text-faint">{message.disclaimer}</p>
+        {/* The warning is about interpreting records: with none cited, there is nothing to interpret. */}
+        <p className="min-w-0 flex-1 text-xs leading-normal text-faint">
+          {message.sources.length > 0 ? message.disclaimer : null}
+        </p>
         <button
           type="button"
           onClick={onToggleSpeech}

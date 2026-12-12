@@ -15,6 +15,7 @@ const STATUS_LABELS: Record<AnswerStatus, MessageDescriptor> = {
   not_in_sources: msg`Aucune fiche correspondante dans les sources`,
   out_of_scope: msg`Question hors du périmètre de l'outil`,
   unverifiable: msg`Réponse non vérifiable : seules les fiches retrouvées sont citées`,
+  conversational: msg`Message de conversation`,
 }
 
 /**
@@ -27,7 +28,7 @@ export function ConversationReport({ conversation }: { conversation: Conversatio
   const items = exchanges(conversation)
   const sourceCount = items.reduce((sum, item) => sum + (item.answer?.sources.length ?? 0), 0)
   const generatedAt = new Date()
-  const disclaimer = items.find((item) => item.answer)?.answer?.disclaimer
+  const disclaimer = items.find((item) => item.answer?.disclaimer)?.answer?.disclaimer
   const models = [...new Set(items.flatMap((item) => (item.answer?.model ? [item.answer.model] : [])))]
   const dateTime = (iso: string) => new Date(iso).toLocaleString(i18n.locale, { dateStyle: 'long', timeStyle: 'short' })
 
