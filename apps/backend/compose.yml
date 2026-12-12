@@ -17,7 +17,10 @@ services:
   api:
     build:
       context: .
-    command: sh -c "piccolo migrations forwards all && uvicorn app:app --host 0.0.0.0 --port 8000 --reload"
+    # Polling only the code: walking the whole mount (a 500 MB local .venv included) took ~46 s per change on /mnt/d.
+    command: >-
+      sh -c "piccolo migrations forwards all &&
+      uvicorn app:app --host 0.0.0.0 --port 8000 --reload --reload-dir core --reload-dir features"
     ports:
       - "127.0.0.1:${API_PORT:-8100}:8000"
     env_file:
