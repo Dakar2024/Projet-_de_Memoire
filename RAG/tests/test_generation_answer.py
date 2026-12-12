@@ -96,7 +96,8 @@ def test_only_an_out_of_panel_gene_means_no_llm_call():
     client = StubClient(ok())
     res = result(question="Quels variants de MLH1 ?", flags=["gene_out_of_panel"])
     answer = generate_answer("Quels variants de MLH1 ?", res, client=client, profile=PROFILE, max_tokens=3000)
-    assert client.calls == 0 and answer.answer == messages.OUT_OF_SCOPE["gene_out_of_panel"]
+    assert client.calls == 0 and answer.answer == messages.out_of_panel(["MLH1"], "fr")
+    assert answer.answer.startswith("**MLH1** ne fait pas partie du panel") and "HBB" in answer.answer
 
 
 def test_all_cited_identifiers_missing_means_no_llm_call():
@@ -396,3 +397,22 @@ def test_fixed_english_messages_need_no_llm_call():
     answer = generate_answer("Is rs80357906 pathogenic?", result([], question="Is rs80357906 pathogenic?"),
                              client=client, profile=PROFILE, max_tokens=3000, language="en")
     assert client.calls == 0 and answer.answer == messages.no_document("en") and answer.language == "en"
+
+
+def test_a_missing_variant_on_an_out_of_panel_gene_gets_the_panel_message():
+    """Chat du 12/12 : « MLH1 c.1852_1854del » répondait « identifiant introuvable » au lieu du panel."""
+    q = "MLH1 c.1852_1854del est-il pathogène ?"
+    client = StubClient(ok())
+    res = result(docs=[], question=q, flags=["gene_out_of_panel", "identifier_not_found"],
+                 not_found=["c.1852_1854del"])
+    answer = generate_answer(q, res, client=client, profile=PROFILE, max_tokens=3000)
+    assert client.calls == 0
+    assert (answer.status, answer.scope_reason) == ("out_of_scope", "gene_out_of_panel")
+    assert answer.answer == messages.out_of_panel(["MLH1"], "fr")
+
+
+def test_a_missing_variant_on_a_panel_gene_keeps_the_identifier_message():
+    q = "BRCA1 c.99999del est-il pathogène ?"
+    res = result(docs=[], question=q, flags=["identifier_not_found"], not_found=["c.99999del"])
+    answer = generate_answer(q, res, client=StubClient(ok()), profile=PROFILE, max_tokens=3000)
+    assert answer.status == "not_in_sources" and "c.99999del" in answer.answer

@@ -145,3 +145,31 @@ def test_verify_answer_applies_the_english_rules_end_to_end():
     with pytest.raises(GenerationRejectedError):
         verify_answer("c.5266dup is not Pathogenic.", [doc()], ["clinvar:32716"], "answered", "", "en")
     verify_answer("c.5266dup is Pathogenic.", [doc()], ["clinvar:32716"], "answered", "", "en")
+
+
+@pytest.mark.parametrize("question", [
+    "s BRCA2 c.5946del pathogenic?",
+    "BRCA2 c.5946del benign?",
+    "review status BRCA1 c.5266dup",
+    "submitters for PALB2 c.1592del",
+])
+def test_a_short_english_question_is_recognised_by_its_domain_words(question):
+    """Faute de frappe du 12/12 : « s BRCA2 c.5946del pathogenic? » sans « Is » partait en français."""
+    assert detect_language(question) == "en"
+
+
+@pytest.mark.parametrize("question", [
+    "BRCA2 c.5946del pathogene",
+    "statut de revue BRCA1 c.5266dup",
+    "laboratoires PALB2 c.1592del",
+])
+def test_a_short_french_question_without_accents_is_recognised(question):
+    assert detect_language(question) == "fr"
+
+
+def test_an_undecided_question_takes_the_language_of_the_previous_one():
+    assert answer_language("BRCA2 c.5946del ?", "fr", previous="Is BRCA1 c.5266dup pathogenic?") == "en"
+
+
+def test_the_question_language_wins_over_the_previous_one():
+    assert answer_language("BRCA2 c.5946del est-il pathogène ?", "en", previous="Is it pathogenic?") == "fr"

@@ -47,8 +47,8 @@ class FakePipeline:
         with self.lock:
             self.free.append(slot)
 
-    def ask(self, slot, question, interface_language=None):
-        self.interface_language = interface_language
+    def ask(self, slot, question, interface_language=None, previous_question=None):
+        self.interface_language, self.previous_question = interface_language, previous_question
         with self.lock:
             if slot in self.in_use:
                 self.shared = True
@@ -133,6 +133,9 @@ def test_the_interface_language_reaches_the_pipeline_and_an_unknown_one_is_refus
         assert ask(c, lang="en").status_code == 200
         assert pipeline.interface_language == "en"
         assert ask(c, lang="de").status_code == 422
+        assert ask(c, previous_question="Is it pathogenic?").status_code == 200
+        assert pipeline.previous_question == "Is it pathogenic?"
+        assert ask(c, previous_question="x" * 1001).status_code == 422
     assert "language" in PipelineResult(Answer("answered", "a", (), "d", None, None, None, None, 0.0, 0.0, True),
                                         result(), {}).as_dict(include_trace=False)
 

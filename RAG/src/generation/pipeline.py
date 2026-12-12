@@ -14,10 +14,14 @@ from typing import Protocol, Self
 import psycopg
 import requests
 
+from RAG.src.generation import messages
 from RAG.src.generation.answer import Answer, generate_answer
+from RAG.src.generation.conversation import Topic, detect_conversation
 from RAG.src.generation.language import Language, answer_language
 from RAG.src.llm.common import LlmCall
-from RAG.src.retrieval.retriever import PANELS, Searcher, SearchResult, build_llm_client
+from RAG.src.retrieval.analysis import QueryAnalysis
+from RAG.src.retrieval.identifiers import extract_identifiers
+from RAG.src.retrieval.retriever import PANELS, Searcher, SearchResult, SearchTrace, build_llm_client
 from RAG.src.utils.config import DEFAULT_CONFIG_PATH, LlmProfile, load_generation_config, load_service_settings
 
 
@@ -49,10 +53,26 @@ class PipelineResult:
         return data
 
 
+def _conversation_result(question: str, topic: Topic, language: Language) -> PipelineResult:
+    """Construit la réponse fixe d'un message de conversation : ni recherche, ni LLM, ni source."""
+    answer = Answer(status="conversational", answer=messages.conversation(topic, language), sources=(), disclaimer="",
+                    scope_reason=None, rejected=None, provider_name=None, model=None, cost_usd=0.0, latency_ms=0.0,
+                    from_llm=False, language=language)
+    trace = SearchTrace(mode="conversation", identifiers=extract_identifiers(question),
+                        analysis=QueryAnalysis(english_query="", significance="none", disease=None, available=False,
+                                               profile="none"))
+    empty = SearchResult(question=question, documents=(), trace=trace)
+    return PipelineResult(answer=answer, search=empty, timings_ms={"analysis": 0.0, "search": 0.0,
+                                                                   "generation": 0.0, "total": 0.0})
+
+
 def answer_question(question: str, *, search: Callable[[str], SearchResult],
-                    generate: Callable[[str, SearchResult], Answer],
+                    generate: Callable[[str, SearchResult], Answer], language: Language = "fr",
                     clock: Callable[[], float] = time.perf_counter) -> PipelineResult:
-    """Enchaîne recherche et génération en les chronométrant."""
+    """Enchaîne recherche et génération en les chronométrant ; un message de conversation n'appelle ni l'une ni l'autre."""
+    topic = detect_conversation(question)
+    if topic is not None:
+        return _conversation_result(question, topic, language)
     start = clock()
     result = search(question)
     searched = clock()
@@ -152,12 +172,13 @@ class QuestionPipeline:
             self._busy.remove(id(slot))
         self._free.put(slot)
 
-    def ask(self, slot: Slot, question: str, interface_language: Language | None = None) -> PipelineResult:
-        """Répond à une question avec l'emplacement fourni, dans la langue de la question (sinon de l'interface)."""
+    def ask(self, slot: Slot, question: str, interface_language: Language | None = None,
+            previous_question: str | None = None) -> PipelineResult:
+        """Répond dans la langue de la question, sinon de la question précédente, sinon de l'interface."""
         g = self._generation
-        language = answer_language(question, interface_language)
+        language = answer_language(question, interface_language, previous=previous_question)
         return answer_question(
-            question, search=slot.searcher.search,
+            question, search=slot.searcher.search, language=language,
             generate=lambda q, r: generate_answer(q, r, client=slot.generator, profile=g.profile,
                                                   max_tokens=g.max_tokens, language=language))
 

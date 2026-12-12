@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 
+from ingestion.config import BREAST_CANCER_GENES, SICKLE_CELL_GENES
 from RAG.src.generation.language import Language
 
 SIGNIFICANCE_FR: dict[str, str] = {
@@ -67,8 +68,8 @@ OUT_OF_SCOPE: dict[str, str] = {
     "clinical_advice": ("Cet outil ne donne pas de conseil de prise en charge ni d'interprétation "
                         "clinique : il restitue ce que ClinVar documente."),
     "other": "Cette question sort du périmètre de l'outil, limité aux données ClinVar du panel de 18 gènes.",
-    "gene_out_of_panel": ("Ce gène ne fait pas partie du panel de l'outil (12 gènes du cancer du sein "
-                          "héréditaire, 6 gènes de la drépanocytose et des modificateurs de l'hémoglobine "
+    "gene_out_of_panel": ("Ce gène ne fait pas partie du panel de l'outil (12 gènes du cancer du sein, "
+                          "6 gènes de la drépanocytose et des modificateurs de l'hémoglobine "
                           "fœtale) : aucune fiche n'est disponible."),
 }
 
@@ -82,7 +83,7 @@ OUT_OF_SCOPE_EN: dict[str, str] = {
     "clinical_advice": ("This tool gives no management advice and no clinical interpretation: it reports what "
                         "ClinVar documents."),
     "other": "This question is outside the scope of the tool, limited to ClinVar data for the 18-gene panel.",
-    "gene_out_of_panel": ("This gene is not part of the tool's panel (12 hereditary breast cancer genes, 6 genes "
+    "gene_out_of_panel": ("This gene is not part of the tool's panel (12 breast cancer genes, 6 genes "
                           "of sickle cell disease and fetal hemoglobin modifiers): no record is available."),
 }
 
@@ -129,3 +130,66 @@ def history_sentence(variant: str | None, variation_id: str | None, previous: st
         return f"ClinVar history{where}: classified \"{previous}\" until {until}, before the current classification."
     return (f"Historique ClinVar{where} : classé « {previous} » jusqu'au {until}, "
             "avant la classification actuelle.")
+
+
+def out_of_panel(genes: list[str], language: Language = "fr") -> str:
+    """Rend le message d'un gène hors panel : le gène nommé, puis les 18 gènes couverts, par panel."""
+    breast, sickle = ", ".join(sorted(BREAST_CANCER_GENES)), ", ".join(sorted(SICKLE_CELL_GENES))
+    named = ", ".join(genes)
+    if language == "en":
+        subject = f"**{named}** is" if genes else "This gene is"
+        return (f"{subject} not part of the Genomica panel, which covers 18 genes:\n"
+                f"**Breast cancer**: {breast}\n**Sickle cell disease and fetal hemoglobin**: {sickle}\n"
+                "For this gene, please consult ClinVar directly.")
+    subject = f"**{named}** ne fait" if len(genes) == 1 else f"**{named}** ne font" if genes else "Ce gène ne fait"
+    return (f"{subject} pas partie du panel de Genomica, qui couvre 18 gènes :\n"
+            f"**Cancer du sein** : {breast}\n**Drépanocytose et hémoglobine fœtale** : {sickle}\n"
+            "Pour ce gène, consultez directement ClinVar.")
+
+
+_EXAMPLE_FR = "« BRCA2 c.5946del est-il pathogène ? »"
+_EXAMPLE_EN = "\"Is BRCA2 c.5946del pathogenic?\""
+_SOURCES_FR = ("- **ClinVar** : classification clinique des variants ;\n- **NCBI Gene** : description et localisation "
+               "des gènes ;\n- **RefSeq** : transcrits de référence (NM_…) ;\n- **MedGen** : maladies associées ;\n"
+               "- **HPO** : phénotypes cliniques.")
+_SOURCES_EN = ("- **ClinVar**: clinical classification of variants;\n- **NCBI Gene**: gene description and location;\n"
+               "- **RefSeq**: reference transcripts (NM_…);\n- **MedGen**: associated diseases;\n"
+               "- **HPO**: clinical phenotypes.")
+
+CONVERSATION: dict[str, str] = {
+    "greeting": ("Bonjour ! Je suis Genomica, un assistant de consultation des fiches ClinVar pour 18 gènes : "
+                 f"12 du cancer du sein et 6 de la drépanocytose.\nPosez-moi une question sur un variant, par exemple : "
+                 f"{_EXAMPLE_FR}"),
+    "thanks": "Avec plaisir. Posez une autre question sur un variant ou un gène du panel quand vous voulez.",
+    "about": ("Genomica aide à consulter les données publiques de génétique médicale pour un panel de 18 gènes : "
+              "12 du cancer du sein et 6 de la drépanocytose.\n"
+              "**Ce que je fais** : je retrouve la fiche ClinVar d'un variant (classification, statut de revue, "
+              "conditions, phénotypes) et je réponds en citant mes sources.\n"
+              "**Ce que je ne fais pas** : classer un variant selon l'ACMG, donner une fréquence en population ou "
+              "un avis clinique. Pour les comptages, voir l'écran Analytique.\n"
+              f"Exemple : {_EXAMPLE_FR}"),
+    "sources": f"Genomica s'appuie sur **5 sources publiques**, mises à jour chaque mois :\n{_SOURCES_FR}",
+    "author": ("Genomica a été développé dans le cadre d'un mémoire de master : un pipeline de données mensuel "
+               "(Airflow, Delta Lake) alimente un assistant RAG qui répond à partir des fiches ClinVar."),
+}
+
+CONVERSATION_EN: dict[str, str] = {
+    "greeting": ("Hello! I am Genomica, an assistant for consulting ClinVar records for 18 genes: 12 breast cancer "
+                 f"genes and 6 sickle cell disease genes.\nAsk me about a variant, for example: {_EXAMPLE_EN}"),
+    "thanks": "You are welcome. Ask another question about a variant or a gene of the panel whenever you like.",
+    "about": ("Genomica helps consult public medical genetics data for an 18-gene panel: 12 breast cancer genes and "
+              "6 sickle cell disease genes.\n"
+              "**What I do**: I find the ClinVar record of a variant (classification, review status, conditions, "
+              "phenotypes) and answer with my sources.\n"
+              "**What I do not do**: ACMG classification, population frequencies or clinical advice. For counts, "
+              "see the Analytics screen.\n"
+              f"Example: {_EXAMPLE_EN}"),
+    "sources": f"Genomica relies on **5 public sources**, updated every month:\n{_SOURCES_EN}",
+    "author": ("Genomica was developed as part of a master's thesis: a monthly data pipeline (Airflow, Delta Lake) "
+               "feeds a RAG assistant that answers from ClinVar records."),
+}
+
+
+def conversation(topic: str, language: Language = "fr") -> str:
+    """Rend le message fixe d'un sujet de conversation."""
+    return (CONVERSATION_EN if language == "en" else CONVERSATION)[topic]

@@ -144,10 +144,14 @@ def generate_answer(question: str, result: SearchResult, *, client, profile: Llm
     ids = trace.identifiers
     # Cas tranchés sans LLM : gène hors panel seul, identifiants tous absents, hors périmètre, aucun document.
     if "gene_out_of_panel" in trace.flags and not ids.genes and not ids.has_variant_identifier:
-        return _fixed("out_of_scope", messages.out_of_scope("gene_out_of_panel", language), documents, language,
+        return _fixed("out_of_scope", messages.out_of_panel(list(ids.out_of_panel), language), documents, language,
                       reason="gene_out_of_panel")
     cited_ids = [f"rs{r}" for r in ids.rs] + list(ids.hgvs_c) + list(ids.hgvs_p)
     if cited_ids and set(cited_ids) <= set(trace.not_found_identifiers):
+        # Variant introuvable écrit sur un gène hors panel (« MLH1 c.… ») : la vraie raison est le panel.
+        if ids.out_of_panel and not ids.genes:
+            return _fixed("out_of_scope", messages.out_of_panel(list(ids.out_of_panel), language), documents,
+                          language, reason="gene_out_of_panel")
         return _fixed("not_in_sources", messages.identifiers_not_found(cited_ids, language), documents, language)
     scope = detect_out_of_scope(question)
     if scope is not None:
