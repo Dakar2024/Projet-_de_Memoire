@@ -134,8 +134,20 @@ def diseases(snapshot: GoldSnapshot, panel: AnalyticsPanel | None) -> AnalyticsD
     )
 
 
+def _class_changes(changes: pl.DataFrame) -> pl.DataFrame:
+    """Keeps changes of simplified class: a relabelling inside one class (Benign → Benign/Likely benign) is not."""
+    labels = pl.concat([changes["significance_from"], changes["significance_to"]]).fill_null("").unique().to_list()
+    classes = {label: classify_significance(label or None) for label in labels}
+
+    def class_of(column: str) -> pl.Expr:
+        return pl.col(column).fill_null("").replace_strict(classes, return_dtype=pl.String)
+
+    return changes.filter(class_of("significance_from") != class_of("significance_to"))
+
+
 def reclassifications(snapshot: GoldSnapshot, panel: AnalyticsPanel | None) -> AnalyticsReclassificationsResponse:
-    changes = _in_panel(snapshot.reclassifications, panel)
+    archived = _in_panel(snapshot.reclassifications, panel)
+    changes = _class_changes(archived)
     by_month = (
         changes.with_columns(pl.col("changed_on").str.slice(0, 7).alias("month"))
         .group_by("month", "gene_symbol")
@@ -145,7 +157,7 @@ def reclassifications(snapshot: GoldSnapshot, panel: AnalyticsPanel | None) -> A
     latest = changes.sort(["changed_on", "alleleid"], descending=[True, False]).head(LATEST_RECLASSIFICATIONS)
     return AnalyticsReclassificationsResponse(
         # Reclassifications compare two archives: none can exist before the second one is loaded.
-        available_from_next_archive=changes.height == 0,
+        available_from_next_archive=archived.height == 0,
         by_month=[
             ReclassificationMonthItem(month=month, gene=gene, count=count)
             for month, gene, count in by_month.iter_rows()

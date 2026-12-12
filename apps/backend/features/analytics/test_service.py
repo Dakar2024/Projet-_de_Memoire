@@ -1,3 +1,4 @@
+import polars as pl
 import pytest
 
 from core.exceptions import NotFoundError
@@ -88,3 +89,23 @@ def test_only_the_loaded_archive_can_be_asked_for(snapshot: GoldSnapshot):
     service.check_archive(snapshot, ARCHIVE)
     with pytest.raises(NotFoundError):
         service.check_archive(snapshot, "2026-10")
+
+
+def test_a_relabelling_inside_one_class_is_not_a_reclassification(snapshot: GoldSnapshot):
+    """Seen in the 2026-12 archive: CDH1 « B → B » listed among the latest reclassifications."""
+    relabel = pl.DataFrame({
+        "alleleid": ["9"], "gene_symbol": ["BRCA1"], "significance_from": ["Benign"],
+        "significance_to": ["Benign/Likely benign"], "review_status_to": ["criteria provided, single submitter"],
+        "changed_on": ["2026-11-03"], "panel": ["brca"],
+    })
+    reclassifications = pl.concat([snapshot.reclassifications, relabel], how="diagonal_relaxed")
+    relabelled = GoldSnapshot(**{**snapshot.__dict__, "reclassifications": reclassifications})
+    result = service.reclassifications(relabelled, None)
+    assert all(item.from_class != item.to for item in result.latest)
+    assert sum(item.count for item in result.by_month) == 2
+
+
+def test_only_relabellings_still_mean_an_archive_was_compared(snapshot: GoldSnapshot):
+    same = snapshot.reclassifications.with_columns(pl.col("significance_to").alias("significance_from"))
+    result = service.reclassifications(GoldSnapshot(**{**snapshot.__dict__, "reclassifications": same}), None)
+    assert (result.available_from_next_archive, result.latest, result.by_month) == (False, [], [])
