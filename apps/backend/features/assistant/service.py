@@ -34,6 +34,7 @@ from features.assistant.threads import (
     encode_cursor,
     escape_like,
     messages_to_drop,
+    previous_question,
 )
 from features.auth.tables import User
 from features.usage import service as usage
@@ -101,7 +102,8 @@ class AssistantService:
         asked_at = _now()
         started = time.perf_counter()
         try:
-            answer = await self._rag.ask(data.question, data.lang)
+            previous = await self._previous_question(conversation.id, data.replace_message_id) if conversation else None
+            answer = await self._rag.ask(data.question, data.lang, previous)
         except AssistantError as error:
             await usage.release(user.id, day)
             await UsageEvent(
@@ -309,6 +311,16 @@ class AssistantService:
         if conversation is None:
             raise ConversationNotFoundError()
         return conversation
+
+    @staticmethod
+    async def _previous_question(conversation_id: UUID, before: UUID | None) -> str | None:
+        rows = await (
+            Message.select(Message.id, Message.role, Message.content)
+            .where(Message.conversation == conversation_id)
+            .order_by(Message.created_at, Message.id)
+            .run()
+        )
+        return previous_question([(r["id"], r["role"], r["content"]) for r in rows], before)
 
     async def _ids_to_drop(self, conversation_id: UUID, question_id: UUID, *, keep_answer: bool) -> list[UUID]:
         rows = await (

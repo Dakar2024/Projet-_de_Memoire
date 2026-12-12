@@ -38,6 +38,15 @@ def escape_like(text: str) -> str:
     return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
+def previous_question(thread: list[tuple[UUID, str, str]], before: UUID | None) -> str | None:
+    """Last question asked before `before` (the edited question), or the last of the thread when None.
+
+    `thread` is the (id, role, content) list in display order.
+    """
+    end = next((i for i, (mid, _, _) in enumerate(thread) if mid == before), len(thread))
+    return next((content for _, role, content in reversed(thread[:end]) if role == "user"), None)
+
+
 def messages_to_drop(thread: list[tuple[UUID, str]], question_id: UUID, *, keep_answer: bool) -> list[UUID] | None:
     """Ids removed when a question is edited (it and what follows) or rewound to (what follows its answer).
 

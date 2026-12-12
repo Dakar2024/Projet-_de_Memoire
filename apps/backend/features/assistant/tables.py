@@ -26,7 +26,7 @@ class Message(Table, tablename="messages"):
     role           = Varchar(length=16)  # user | assistant
     content        = Text()              # the question, or the answer text
     # Assistant only:
-    # answered | partial | not_in_sources | out_of_scope | unverifiable
+    # answered | partial | not_in_sources | out_of_scope | unverifiable | conversational
     status         = Varchar(length=32, null=True, default=None)
     scope_reason   = Varchar(length=32, null=True, default=None)
     history        = JSONB(null=True, default=None)  # list of sentences

@@ -40,6 +40,19 @@ def test_the_interface_language_is_sent_only_when_known():
     assert json.loads(bodies[1]) == {"question": "question", "trace": True}
 
 
+def test_the_previous_question_is_sent_when_there_is_one():
+    bodies: list[bytes] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        bodies.append(request.content)
+        return httpx.Response(200, json={"status": "conversational", "answer": "Bonjour !", "disclaimer": ""})
+
+    rag = RagClient(httpx.AsyncClient(transport=httpx.MockTransport(handler), base_url="http://rag"))
+    answer = asyncio.run(rag.ask("BRCA2 c.5946del ?", None, "Is BRCA1 c.5266dup pathogenic?"))
+    assert json.loads(bodies[0])["previous_question"] == "Is BRCA1 c.5266dup pathogenic?"
+    assert answer.status == "conversational"
+
+
 def test_unexpected_answer_shape_is_an_internal_error():
     transport = httpx.MockTransport(lambda _: httpx.Response(200, json={"status": "new-status"}))
     rag = RagClient(httpx.AsyncClient(transport=transport, base_url="http://rag"))

@@ -11,7 +11,8 @@ from features.assistant.rag_errors import AssistantError, assistant_unavailable,
 
 logger = logging.getLogger(__name__)
 
-AnswerStatus = Literal["answered", "partial", "not_in_sources", "out_of_scope", "unverifiable"]
+# `conversational`: a greeting or a question about Genomica, answered by a fixed text, without sources.
+AnswerStatus = Literal["answered", "partial", "not_in_sources", "out_of_scope", "unverifiable", "conversational"]
 Lang = Literal["fr", "en"]
 
 
@@ -81,12 +82,14 @@ class RagClient:
     def __init__(self, http: httpx.AsyncClient) -> None:
         self._http = http
 
-    async def ask(self, question: str, lang: Lang | None = None) -> RagAnswer:
-        """One question, alone: the RAG has no memory and must judge each question by itself."""
+    async def ask(self, question: str, lang: Lang | None = None, previous_question: str | None = None) -> RagAnswer:
+        """One question, judged by itself: the previous one only settles the language of an unclear question."""
         payload: dict[str, Any] = {"question": question, "trace": True}
-        # The RAG uses the interface language only when the question's own language is unclear.
+        # The RAG uses these only when the question's own language is unclear: previous question, then interface.
         if lang is not None:
             payload["lang"] = lang
+        if previous_question is not None:
+            payload["previous_question"] = previous_question
         try:
             response = await self._http.post("/v1/questions", json=payload)
         except httpx.TimeoutException:

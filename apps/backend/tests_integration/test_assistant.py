@@ -207,6 +207,22 @@ def test_unverifiable_answers_are_stored(client: TestClient, mailer: RecordingMa
     assert response.json()["message"]["status"] == "unverifiable"
 
 
+def test_conversational_answers_are_stored_without_sources(client: TestClient, mailer: RecordingMailer, rag: FakeRag):
+    active_user(client, mailer, EMAIL)
+    rag.reply(httpx.Response(200, json={"status": "conversational", "answer": "Bonjour !", "disclaimer": ""}))
+    message = ask(client, "Bonjour").json()["message"]
+    assert (message["status"], message["sources"], message["disclaimer"]) == ("conversational", [], "")
+
+
+def test_the_previous_question_settles_the_language(client: TestClient, mailer: RecordingMailer, rag: FakeRag):
+    active_user(client, mailer, EMAIL)
+    conversation = ask(client, "Is BRCA1 c.5266dup pathogenic?").json()["conversationId"]
+    ask(client, "BRCA2 c.5946del ?", conversationId=conversation)
+    first, second = (json.loads(r.content) for r in rag.requests)
+    assert "previous_question" not in first
+    assert second["previous_question"] == "Is BRCA1 c.5266dup pathogenic?"
+
+
 def test_admins_cannot_access_assistant_even_when_traces_are_enabled(client: TestClient):
     admin_login(client)
     assert ask(client).status_code == 403
