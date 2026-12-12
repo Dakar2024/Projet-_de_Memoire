@@ -9,8 +9,8 @@ peut répondre correctement que s'il s'appuie sur des données fiables, à jour 
 organisées. Ce dépôt construit exactement cela :
 
 1. **Collecter** chaque mois les données publiques de référence en génétique médicale (NCBI,
-   ClinVar, MedGen, HPO, RefSeq) pour un panel de **18 gènes** : 12 liés au cancer du sein
-   héréditaire, 6 liés à la drépanocytose.
+   ClinVar, MedGen, HPO, RefSeq) pour un panel de **18 gènes** : 12 liés au cancer du sein,
+   6 liés à la drépanocytose.
 2. **Nettoyer et structurer** ces données en plusieurs étapes successives (architecture
    dite « médaillon »), de la donnée brute jusqu'à des tables prêtes à être interrogées.
 3. **Orchestrer** l'ensemble automatiquement avec Apache Airflow, et stocker chaque étape

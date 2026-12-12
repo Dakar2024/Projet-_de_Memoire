@@ -6,7 +6,7 @@ mémoire (introduction, problématique, état de l'art médical). Date : 2026-09
 ## 1. Question de départ
 
 Le projet couvre deux maladies dans le panel de gènes (`ALL_GENES`,
-`src/ingestion/config.py`) : le cancer du sein héréditaire (12 gènes) et la drépanocytose /
+`src/ingestion/config.py`) : le cancer du sein (12 gènes) et la drépanocytose /
 modificateurs HbF (6 gènes). Question posée : laquelle privilégier comme cas d'usage
 principal du mémoire, sachant qu'un bioinformaticien a déjà transmis une ressource sur le
 cancer du sein ?
