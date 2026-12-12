@@ -14,6 +14,8 @@
 - Ne rien supposer sur le pipeline : lire le code avant d'affirmer.
 - Signaler risques, compromis et alternatives ; contredire si une demande est risquée.
 - Être clair : distinguer ce qui est vérifié de ce qui est supposé.
+- Avant toute implémentation : résumer d'abord ce qui a été compris de la demande, puis attendre
+  la correction ou l'accord du propriétaire.
 
 ## 2. Clean code — conventions du dépôt
 - Python 3.12, `from __future__ import annotations`, type hints partout.
