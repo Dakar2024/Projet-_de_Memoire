@@ -25,7 +25,9 @@ export async function backendFetch(
 ) {
   // Every call reaches the backend from this server: without the browser's address, all users would
   // share one rate limit. The backend reads only the last entry, the one written here.
-  const clientIp = getRequestIP()
+  // Behind nginx every request comes from the proxy, which overwrites X-Forwarded-For with the visitor's
+  // address; without a declared proxy the header is ignored, since any client could forge it.
+  const clientIp = getRequestIP({ xForwardedFor: process.env.TRUST_PROXY === 'true' })
   const response = await fetch(backendUrl(path), {
     method: init.method,
     headers: {

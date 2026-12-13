@@ -1,0 +1,4 @@
+# /etc/nginx/genomica-admin-ips.conf — adresses autorisées sur /fr/admin et /en/admin.
+# Une ligne par adresse ; ce fichier reste sur le serveur (il n'est pas versionné : ce sont des adresses personnelles).
+# Après modification : sudo nginx -t && sudo systemctl reload nginx
+allow 203.0.113.10;
