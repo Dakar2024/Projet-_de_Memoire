@@ -67,8 +67,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: production
-    permissions:
-      packages: read
+    permissions: {}
     steps:
       # Clé dédiée au déploiement et empreinte du serveur épinglée : aucune confiance au premier contact.
       - name: Préparer SSH
@@ -81,17 +80,12 @@ jobs:
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
 
-      # Jeton de ce job (lecture des paquets, expire avec lui) : aucun jeton GitHub durable sur le serveur.
+      # Images publiques : le serveur les télécharge sans identifiant, aucun jeton GitHub ne le traverse.
       - name: Déployer
-        env:
-          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REGISTRY_USER: ${{ github.actor }}
+        # Le SHA est développé ici, côté runner, avant l'envoi : c'est voulu (SC2029).
         run: |
-          printf '%s' "$REGISTRY_TOKEN" | ssh "$DEPLOY_USER@$DEPLOY_HOST" "docker login ghcr.io -u $REGISTRY_USER --password-stdin"
-          status=0
-          ssh "$DEPLOY_USER@$DEPLOY_HOST" "$DEPLOY_DIR/deploy/deploy.sh $SHA" || status=$?
-          ssh "$DEPLOY_USER@$DEPLOY_HOST" "docker logout ghcr.io"
-          exit "$status"
+          # shellcheck disable=SC2029
+          ssh "$DEPLOY_USER@$DEPLOY_HOST" "$DEPLOY_DIR/deploy/deploy.sh $SHA"
 
       - name: Vérifier le site
         run: curl --fail --silent --show-error --retry 5 --retry-delay 5 --retry-all-errors --output /dev/null "$SITE_URL/fr"

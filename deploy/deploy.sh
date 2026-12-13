@@ -8,6 +8,21 @@ REPO_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 # Hors du dépôt : un `git checkout` ne doit pas pouvoir l'effacer.
 STATE_FILE="$HOME/.genomica-deployed"
 
+# Docker se fait parfois couper la connexion au registre sur une grosse couche (300 Mo pour le backend) ;
+# un nouvel essai reprend les couches déjà reçues (reference/deploiement_continu.md).
+PULL_ATTEMPTS=3
+PULL_RETRY_DELAY_S=10
+
+pull_app_images() {
+    attempt=1
+    until IMAGE_TAG=$1 docker compose -f apps/compose.prod.yml --env-file apps/backend/.env pull --quiet; do
+        [ "$attempt" -lt "$PULL_ATTEMPTS" ] || return 1
+        echo "téléchargement des images interrompu, nouvel essai ($attempt/$PULL_ATTEMPTS)" >&2
+        attempt=$((attempt + 1))
+        sleep "$PULL_RETRY_DELAY_S"
+    done
+}
+
 # Chaîne de && : `set -e` ne s'applique pas dans une fonction appelée par un `if`.
 deploy() {
     sha=$1
@@ -16,7 +31,7 @@ deploy() {
         # Images de la pile données : dépendances seulement (le code est monté), reconstruites depuis le cache.
         # Seuls les conteneurs dont l'image ou la configuration change sont recréés : un run Airflow en cours continue.
         docker compose --profile monitoring up -d --build --remove-orphans &&
-        IMAGE_TAG=$sha docker compose -f apps/compose.prod.yml --env-file apps/backend/.env pull --quiet &&
+        pull_app_images "$sha" &&
         IMAGE_TAG=$sha docker compose -f apps/compose.prod.yml --env-file apps/backend/.env up -d --remove-orphans --wait
 }
 
