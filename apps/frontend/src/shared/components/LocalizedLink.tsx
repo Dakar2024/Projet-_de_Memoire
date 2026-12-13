@@ -13,6 +13,8 @@ type LocalizedLinkProps = Omit<LinkProps, 'to'> & {
   className?: string
   children?: React.ReactNode
   onClick?: React.MouseEventHandler<HTMLAnchorElement>
+  style?: React.CSSProperties
+  'aria-current'?: React.AriaAttributes['aria-current']
 }
 
 /**

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AccessRequest } from '@/shared/api/contracts'
-import { oldestRequests, waitingDays } from './pending'
+import { DASHBOARD_REQUEST_COUNT, oldestRequests } from './pending'
 
 const request = (id: string, createdAt: string): AccessRequest => ({
   id,
@@ -22,17 +22,9 @@ describe('oldestRequests', () => {
     ]
     expect(oldestRequests(requests, 2).map((r) => r.id)).toEqual(['a', 'b'])
   })
-})
 
-describe('waitingDays', () => {
-  const now = Date.parse('2026-12-07T12:00:00Z')
-
-  it('counts whole days since the request', () => {
-    expect(waitingDays('2026-12-07T08:00:00Z', now)).toBe(0)
-    expect(waitingDays('2026-12-04T11:00:00Z', now)).toBe(3)
-  })
-
-  it('never goes negative when the browser clock is behind', () => {
-    expect(waitingDays('2026-12-08T00:00:00Z', now)).toBe(0)
+  it('fills the overview card by default', () => {
+    const many = Array.from({ length: 6 }, (_, i) => request(`r${i}`, `2026-12-0${i + 1}T10:00:00Z`))
+    expect(oldestRequests(many)).toHaveLength(DASHBOARD_REQUEST_COUNT)
   })
 })

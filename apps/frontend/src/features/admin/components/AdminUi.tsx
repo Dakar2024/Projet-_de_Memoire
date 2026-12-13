@@ -1,136 +1,91 @@
-import { Trans, useLingui } from '@lingui/react/macro'
+import type { ReactNode } from 'react'
+import { Trans } from '@lingui/react/macro'
 import type { AccountStatus, AdminUserStatus } from '@/shared/api/contracts'
-import { MailWarning } from 'lucide-react'
-import { cn } from '@/lib/utils'
-import type { PeriodDays } from '../hooks'
+import { NotificationBell } from './NotificationBell'
 
-export function AdminPageHeading({
-  title,
-  description,
-  action,
-}: {
-  title: React.ReactNode
-  description?: React.ReactNode
-  action?: React.ReactNode
+/** Breadcrumb, title and subtitle on the left; page actions then the notification bell on the right. */
+export function PageHeader({ crumb, title, sub, right }: { crumb: ReactNode; title: ReactNode; sub: ReactNode; right?: ReactNode }) {
+  return (
+    <header className="gx-head">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <span className="gx-crumb">{crumb}</span>
+        <h1 className="gx-h1">{title}</h1>
+        <span className="gx-sub">{sub}</span>
+      </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+        {right}
+        <NotificationBell />
+      </div>
+    </header>
+  )
+}
+
+/** Grey segmented control of the mock-up (periods, filters with few values). */
+export function Seg<T extends string | number>({ label, options, value, onChange }: {
+  label: string
+  options: ReadonlyArray<readonly [T, ReactNode]>
+  value: T
+  onChange: (value: T) => void
 }) {
   return (
-    <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-      <div className="flex flex-col gap-2">
-        <h1 className="text-3xl font-semibold tracking-[-0.045em] sm:text-[2.125rem]">{title}</h1>
-        {description && <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground sm:text-[15px]">{description}</p>}
-      </div>
-      {action && <div className="shrink-0 sm:pb-0.5">{action}</div>}
+    <div role="group" aria-label={label} className="gx-seg">
+      {options.map(([id, text]) => (
+        <button key={String(id)} type="button" aria-pressed={value === id} onClick={() => onChange(id)}>{text}</button>
+      ))}
     </div>
   )
 }
 
-export function PeriodSelect({ value, onChange, statusFilter = false }: { value: PeriodDays; onChange: (value: PeriodDays) => void; statusFilter?: boolean }) {
-  const { t } = useLingui()
+export function Kpi({ label, value, note }: { label: ReactNode; value: ReactNode; note?: ReactNode }) {
   return (
-    <label className="flex items-center gap-2 text-sm text-muted-foreground">
-      <span className="sr-only">{t`Période`}</span>
-      <select
-        value={value}
-        onChange={(event) => onChange(Number(event.target.value) as PeriodDays)}
-        className="min-h-11 rounded-xl border border-input bg-card px-3.5 text-sm font-medium text-foreground shadow-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
-      >
-        {statusFilter ? (
-          <>
-            <option value={1}>{t`Actif maintenant`}</option>
-            <option value={7}>{t`Actifs · 7 jours`}</option>
-            <option value={30}>{t`Actifs · 30 jours`}</option>
-            <option value={90}>{t`Actifs · 90 jours`}</option>
-          </>
-        ) : (
-          <>
-            <option value={1}>{t`Aujourd'hui`}</option>
-            <option value={7}>{t`7 derniers jours`}</option>
-            <option value={30}>{t`30 derniers jours`}</option>
-            <option value={90}>{t`90 derniers jours`}</option>
-          </>
-        )}
-      </select>
-    </label>
-  )
-}
-
-export function MetricCard({
-  label,
-  value,
-  detail,
-  tone = 'default',
-  icon,
-  onClick,
-}: {
-  label: React.ReactNode
-  value: string | number
-  detail?: React.ReactNode
-  tone?: 'default' | 'warning' | 'danger'
-  icon?: React.ReactNode
-  onClick?: () => void
-}) {
-  return (
-    <div
-      className={cn(
-        'group flex min-h-36 flex-col justify-between rounded-[22px] border border-border/80 bg-card p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-elevated',
-        onClick && 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50',
-      )}
-      role={onClick ? 'button' : undefined}
-      tabIndex={onClick ? 0 : undefined}
-      onClick={onClick}
-      onKeyDown={onClick ? (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onClick() } } : undefined}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <p className="text-[13px] font-medium leading-5 text-muted-foreground">{label}</p>
-        {icon && (
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border text-muted-foreground">
-            {icon}
-          </span>
-        )}
-      </div>
-      <div className="mt-5">
-        <p
-          className={cn(
-            'text-[2rem] font-semibold tabular-nums tracking-[-0.045em]',
-            tone === 'warning' && 'text-warning',
-            tone === 'danger' && 'text-destructive',
-          )}
-        >
-          {value}
-        </p>
-        {detail && <p className="mt-1.5 text-xs leading-relaxed text-faint">{detail}</p>}
-      </div>
+    <div className="gx-kpi">
+      <span className="gx-kpi-label">{label}</span>
+      <span className="gx-kpi-value">{value}</span>
+      {note && <span className="gx-note">{note}</span>}
     </div>
   )
 }
 
-/** "Pending" alone hides who must act: the step (admin decides, user clicks the activation link) is shown instead. */
-const PENDING_STEP: Partial<Record<AccountStatus, React.ReactNode>> = {
+const PENDING_STEP: Partial<Record<AccountStatus, ReactNode>> = {
   pending_review: <Trans>À valider</Trans>,
   pending_activation: <Trans>Activation en attente</Trans>,
 }
 
-export function AdminStatusBadge({ status, accountStatus }: { status: AdminUserStatus; accountStatus?: AccountStatus }) {
-  const label: Record<AdminUserStatus, React.ReactNode> = {
+const STATUS_TONE: Record<AdminUserStatus, string> = {
+  active: 'gx-tag-green',
+  inactive: 'gx-tag-grey',
+  pending: 'gx-tag-orange',
+  rejected: 'gx-tag-red',
+  suspended: 'gx-tag-grey',
+}
+
+export function StatusTag({ status, accountStatus }: { status: AdminUserStatus; accountStatus?: AccountStatus }) {
+  const label: Record<AdminUserStatus, ReactNode> = {
     active: <Trans>Actif</Trans>,
     inactive: <Trans>Inactif</Trans>,
     pending: (accountStatus && PENDING_STEP[accountStatus]) ?? <Trans>En attente</Trans>,
     rejected: <Trans>Refusé</Trans>,
     suspended: <Trans>Suspendu</Trans>,
   }
-  const tone: Record<AdminUserStatus, string> = {
-    active: 'border-success/30 text-success',
-    inactive: 'border-destructive/30 text-destructive',
-    pending: 'border-warning/30 text-warning',
-    rejected: 'border-destructive/30 text-destructive',
-    suspended: 'border-destructive/30 text-destructive',
-  }
+  return <span className={`gx-tag ${STATUS_TONE[status]}`}>{label[status]}</span>
+}
+
+/** Teal initials disc; with `online` set, the green or grey presence dot of the mock-up. */
+export function Avatar({ name, online, size = 34 }: { name: string; online?: boolean; size?: number }) {
   return (
-    <span className={cn('inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium', tone[status])}>
-      {(status === 'active' || status === 'inactive') && <span className={cn('size-1.5 rounded-full animate-pulse', status === 'active' ? 'bg-success' : 'bg-destructive')} aria-hidden="true" />}
-      {label[status]}
+    <span className="gx-av">
+      <span style={{ width: size, height: size, fontSize: Math.round(size * 0.36) }} aria-hidden="true">{initialsOf(name)}</span>
+      {online !== undefined && (
+        <span className="gx-av-dot" style={{ background: online ? 'var(--gx-green)' : 'var(--gx-grey-dot)' }} aria-hidden="true" />
+      )}
     </span>
   )
+}
+
+/** "Dr Awa Ndiaye" → "AN"; an e-mail falls back to its first letters. */
+export function initialsOf(name: string): string {
+  const parts = name.replace(/^Dr\.?\s+/i, '').trim().split(/[\s@.]+/).filter(Boolean)
+  return parts.slice(0, 2).map((part) => part[0]?.toUpperCase() ?? '').join('') || '?'
 }
 
 export function formatDate(value: string | null, locale: string): string {
@@ -170,12 +125,8 @@ export function formatRelative(value: string, locale: string, now = Date.now()):
   return format.format(Math.round(amount), 'year')
 }
 
-/** Marks accounts admitted through a personal domain opened by the admin (approach kept on 2026-12-08). */
-export function PersonalEmailBadge() {
-  return (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-      <MailWarning className="size-3" aria-hidden="true" />
-      <Trans>Adresse personnelle</Trans>
-    </span>
-  )
+export function formatMinutes(value: number | null, locale: string): string {
+  if (value === null) return '—'
+  if (value < 1) return '< 1 min'
+  return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(value)} min`
 }

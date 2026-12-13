@@ -7,11 +7,11 @@ import type {
   AdminAnalyticsResponse,
   AdminAuditResponse,
   AdminDashboardResponse,
+  AdminPresenceSeries,
   AdminSettings,
   AdminUserDetails,
   AdminUsersResponse,
   ApiErrorCode,
-  DomainAccounts,
 } from '@/shared/api/contracts'
 import { USE_MOCKS, backendFetch, errorCode } from '@/shared/api/backend'
 import {
@@ -24,12 +24,11 @@ import {
   mockAdminGetSettings,
   mockAdminGetUser,
   mockAdminListUsers,
+  mockAdminPresence,
   mockAdminSaveSettings,
   mockAdminSetUserStatus,
   mockAdminUpdateUser,
   mockDecide,
-  mockDomainAccounts,
-  mockSuspendDomain,
   mockUserForToken,
 } from '@/shared/mocks/auth-store'
 import { MOCK_COOKIE } from '@/features/auth/server'
@@ -50,13 +49,7 @@ const auditPageSchema = pageSchema.extend({ target: z.uuid().optional() })
 
 const userListSchema = pageSchema.extend({
   query: z.string().trim().max(120).default(''),
-  status: z.enum(['active', 'inactive', 'pending', 'suspended', 'rejected']).optional(),
-  mailbox: z.enum(['personal', 'institutional']).optional(),
-})
-
-// Same pattern as DOMAIN_PATTERN in apps/backend/features/admin/schemas.py.
-const domainSchema = z.object({
-  domain: z.string().max(255).regex(/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/),
+  status: z.enum(['active', 'inactive', 'online', 'offline', 'pending', 'suspended', 'rejected']).optional(),
 })
 
 const userIdSchema = z.object({ id: z.string().min(1).max(64) })
@@ -71,12 +64,10 @@ const setUserStatusSchema = userIdSchema.extend({
 })
 
 const settingsSchema = z.object({
-  registrationMode: z.enum(['admin_review', 'open_domains', 'invite_only']),
-  allowedEmailDomains: z.array(z.string().trim().min(1).max(255)).max(100),
+  registrationMode: z.enum(['admin_review', 'invite_only']),
   defaultDailyQuota: z.number().int().min(0).max(100_000),
   monthlyBudgetUsd: z.number().min(0).max(1_000_000),
   conversationRetentionDays: z.number().int().min(1).max(36_500).nullable(),
-  bannerMessage: z.string().trim().max(1000),
 })
 
 function mockAdminId(): string {
@@ -140,7 +131,6 @@ export const listAdminUsersFn = createServerFn({ method: 'GET' })
       offset: String(data.offset),
     })
     if (data.status) params.set('status', data.status)
-    if (data.mailbox) params.set('mailbox', data.mailbox)
     const response = await backendFetch(`/api/admin/users?${params}`, { method: 'GET' })
     if (!response.ok) throw new Error(`admin/users: ${response.status}`)
     return (await response.json()) as AdminUsersResponse
@@ -208,6 +198,16 @@ export const getAdminActivityFn = createServerFn({ method: 'GET' })
     return (await response.json()) as AdminActivityResponse
   })
 
+export const getAdminPresenceFn = createServerFn({ method: 'GET' })
+  .inputValidator(z.object({ period: z.enum(['day', 'week', 'month']) }))
+  .handler(async ({ data }): Promise<AdminPresenceSeries> => {
+    requireMockAdmin()
+    if (USE_MOCKS) return mockAdminPresence(data.period)
+    const response = await backendFetch(`/api/admin/presence?period=${data.period}`, { method: 'GET' })
+    if (!response.ok) throw new Error(`admin/presence: ${response.status}`)
+    return (await response.json()) as AdminPresenceSeries
+  })
+
 export const getAdminAnalyticsFn = createServerFn({ method: 'GET' })
   .inputValidator(periodSchema)
   .handler(async ({ data }): Promise<AdminAnalyticsResponse> => {
@@ -248,29 +248,4 @@ export const saveAdminSettingsFn = createServerFn({ method: 'POST' })
     }
     const response = await backendFetch('/api/admin/settings', { method: 'PATCH', json: data })
     return response.ok ? { ok: true } : { ok: false, code: await errorCode(response) }
-  })
-
-/** How many accounts still use a personal domain the admin just closed. */
-export const getDomainAccountsFn = createServerFn({ method: 'GET' })
-  .inputValidator(domainSchema)
-  .handler(async ({ data }): Promise<DomainAccounts> => {
-    requireMockAdmin()
-    if (USE_MOCKS) return mockDomainAccounts(data.domain)
-    const response = await backendFetch(`/api/admin/domains/${encodeURIComponent(data.domain)}/accounts`, {
-      method: 'GET',
-    })
-    if (!response.ok) throw new Error(`admin/domains: ${response.status}`)
-    return (await response.json()) as DomainAccounts
-  })
-
-/** Suspends the active accounts of a closed personal domain; only on the admin's explicit choice. */
-export const suspendDomainFn = createServerFn({ method: 'POST' })
-  .inputValidator(domainSchema)
-  .handler(async ({ data }): Promise<AdminValueResult<number>> => {
-    if (USE_MOCKS) return mockSuspendDomain(data.domain, mockAdminId())
-    const response = await backendFetch(`/api/admin/domains/${encodeURIComponent(data.domain)}/suspend`, {
-      method: 'POST',
-    })
-    if (!response.ok) return { ok: false, code: await errorCode(response) }
-    return { ok: true, value: ((await response.json()) as { suspended: number }).suspended }
   })
