@@ -1,9 +1,20 @@
+from typing import cast
+
 import numpy as np
 import pytest
 
+from RAG.src.embeddings.embedder import EmbeddingClient
+from RAG.src.llm.groq import GroqClient
 from RAG.src.retrieval.analysis import QueryAnalysis
-from RAG.src.retrieval.retriever import PgSearchStore, RetrievedDocument, SearchSettings, check_index_models, search
-from RAG.src.utils.errors import QuestionRejectedError, RagConfigurationError
+from RAG.src.retrieval.retriever import (
+    PgSearchStore,
+    RetrievedDocument,
+    Searcher,
+    SearchSettings,
+    check_index_models,
+    search,
+)
+from RAG.src.utils.errors import IndexEmptyError, QuestionRejectedError, RagConfigurationError
 
 SETTINGS = SearchSettings(k=10, min_filtered=3, max_question_chars=1000)
 KNOWN = ("Pathogenic", "Likely pathogenic", "Pathogenic/Likely pathogenic", "Benign", "Uncertain significance")
@@ -223,10 +234,59 @@ def test_connection_disables_prepared_plans(monkeypatch):
 
 
 def test_check_index_models():
-    check_index_models(("fp",), "fp")
-    for bad in ((), ("fp", "autre"), ("autre",)):
+    assert check_index_models(("fp",), "fp") is True
+    # Installation neuve : index pas encore construit, pas une incohérence.
+    assert check_index_models((), "fp") is False
+    for bad in (("fp", "autre"), ("autre",)):
         with pytest.raises(RagConfigurationError):
             check_index_models(bad, "fp")
+
+
+class _ModelsStore:
+    """Renvoie successivement les modèles présents dans l'index."""
+
+    def __init__(self, *answers):
+        self.answers, self.closed = list(answers), False
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc_info):
+        self.closed = True
+
+    def index_models(self):
+        return self.answers.pop(0)
+
+
+def _bare_searcher(store):
+    s = Searcher.__new__(Searcher)
+    s._store, s._fingerprint, s._indexed = store, "fp", False
+    return s
+
+
+def test_searcher_opens_on_an_empty_index_but_not_on_another_model():
+    s = _bare_searcher(_ModelsStore(()))
+    assert s.__enter__() is s and s._indexed is False
+    store = _ModelsStore(("autre",))
+    with pytest.raises(RagConfigurationError):
+        _bare_searcher(store).__enter__()
+    assert store.closed
+
+
+def test_empty_index_is_rechecked_before_each_search_until_filled():
+    s = _bare_searcher(_ModelsStore((), ("fp",)))
+    # Vérifié avant tout appel : le Searcher nu n'a ni configuration ni client.
+    with pytest.raises(IndexEmptyError):
+        s.search("Que sait-on de rs80357906 ?")
+    s._require_index()
+    # Vérifié une fois pour toutes : une nouvelle requête viderait la liste et lèverait.
+    s._require_index()
+
+
+def test_a_wrong_model_found_after_opening_is_still_refused():
+    s = _bare_searcher(_ModelsStore(("autre",)))
+    with pytest.raises(RagConfigurationError):
+        s._require_index()
 
 
 def _captured_sql(monkeypatch):
@@ -272,7 +332,7 @@ def test_doc_ids_sha256_sorts_in_python_before_hashing():
 
     from RAG.src.retrieval.retriever import doc_ids_sha256
 
-    expected = hashlib.sha256("clinvar:1\nclinvar:2\ngene:BRCA1".encode()).hexdigest()
+    expected = hashlib.sha256(b"clinvar:1\nclinvar:2\ngene:BRCA1").hexdigest()
     assert doc_ids_sha256(["gene:BRCA1", "clinvar:2", "clinvar:1"]) == expected
     assert doc_ids_sha256(iter(["clinvar:2", "gene:BRCA1", "clinvar:1"])) == expected
 
@@ -332,28 +392,27 @@ def _profile(backend):
 
     if backend == "groq":
         return LlmProfile("essai", "openai/gpt-oss-120b", "groq", "Groq", None, backend="groq")
-    return LlmProfile("oss", "openai/gpt-oss-120b", "deepinfra/bf16", "DeepInfra", "bf16", backend=backend)
+    return LlmProfile("oss", "openai/gpt-oss-120b", "groq", "Groq", None, backend=backend)
 
 
 def test_the_llm_client_follows_the_profile_backend():
+    from RAG.src.llm.gemini import GeminiClient
     from RAG.src.llm.groq import GroqClient
-    from RAG.src.llm.openrouter import OpenRouterClient
     from RAG.src.retrieval.retriever import build_llm_client
 
-    assert isinstance(build_llm_client(_profile("openrouter"), {"OPENROUTER_API_KEY": "sk-or"}, 30.0),
-                      OpenRouterClient)
     assert isinstance(build_llm_client(_profile("groq"), {"GROQ_API_KEY": "gsk"}, 30.0), GroqClient)
+    assert isinstance(build_llm_client(_profile("gemini"), {"GEMINI_API_KEY": "AIza"}, 30.0), GeminiClient)
 
 
 def test_only_the_key_of_the_chosen_backend_is_required():
     from RAG.src.retrieval.retriever import build_llm_client
 
     with pytest.raises(RagConfigurationError, match="GROQ_API_KEY"):
-        build_llm_client(_profile("groq"), {"OPENROUTER_API_KEY": "sk-or"}, 30.0)
-    with pytest.raises(RagConfigurationError, match="OPENROUTER_API_KEY"):
-        build_llm_client(_profile("openrouter"), {"GROQ_API_KEY": "gsk"}, 30.0)
+        build_llm_client(_profile("groq"), {"GEMINI_API_KEY": "AIza"}, 30.0)
+    with pytest.raises(RagConfigurationError, match="GEMINI_API_KEY"):
+        build_llm_client(_profile("gemini"), {"GROQ_API_KEY": "gsk"}, 30.0)
     with pytest.raises(RagConfigurationError, match="backend"):
-        build_llm_client(_profile("ollama"), {"OPENROUTER_API_KEY": "sk-or", "GROQ_API_KEY": "gsk"}, 30.0)
+        build_llm_client(_profile("openrouter"), {"GROQ_API_KEY": "gsk", "GEMINI_API_KEY": "AIza"}, 30.0)
 
 
 def test_each_missing_identifier_is_named_in_the_trace():
@@ -395,7 +454,9 @@ def test_searcher_close_closes_the_embedder_and_the_llm_client():
             closed.append(self.name)
 
     searcher = Searcher.__new__(Searcher)
-    searcher._embedder, searcher._llm = Closable("embedder"), Closable("llm")
+    # Faux clients : seule `close` est appelée par `Searcher.close`.
+    searcher._embedder = cast(EmbeddingClient, Closable("embedder"))
+    searcher._llm = cast(GroqClient, Closable("llm"))
     searcher.close()
 
     assert closed == ["embedder", "llm"]

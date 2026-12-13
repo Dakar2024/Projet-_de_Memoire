@@ -1,31 +1,36 @@
+"""Entrées-sorties du lac médaillon (`file://` ou `s3://`) et protocole de partition."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import re
 import shutil
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import polars as pl
-from botocore.exceptions import ClientError
+from botocore.exceptions import BotoCoreError, ClientError
 
-from ingestion.config import current_lake_uri
+from ingestion.config import LOGICAL_DATE_PATTERN, current_lake_uri
 
 S3_SCHEME = "s3://"
 FILE_SCHEME = "file://"
 
 SUCCESS_MARKER = "_SUCCESS"
 MANIFEST_NAME = "manifest.json"
+DELTA_LOG_DIR = "_delta_log"
+# Lecture par blocs de 1 Mio : le bulk ClinVar (~450 Mo) n'est jamais chargé en mémoire.
+_HASH_BLOCK_SIZE = 1 << 20
+
+# Noms de source et de panel : minuscules, chiffres, `_` ; ni `/`, ni `..`, ni vide (I1).
+_PATH_COMPONENT = re.compile(r"[a-z][a-z0-9_]*")
 
 
 def layer_uri(layer: str, lake_uri: str | None = None) -> str:
-    """URI d'une couche du médaillon.
-
-    Sur MinIO chaque couche est un bucket (`s3://raw`) ; en local c'est un
-    sous-dossier de la racine du lac.
-    """
+    """Renvoie l'URI d'une couche : un bucket sur MinIO, un sous-dossier en local."""
     base = lake_uri if lake_uri is not None else current_lake_uri()
-    # "s3://".rstrip("/") vaut "s3:" : c'est la forme "racine S3, la couche est le bucket".
+    # Racine `s3://` : la couche est le bucket.
     if base.rstrip("/") == "s3:":
         return f"{S3_SCHEME}{layer}"
     return f"{base.rstrip('/')}/{layer}"
@@ -38,15 +43,23 @@ def partition_uri(
     panel: str | None = None,
     lake_uri: str | None = None,
 ) -> str:
-    """Chemin d'une partition : `<couche>/<source>/dt=<date>[/panel=<panel>]`.
-
-    La date logique est le seul discriminant : rejouer un run réécrit cette
-    partition et aucune autre.
-    """
+    """Renvoie le chemin d'une partition : `<couche>/<source>/dt=<date>[/panel=<panel>]`, composants validés."""
+    _check_partition_components(source, logical_date, panel)
     parts = [layer_uri(layer, lake_uri), source, f"dt={logical_date}"]
     if panel:
         parts.append(f"panel={panel}")
     return "/".join(parts)
+
+
+def _check_partition_components(source: str, logical_date: str, panel: str | None) -> None:
+    """Refuse un composant qui sortirait de la partition (`..`, `/`, saut de ligne) ou mal formé."""
+    # `fullmatch` et non `match` : `$` accepte un saut de ligne final.
+    if not _PATH_COMPONENT.fullmatch(source):
+        raise ValueError(f"source de partition invalide : {source!r}")
+    if not LOGICAL_DATE_PATTERN.fullmatch(logical_date):
+        raise ValueError(f"date de partition invalide : {logical_date!r} — format attendu YYYY-MM-DD")
+    if panel is not None and not _PATH_COMPONENT.fullmatch(panel):
+        raise ValueError(f"panel de partition invalide : {panel!r}")
 
 
 def _split_s3(uri: str) -> tuple[str, str]:
@@ -69,6 +82,7 @@ def _s3_client():
 
 
 def put_bytes(uri: str, data: bytes, client=None) -> None:
+    """Écrit des octets à `uri`."""
     if uri.startswith(S3_SCHEME):
         bucket, key = _split_s3(uri)
         (client or _s3_client()).put_object(Bucket=bucket, Key=key, Body=data)
@@ -79,10 +93,7 @@ def put_bytes(uri: str, data: bytes, client=None) -> None:
 
 
 def put_file(uri: str, local_path: Path, client=None) -> None:
-    """Dépose un fichier depuis le disque, sans le charger en mémoire.
-
-    Indispensable pour le bulk ClinVar (442 Mo).
-    """
+    """Dépose un fichier local sans le charger en mémoire."""
     if uri.startswith(S3_SCHEME):
         bucket, key = _split_s3(uri)
         (client or _s3_client()).upload_file(
@@ -95,6 +106,7 @@ def put_file(uri: str, local_path: Path, client=None) -> None:
 
 
 def get_bytes(uri: str, client=None) -> bytes:
+    """Lit un objet entier."""
     if uri.startswith(S3_SCHEME):
         bucket, key = _split_s3(uri)
         return (client or _s3_client()).get_object(Bucket=bucket, Key=key)["Body"].read()
@@ -102,11 +114,7 @@ def get_bytes(uri: str, client=None) -> bytes:
 
 
 def open_stream(uri: str, client=None):
-    """Ouvre un objet en lecture binaire, sans le matérialiser en mémoire.
-
-    Nécessaire pour le bulk ClinVar : 442 Mo compressés, ~4 Go décompressés, à
-    parcourir sur un worker qui ne dispose que de quelques Go.
-    """
+    """Ouvre un objet en flux binaire, sans le charger en mémoire."""
     if uri.startswith(S3_SCHEME):
         bucket, key = _split_s3(uri)
         return (client or _s3_client()).get_object(Bucket=bucket, Key=key)["Body"]
@@ -114,12 +122,7 @@ def open_stream(uri: str, client=None):
 
 
 def storage_options(uri: str) -> dict[str, str] | None:
-    """Options de connexion à passer à Polars/delta-rs (`scan_parquet`, `read_delta`,
-    `write_delta`, `DeltaTable`) : ils ne lisent pas la configuration boto3 du process.
-    En s3://, identifiants et endpoint viennent des mêmes variables que `_s3_client` ;
-    `None` en local. Aucun verrou n'est configuré : delta-rs 1.6 écrit sur MinIO sans
-    (vérifié en run réel), et le pool Airflow `SILVER_WRITE_POOL` sérialise déjà les
-    écrivains Silver."""
+    """Renvoie les options S3 pour Polars/delta-rs, ou `None` en local."""
     if not uri.startswith(S3_SCHEME):
         return None
     return {
@@ -132,23 +135,26 @@ def storage_options(uri: str) -> dict[str, str] | None:
 
 
 def scan_parquet(uri: str) -> pl.LazyFrame:
-    """Lit un Parquet en lazy : le filtre et la projection de l'appelant sont poussés
-    par Polars au moment du `.collect()`, sans matérialiser toute la partition en
-    mémoire au préalable — indispensable pour le bronze ClinVar (bulk non filtré, non
-    dédoublonné à ce stade, cf. `raw_to_bronze`)."""
+    """Lit un Parquet en lazy, pour que filtres et projections soient poussés à la lecture."""
     if uri.startswith(S3_SCHEME):
         return pl.scan_parquet(uri, storage_options=storage_options(uri))
     return pl.scan_parquet(_local_path(uri))
 
 
-def exists(uri: str, client=None) -> bool:
-    """Teste la présence d'un objet, sans masquer les pannes.
+def layer_reachable(layer: str, client=None) -> bool:
+    """Teste l'accès à une couche du lac (bucket MinIO, dossier en local), sans lever d'exception."""
+    uri = layer_uri(layer)
+    if uri.startswith(S3_SCHEME):
+        try:
+            (client or _s3_client()).head_bucket(Bucket=_split_s3(uri)[0])
+            return True
+        except (BotoCoreError, ClientError):
+            return False
+    return _local_path(uri).is_dir()
 
-    Seul un 404 signifie « absent ». Un 403 (identifiants invalides) ou une panne
-    réseau doivent remonter : les confondre avec une absence ferait lire une
-    partition complète comme incomplète, exactement le mode de défaillance que ce
-    module existe pour empêcher.
-    """
+
+def exists(uri: str, client=None) -> bool:
+    """Teste la présence d'un objet ; seul un 404 vaut absence, toute autre erreur remonte."""
     if uri.startswith(S3_SCHEME):
         bucket, key = _split_s3(uri)
         try:
@@ -162,12 +168,57 @@ def exists(uri: str, client=None) -> bool:
 
 
 def delete(uri: str, client=None) -> None:
-    """Supprime un objet ; une absence n'est pas une erreur (comme `delete_object` S3)."""
+    """Supprime un objet ; un objet absent n'est pas une erreur."""
     if uri.startswith(S3_SCHEME):
         bucket, key = _split_s3(uri)
         (client or _s3_client()).delete_object(Bucket=bucket, Key=key)
         return
     _local_path(uri).unlink(missing_ok=True)
+
+
+def find_delta_tables(root_uri: str, client=None) -> list[str]:
+    """Liste les tables Delta sous une racine (dossiers qui portent un `_delta_log/`), triées."""
+    if root_uri.startswith(S3_SCHEME):
+        bucket, prefix = _split_s3(root_uri)
+        prefix = f"{prefix.rstrip('/')}/" if prefix else ""
+        tables: set[str] = set()
+        pages = (client or _s3_client()).get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=prefix)
+        for page in pages:
+            for item in page.get("Contents", []):
+                table_key, marker, _ = item["Key"].partition(f"/{DELTA_LOG_DIR}/")
+                if marker:
+                    tables.add(f"{S3_SCHEME}{bucket}/{table_key}")
+        return sorted(tables)
+    root = _local_path(root_uri)
+    scheme = FILE_SCHEME if root_uri.startswith(FILE_SCHEME) else ""
+    return sorted(f"{scheme}{log.parent}" for log in root.rglob(DELTA_LOG_DIR) if log.is_dir())
+
+
+def find_complete_partitions(root_uri: str, client=None) -> list[str]:
+    """Liste les partitions sous une racine qui portent un `_SUCCESS`, triées."""
+    if root_uri.startswith(S3_SCHEME):
+        bucket, prefix = _split_s3(root_uri)
+        prefix = f"{prefix.rstrip('/')}/" if prefix else ""
+        partitions: set[str] = set()
+        pages = (client or _s3_client()).get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=prefix)
+        for page in pages:
+            for item in page.get("Contents", []):
+                partition, marker, rest = item["Key"].rpartition(f"/{SUCCESS_MARKER}")
+                if marker and not rest:
+                    partitions.add(f"{S3_SCHEME}{bucket}/{partition}")
+        return sorted(partitions)
+    root = _local_path(root_uri)
+    scheme = FILE_SCHEME if root_uri.startswith(FILE_SCHEME) else ""
+    return sorted(f"{scheme}{marker.parent}" for marker in root.rglob(SUCCESS_MARKER) if marker.is_file())
+
+
+def sha256_file(path: Path) -> str:
+    """Calcule le SHA-256 d'un fichier local, par blocs."""
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        while block := handle.read(_HASH_BLOCK_SIZE):
+            digest.update(block)
+    return digest.hexdigest()
 
 
 def build_manifest(
@@ -178,14 +229,10 @@ def build_manifest(
     files: dict[str, int],
     record_count: int,
     panel: str | None = None,
+    sha256: dict[str, str] | None = None,
 ) -> dict:
-    """Décrit une partition de façon auto-portante.
-
-    `source_version` est la version épinglée de la source (mois d'archive ClinVar,
-    tag de release HPO), et non l'horodatage local : c'est ce qui rend deux rejeux
-    du même `logical_date` comparables.
-    """
-    return {
+    """Construit le manifest d'une partition, avec la version épinglée de la source et, si fourni, le SHA-256."""
+    manifest = {
         "source": source,
         "logical_date": logical_date,
         "panel": panel,
@@ -193,35 +240,27 @@ def build_manifest(
         "source_version": source_version,
         "files": files,
         "record_count": record_count,
-        "written_at": datetime.now(timezone.utc).isoformat(),
+        "written_at": datetime.now(UTC).isoformat(),
     }
+    if sha256 is not None:
+        manifest["sha256"] = sha256
+    return manifest
 
 
 def begin_partition(partition: str, client=None) -> None:
-    """Ouvre l'écriture d'une partition : retire son marqueur `_SUCCESS` éventuel.
-
-    Pendant de `finalize_partition`. Un rejeu réécrit la partition en place : sans
-    ce retrait, un rejeu interrompu laisserait l'ancien `_SUCCESS` à côté de données
-    à moitié réécrites, et la partition passerait pour complète. Le protocole est
-    donc begin → données → manifest → `_SUCCESS`.
-    """
+    """Retire le `_SUCCESS` d'une partition avant de la réécrire (begin → données → manifest → `_SUCCESS`)."""
     delete(f"{partition}/{SUCCESS_MARKER}", client=client)
 
 
 def finalize_partition(partition: str, manifest: dict, client=None) -> None:
-    """Clôt une partition : manifest d'abord, marqueur `_SUCCESS` en dernier.
-
-    L'ordre compte : sur un stockage objet il n'y a pas de renommage atomique, donc
-    `_SUCCESS` écrit en dernier est ce qui distingue une partition complète d'une
-    partition interrompue.
-    """
+    """Clôt une partition : manifest d'abord, `_SUCCESS` en dernier (pas de renommage atomique en S3)."""
     payload = json.dumps(manifest, indent=2, ensure_ascii=False).encode("utf-8")
     put_bytes(f"{partition}/{MANIFEST_NAME}", payload, client=client)
     put_bytes(f"{partition}/{SUCCESS_MARKER}", b"", client=client)
 
 
 def read_manifest(partition: str, client=None) -> dict | None:
-    """Manifest d'une partition, ou None si elle n'en a pas."""
+    """Renvoie le manifest d'une partition, ou None."""
     uri = f"{partition}/{MANIFEST_NAME}"
     if not exists(uri, client=client):
         return None
@@ -229,6 +268,7 @@ def read_manifest(partition: str, client=None) -> dict | None:
 
 
 def partition_is_complete(partition: str, client=None) -> bool:
+    """Indique si la partition porte son marqueur `_SUCCESS`."""
     return exists(f"{partition}/{SUCCESS_MARKER}", client=client)
 
 
@@ -237,17 +277,8 @@ class IncompletePartitionError(RuntimeError):
 
 
 def assert_partitions_complete(partitions: list[str], client=None) -> None:
-    """Lève si une partition est incomplète ou vide, en les nommant toutes.
-
-    Utilisée par les tâches de contrôle des DAGs pour bloquer la propagation vers la
-    couche suivante. Toutes les partitions sont vérifiées avant de lever.
-
-    Contrôle de complétude et de non-vacuité seulement : `_SUCCESS` présent et
-    `record_count` du manifest strictement positif. Les contrôles de contenu
-    (colonnes attendues, gènes résolus) relèvent de `check_bronze`.
-    """
+    """Lève si une partition est incomplète ou vide, en les nommant toutes."""
     if not partitions:
-        # Une liste vide ferait réussir le contrôle sans rien vérifier.
         raise IncompletePartitionError("aucune partition à contrôler")
     failures = []
     for partition in partitions:

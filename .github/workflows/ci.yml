@@ -1,0 +1,158 @@
+# Intégration continue : tests sans infrastructure et audit des dépendances à chaque push (audit G1).
+# Actions épinglées par SHA de commit : une étiquette déplacée ne peut pas changer le code exécuté.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+# Lecture seule : aucune étape n'écrit dans le dépôt.
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.12"
+  TEST_DEPS: pytest==9.1.1 responses==0.26.2 apache-airflow==3.3.1
+
+jobs:
+  tests:
+    name: Tests (logique et structure des DAGs)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            RAG/requirements.txt
+      - run: pip install -r requirements.txt -r RAG/requirements.txt $TEST_DEPS
+      - run: python -m pytest -q
+      # Passe séparée : `import airflow.sdk` coûte à lui seul ~3 s.
+      - run: python -m pytest tests_airflow -q
+
+  audit:
+    name: Audit des dépendances (pip-audit)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install pip-audit==2.10.1
+      - run: pip-audit -r requirements.txt -r RAG/requirements.txt
+      # Verrous à empreintes des images : déjà résolus, `--no-deps` évite une seconde résolution.
+      - run: pip-audit --no-deps --disable-pip -r docker/rag-api/requirements.lock -r docker/rag-api/requirements-test.lock
+      # Image d'export : 6 avis transformers 4.57.6 acceptés (TODO.md §6) — modèle ou fichier malveillant
+      # (l'export n'accepte que deux révisions épinglées par SHA), `Trainer` avec torch < 2.6 (image : 2.14.1),
+      # conversion X-CLIP : aucun chemin utilisé. Tout nouvel avis fait échouer l'étape.
+      - run: >-
+          pip-audit --no-deps --disable-pip -r docker/embeddings/requirements-export.txt
+          --ignore-vuln PYSEC-2025-217 --ignore-vuln PYSEC-2026-2288
+          --ignore-vuln PYSEC-2026-2289 --ignore-vuln PYSEC-2026-2290
+          --ignore-vuln PYSEC-2026-3929 --ignore-vuln PYSEC-2026-4174
+
+  images:
+    name: Scan des images (Trivy)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # Images construites par le dépôt ; l'image d'export n'est qu'un outil ponctuel, couvert par pip-audit.
+        # Non bloquantes (mesure du 18/11/2026) : Airflow, 19 failles critiques corrigeables dans les paquets
+        # Debian de son image de base, à corriger avec l'épinglage par empreinte (audit DevOps B1/B2) ;
+        # MinIO, sans maintenance, à remplacer (audit DevOps niveau 3). À rendre bloquantes une fois corrigées.
+        include:
+          - {image: airflow, context: ., dockerfile: docker/airflow/Dockerfile, target: "", blocking: false}
+          - {image: rag-api, context: ., dockerfile: docker/rag-api/Dockerfile, target: production, blocking: true}
+          - {image: minio, context: docker/minio, dockerfile: docker/minio/Dockerfile, target: server, blocking: false}
+          - {image: minio-mc, context: docker/minio, dockerfile: docker/minio/Dockerfile, target: mc, blocking: false}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      # Valeurs de la matrice passées par l'environnement, jamais interpolées dans le script.
+      - run: docker build ${TARGET:+--target "$TARGET"} -f "$DOCKERFILE" -t "scan/$IMAGE:ci" "$CONTEXT"
+        env:
+          IMAGE: ${{ matrix.image }}
+          CONTEXT: ${{ matrix.context }}
+          DOCKERFILE: ${{ matrix.dockerfile }}
+          TARGET: ${{ matrix.target }}
+      # v0.36.0, version immuable et signée ; épinglée par SHA depuis la compromission des étiquettes
+      # de trivy-action en mars 2026. Bloque sur une faille critique qui a un correctif.
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        continue-on-error: ${{ !matrix.blocking }}
+        with:
+          image-ref: scan/${{ matrix.image }}:ci
+          scanners: vuln
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+  lint:
+    name: Lint (ruff et pyright bloquants)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install -r requirements.txt -r RAG/requirements.txt $TEST_DEPS ruff==0.16.10 pyright==1.1.414
+      # ruff bloque depuis le nettoyage de l'existant (120 erreurs → 0 le 26/10/2026).
+      - run: ruff check . --statistics
+      # pyright bloque sur le pipeline depuis le 18/11/2026 (112 erreurs → 0) et sur le RAG depuis le
+      # 19/11/2026 (78 → 0). `apps/` a son propre contrôle (`make lint` du backend).
+      - run: pyright src dags scripts docker tests tests_airflow
+      - run: pyright RAG
+
+  backend:
+    name: Application — backend (ruff, pyright, tests)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          python-version: "3.13"
+          enable-cache: true
+          cache-dependency-glob: apps/backend/uv.lock
+      # --frozen : le verrou commité fait foi, une dérive de pyproject.toml échoue au lieu d'être résolue.
+      - run: uv sync --frozen
+      - run: uv run --frozen ruff check .
+      - run: uv run --frozen pyright
+      # Les tests `integration` (PostgreSQL et Redis de compose.test.yml) restent locaux : `make test-integration`.
+      - run: uv run --frozen pytest -q
+
+  frontend:
+    name: Application — frontend (tsc, vitest)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6  # v2.2.0
+        with:
+          bun-version: 1.3.14
+      - run: bun install --frozen-lockfile
+      - run: bun x tsc --noEmit
+      - run: bun run test

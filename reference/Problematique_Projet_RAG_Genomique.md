@@ -1,175 +1,117 @@
-# Theme:                                              Conception d'un Pipeline de Data Engineering pour un Système RAG pour l'Interrogation Intelligente de Données Génomiques : Application à l'Interprétation des Variants ADN
+# Problématique du mémoire
+
+**Thème :** Conception d'un pipeline de Data Engineering pour un système RAG d'interrogation
+intelligente de données génomiques : application à l'interprétation des variants ADN.
+
+> **Version du 6 novembre 2026, alignée sur l'introduction validée par le directeur de mémoire.**
+> En cas d'écart, c'est l'introduction qui fait foi. La version précédente (5 octobre 2026), avec
+> son journal de révisions, reste consultable dans l'historique git (`git show a21f61a:reference/Problematique_Projet_RAG_Genomique.md`).
+>
+> Ce document fixe le **cadre** du mémoire (problème, question, objectifs, périmètre, plan). Il ne
+> contient volontairement aucun résultat chiffré : les chiffres changent à chaque archive ClinVar et
+> sont rapportés dans les chapitres 3 à 5, avec leur date et leur source.
 
 ---
 
-## Problématique
+## 1. Le constat
 
----
+**Les données existent.** Le séquençage de l'ADN produit, pour chaque patient, une liste de
+variants génétiques. Pour savoir si un variant est associé à une maladie, à une prédisposition ou
+à une différence d'expression clinique, il faut le confronter aux connaissances déjà établies. Ces
+connaissances sont publiques : ClinVar (signification clinique des variants), NCBI Gene et RefSeq
+(gènes et transcrits), MedGen (maladies), Human Phenotype Ontology (phénotypes).
 
-## I. Avant le projet — La situation actuelle et ses limites
+**Mais elles sont difficiles à exploiter**, pour trois raisons :
 
-### 1.1 Le contexte mondial : une révolution génomique inaccessible en pratique
+| Difficulté | Ce qu'elle signifie concrètement |
+|---|---|
+| **Hétérogénéité** | Chaque source a son format, ses identifiants et son niveau de détail. Un même variant peut être désigné par un rsID, une notation HGVS ou un nom d'usage. |
+| **Dispersion** | Les informations sur un même variant sont réparties entre plusieurs bases : leur mise en relation est longue et manuelle. |
+| **Évolution** | Les sources sont versionnées ; ClinVar publie une archive chaque mois et un variant peut être reclassé. Il faut savoir de quelle version provient une information. |
 
-Les avancées technologiques en biologie moléculaire ont permis, au cours des deux dernières décennies, de séquencer l'ADN humain à une vitesse et à un coût sans précédent. Aujourd'hui, le séquençage du génome entier d'un patient produit des millions de données génomiques sous la forme de **variants ADN** — des différences entre la séquence génétique du patient et la séquence humaine de référence (GRCh38). Ces variants peuvent être la clé du diagnostic de maladies héréditaires, de cancers génétiques, ou de résistances à certains traitements.
+**Les grands modèles de langage (LLM)** permettent d'interroger ces connaissances en langage
+naturel, mais, utilisés seuls, ils peuvent produire des réponses inexactes ou des références
+inexistantes. La génération augmentée par récupération (RAG) les oblige à répondre à partir de
+documents retrouvés. **Sa fiabilité dépend alors entièrement de la qualité, de l'organisation et
+de l'actualisation des données qui l'alimentent** : c'est là que se situe la contribution de Data
+Engineering de ce mémoire.
 
-Pour accompagner cette révolution, la communauté scientifique internationale a constitué des bases de données génomiques mondiales d'une richesse considérable :
+## 2. La question de recherche
 
-- **ClinVar** (NCBI, USA) : plus de 1,2 million de variants humains annotés avec leur signification clinique
-- **GenBank** : des centaines de millions de séquences ADN issues de milliers d'organismes
-- **dbSNP** : l'ensemble des variations génétiques connues chez l'humain, chacune identifiée par un rsID unique
-- **OMIM, gnomAD, PharmGKB** : bases complémentaires sur les maladies génétiques, les fréquences populationnelles et les interactions médicament-gène
+> **Comment concevoir un pipeline de Data Engineering générique, reproductible et sobre en
+> ressources, capable de collecter, normaliser et structurer des données génomiques publiques
+> hétérogènes, afin de constituer une base de connaissances fiable, traçable et actualisable,
+> permettant à un système RAG de fournir aux professionnels de santé des réponses en langage
+> naturel, pertinentes, sourcées et fidèles aux données scientifiques sur les variants ADN
+> d'intérêt clinique ?**
 
-Ces ressources sont publiques, gratuites et continuellement mises à jour. Elles représentent l'état de l'art mondial en matière de connaissance génomique.
+Lecture de la question, terme par terme, et où chaque terme est démontré :
 
----
+| Exigence | Ce qu'elle veut dire dans ce travail | Démontrée au |
+|---|---|---|
+| Générique | Les maladies et les gènes sont des paramètres ; en ajouter ne modifie pas le code | Chapitre 3 |
+| Reproductible | Une même archive rejouée produit le même résultat, sans effet de bord | Chapitre 3 |
+| Sobre en ressources | Une seule machine, conteneurs Docker, sans processeur graphique obligatoire | Chapitres 3 et 5 |
+| Fiable | Contrôles qualité à chaque couche ; justesse vérifiée contre les fiches sources | Chapitres 3 et 4 |
+| Traçable | Chaque information garde sa source, son identifiant et sa version | Chapitres 3 et 4 |
+| Actualisable | Mise à jour mensuelle automatisée ; historique des reclassifications conservé | Chapitre 3 |
+| Pertinentes, sourcées, fidèles | La recherche retrouve les bons documents ; la réponse cite ses sources et ne dit rien qu'elles ne disent | Chapitre 4 |
 
-### 1.2 Le problème central : un processus d'interprétation long, technique et inaccessible
+## 3. Objectifs
 
-Malgré la richesse de ces bases de données, leur exploitation dans un contexte clinique quotidien reste **extrêmement laborieuse**. En effet, lorsqu'un biologiste médical reçoit un fichier de résultats de séquençage (format VCF) pour un patient, il doit interpréter chaque variant retenu en suivant un processus manuel en plusieurs étapes :
+**Objectif général :** concevoir, mettre en œuvre et évaluer une chaîne de traitement de données
+génomiques destinée à alimenter un système RAG d'aide documentaire à la consultation des variants
+ADN.
 
-| Étape | Action requise | Outils utilisés | Temps estimé par variant |
-|-------|---------------|-----------------|--------------------------|
-| 1 | Vérifier si le variant est déjà répertorié | ClinVar (interface web manuelle) | 10 à 15 minutes |
-| 2 | Rechercher les publications scientifiques associées | PubMed, Google Scholar | 15 à 30 minutes |
-| 3 | Vérifier la fréquence du variant dans la population générale | gnomAD, dbSNP | 5 à 10 minutes |
-| 4 | Analyser l'impact fonctionnel sur la protéine produite | PolyPhen-2, SIFT, CADD | 10 à 15 minutes |
-| 5 | Identifier les maladies associées au gène concerné | OMIM, Orphanet | 10 à 15 minutes |
-| 6 | Classer le variant selon les critères ACMG | Jugement expert | 15 à 30 minutes |
-| 7 | Rédiger le rapport d'interprétation clinique | Word, Excel | 30 à 60 minutes |
+| Objectif spécifique | Énoncé | Traité au |
+|---|---|---|
+| **OS1** | Identifier et collecter des données génomiques publiques pertinentes, issues de sources complémentaires, afin de constituer un ensemble documentaire adapté aux cas d'étude | Chapitres 2 et 3 |
+| **OS2** | Normaliser, structurer et contrôler les données collectées, tout en préservant leur provenance et les informations nécessaires à leur actualisation | Chapitre 3 |
+| **OS3** | Construire une base de connaissances exploitable par un système RAG et mettre en place un mécanisme de recherche permettant de retrouver les informations pertinentes en fonction des questions formulées | Chapitre 4 |
+| **OS4** | Évaluer la qualité des données produites, la pertinence des informations récupérées, la fidélité des réponses générées et les ressources nécessaires au fonctionnement de la solution | Chapitres 3, 4 et 5 |
 
-**Pour un seul patient présentant 10 variants à analyser, ce processus mobilise entre 2 et 5 heures de travail hautement qualifié.**
+## 4. Cas d'application
 
-Ce n'est pas un processus marginal : dans les structures de biologie médicale et de recherche génomique comme l'Institut Pasteur de Dakar ou l'IRESSEF, des dizaines de dossiers patients peuvent nécessiter ce type d'analyse chaque semaine.
+La démarche est mise à l'épreuve sur deux domaines génétiquement différents, qui servent de **cas
+d'étude** et ne limitent pas la conception du pipeline :
 
----
+| Cas d'étude | Gènes du panel |
+|---|---|
+| Cancer du sein  | BRCA1, BRCA2, TP53, PALB2, PTEN, CDH1, STK11, ATM, CHEK2, BARD1, RAD51C, RAD51D |
+| Drépanocytose et modificateurs de l'hémoglobine fœtale | HBB, BCL11A, HBS1L, MYB, KLF1, G6PD |
 
-### 1.3 Les barrières spécifiques en Afrique de l'Ouest
+## 5. Périmètre
 
-En Afrique de l'Ouest, cette problématique est amplifiée par plusieurs facteurs structurels :
+Le système est une **aide à la consultation documentaire**. Il ne se substitue ni à l'expertise du
+biologiste ni à la classification clinique complète des variants. En particulier, il ne fait pas :
 
-**Une barrière technologique forte.** L'accès programmatique aux bases génomiques (via des scripts Python, des requêtes SPARQL ou des APIs REST) nécessite une expertise en bioinformatique que la majorité des biologistes médicaux et cliniciens ne possèdent pas. Ces compétences appartiennent à un profil rare — le bioinformaticien — dont le nombre est insuffisant dans la région.
+- la classification d'un variant selon les critères ACMG/AMP ;
+- le traitement d'un fichier VCF de patient (les variants sont interrogés par des questions) ;
+- l'analyse des fréquences en population ni la prédiction d'impact fonctionnel ;
+- la recherche bibliographique.
 
-**Un sous-représentation des données africaines.** Les bases mondiales comme ClinVar ont été historiquement alimentées par des données issues de populations européennes et nord-américaines. Les variants spécifiques aux populations d'Afrique subsaharienne — pourtant porteurs d'informations cruciales sur des maladies prévalentes comme la **drépanocytose** (premier variant causé par rs334 sur le gène HBB), le paludisme ou les maladies métaboliques — sont encore sous-représentés et sous-étudiés.
+Il hérite en outre des limites de ses sources, notamment la sous-représentation des populations
+africaines dans ClinVar.
 
-**Un manque d'outils adaptés au contexte local.** Il n'existe aujourd'hui, en Afrique de l'Ouest, aucun système permettant aux professionnels de santé d'interroger les bases génomiques mondiales de façon intuitive, en langage naturel, sans barrière technique. Les professionnels qui en ont le plus besoin sont précisément ceux qui ont le moins accès aux outils existants.
+## 6. Plan du mémoire
 
-**Un retard dans la prise de décision clinique.** L'ensemble de ces obstacles se traduit concrètement par des délais de rendu de résultats rallongés, une sous-utilisation des données génomiques disponibles, et in fine, un impact négatif sur la qualité du diagnostic génétique et de la médecine personnalisée dans la région.
+Le plan suit la recommandation du directeur de mémoire : l'implémentation est répartie en trois
+chapitres (pipeline, RAG, intégration), et sa rédaction s'appuie sur une lecture en **couches**
+(0 à 6), des sources de données jusqu'à leur usage par les acteurs.
 
----
+| Chapitre | Contenu | Couches |
+|---|---|---|
+| Introduction générale | Contexte, problématique, objectifs, structure | — |
+| 1. État de l'art | Domaine, ressources génomiques, Data Engineering, LLM et RAG, évaluation, positionnement | — |
+| 2. Analyse des besoins et méthodologie | Acteurs et besoins, sources retenues et critères de choix, démarche, protocoles d'évaluation | (cadre) |
+| 3. Pipeline de données | Sources et provenance, description des données, collecte et transformations par couches, qualité, orchestration | 0, 1, 2 |
+| 4. Système RAG | Base de connaissances et vectorisation, modèles retenus, recherche hybride, génération, choix par mesure et évaluation | 2 (embeddings), 3, 4 |
+| 5. Intégration, résultats et discussion | Système de bout en bout, déploiement, exploitation des résultats, usage par les acteurs (application), discussion et limites | 5, 6 |
+| Conclusion générale | Bilan des objectifs, perspectives | — |
 
-### 1.4 Synthèse : la problématique identifiée
-
-> **Comment permettre à un professionnel de santé — biologiste médical, clinicien ou chercheur — d'interroger efficacement et en langage naturel les bases de données génomiques mondiales pour interpréter les variants ADN de ses patients, sans nécessiter d'expertise en bioinformatique, et dans un contexte de ressources humaines et techniques limitées comme celui de l'Afrique de l'Ouest ?**
-
----
-
-## II. Après le projet — La solution apportée et ses impacts
-
-### 2.1 La solution proposée : un pipeline de Data Engineering couplé à un système RAG
-
-Pour répondre à cette problématique, ce projet propose la **conception et l'implémentation d'un pipeline de Data Engineering et d'un système RAG (Retrieval-Augmented Generation)** dédié à l'interrogation intelligente des données génomiques.
-
-L'architecture de la solution repose sur deux composantes majeures et indissociables :
-
-#### Composante 1 — Le Pipeline de Data Engineering
-
-Un pipeline automatisé de bout en bout qui prend en charge :
-
-- **L'ingestion** : téléchargement automatisé et périodique des données depuis les APIs publiques (ClinVar via NCBI Entrez, GenBank, dbSNP)
-- **La transformation** : nettoyage, normalisation de la nomenclature des variants (standard HGVS), enrichissement croisé entre les bases, structuration en un format exploitable
-- **Le stockage** : persistance dans une base de données relationnelle pour les métadonnées et dans une base vectorielle (ChromaDB) pour les représentations sémantiques
-- **L'orchestration** : automatisation des mises à jour via Apache Airflow pour garantir la fraîcheur des données
-
-Ce pipeline constitue **le socle Data Engineering** du projet, directement aligné avec la spécialité du Master 2.
-
-#### Composante 2 — Le Système RAG (Retrieval-Augmented Generation)
-
-Un système d'intelligence artificielle conversationnel qui permet d'interroger les données génomiques en langage naturel :
-
-- **La vectorisation sémantique** : chaque variant génomique est encodé en vecteur numérique à l'aide d'un modèle d'embedding biomédical (BioBERT), capturant le sens médical et génomique du texte
-- **La recherche sémantique (Retrieval)** : pour chaque question posée, le système identifie les variants les plus pertinents par similarité vectorielle dans ChromaDB
-- **La génération augmentée (Generation)** : un LLM (Large Language Model) génère une réponse structurée, sourcée et contextualisée, en se basant exclusivement sur les données ClinVar récupérées
-- **L'interface utilisateur** : une application web accessible, sans connaissance technique requise, déployée via Streamlit et exposée par une API REST FastAPI
-
----
-
-### 2.2 Ce que le projet change concrètement
-
-#### Pour le biologiste médical
-
-**Avant** — Pour répondre à la question *"Le variant rs80357906 sur le gène BRCA1 est-il pathogène ?"*, le biologiste devait :
-1. Ouvrir ClinVar dans son navigateur
-2. Saisir manuellement le rsID ou les coordonnées génomiques
-3. Naviguer dans les fiches de résultats
-4. Croiser avec PubMed pour les preuves scientifiques
-5. Consulter OMIM pour les maladies associées
-6. Rédiger son interprétation
-
-**Durée estimée : 45 minutes à 1h30 par variant**
-
-**Après** — Le biologiste tape sa question en français dans l'interface :
-> *"Le variant rs80357906 sur BRCA1 est-il pathogène ? Quelles maladies lui sont associées ?"*
-
-Le système RAG récupère en quelques secondes les données ClinVar pertinentes et génère une réponse structurée avec les sources citées.
-
-**Durée estimée : moins de 30 secondes**
-
----
-
-#### Pour la structure d'accueil (Institut Pasteur de Dakar, IRESSEF, laboratoires)
-
-| Indicateur | Avant le projet | Après le projet |
-|------------|----------------|-----------------|
-| Temps d'interprétation par variant | 45 min – 1h30 | < 1 minute |
-| Expertise requise | Bioinformaticien spécialisé | Tout professionnel de santé |
-| Bases consultées simultanément | 1 à la fois (navigation manuelle) | ClinVar + GenBank + dbSNP en une requête |
-| Traçabilité des sources | Dépend du biologiste | Automatique, citée dans chaque réponse |
-| Mise à jour des données | Manuelle et irrégulière | Automatisée via le pipeline Airflow |
-| Accessibilité | Interface web complexe, en anglais | Interface conversationnelle, en français |
-
----
-
-### 2.3 L'impact en Afrique de l'Ouest
-
-Au-delà de la structure d'accueil, ce projet ouvre des perspectives plus larges pour la santé génomique en Afrique de l'Ouest :
-
-**Démocratisation de l'accès à la connaissance génomique.** En supprimant la barrière technique entre les professionnels de santé et les bases de données mondiales, le système permet à des structures qui ne disposent pas de bioinformaticien d'accéder au même niveau d'information que les grands centres de recherche internationaux.
-
-**Valorisation des maladies génétiques africaines.** Le système peut être configuré pour prioriser les variants liés à des pathologies prévalentes en Afrique subsaharienne — drépanocytose, trait drépanocytaire, variants APOL1 liés aux maladies rénales, résistance ou sensibilité aux antipaludéens — offrant une aide à l'interprétation directement pertinente pour le contexte local.
-
-**Réplicabilité et adaptabilité.** L'architecture du pipeline et du système RAG est générique. Les données peuvent être remplacées ou enrichies avec d'autres bases (données épidémiologiques locales, cohortes africaines H3Africa) sans modifier l'architecture fondamentale. La solution est donc **portable d'une structure à une autre**.
-
-**Formation et montée en compétences.** L'interface conversationnelle peut également servir d'outil pédagogique pour les étudiants en biologie médicale et en médecine, en leur permettant d'explorer la signification clinique des variants génétiques de façon interactive.
-
----
-
-### 2.4 Evaluation de la solution
-
-La qualité du système RAG est mesurée selon les métriques scientifiques du framework **RAGAS** (*RAG Assessment*), standard académique actuel :
-
-| Métrique | Ce qu'elle mesure | Valeur cible |
-|----------|-------------------|--------------|
-| **Faithfulness** | Les réponses sont-elles fidèles aux données ClinVar ? (absence d'hallucinations) | > 0.80 |
-| **Answer Relevancy** | Les réponses répondent-elles précisément aux questions posées ? | > 0.75 |
-| **Context Recall** | Le système récupère-t-il les bons variants pour chaque question ? | > 0.70 |
-| **Context Precision** | Les variants récupérés sont-ils tous pertinents ? | > 0.65 |
-
-Ces métriques permettent de valider scientifiquement la pertinence et la fiabilité du système, et constituent une partie essentielle de la contribution académique du projet.
-
----
-
-## III. Résumé — Avant / Après en un coup d'œil
-
-| Dimension | Avant le projet | Après le projet |
-|-----------|----------------|-----------------|
-| **Accès aux données** | Navigation manuelle sur 5 à 6 sites web distincts | Une seule interface conversationnelle en langage naturel |
-| **Temps d'interprétation** | 45 min à 1h30 par variant | Moins de 30 secondes |
-| **Expertise requise** | Bioinformaticien spécialisé | Tout professionnel de santé |
-| **Langue** | Anglais technique | Français naturel |
-| **Traçabilité** | Manuelle | Automatique avec citation des sources ClinVar |
-| **Mise à jour des données** | Irrégulière et manuelle | Automatisée via pipeline Airflow |
-| **Portabilité** | Outil dédié à une seule base | Architecture adaptable à d'autres bases et contextes |
-| **Impact local** | Nul — outils conçus pour contextes occidentaux | Solution adaptée aux réalités de l'Afrique de l'Ouest |
+Le projet n'entraîne aucun modèle : les couches 3 et 4 portent sur la **sélection**, la
+**configuration** et l'**évaluation** de modèles pré-entraînés, pas sur un entraînement ou un
+réglage fin.
 
 ---
 

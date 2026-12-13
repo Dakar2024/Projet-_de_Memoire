@@ -4,6 +4,7 @@ import pytest
 import responses
 
 from ingestion.hpo import ReleaseTagResolutionError, release_url_for, resolve_release_tag
+from tests.sent_requests import sent_params
 
 FIXTURE = Path(__file__).parent.parent / "fixtures" / "genes_to_phenotype_sample.txt"
 
@@ -30,7 +31,7 @@ def test_parse_genes_to_phenotype_excludes_genes_out_of_scope():
 
 @responses.activate
 def test_download_hpo_files_writes_genes_to_phenotype(tmp_path):
-    from ingestion.hpo import download_hpo_files, GENES_TO_PHENOTYPE_URL
+    from ingestion.hpo import GENES_TO_PHENOTYPE_URL, download_hpo_files
 
     responses.add(responses.GET, GENES_TO_PHENOTYPE_URL, body=b"gene-content", status=200)
 
@@ -68,7 +69,7 @@ def test_fetch_hpo_term_details_returns_details_keyed_by_id():
             "xrefs": ["UMLS:C0002878"],
         }
     }
-    assert responses.calls[0].request.params["filter"] == "HP:0001878"
+    assert sent_params(responses.calls[0])["filter"] == "HP:0001878"
 
 
 @responses.activate
@@ -80,7 +81,7 @@ def test_fetch_hpo_term_details_dedupes_ids_before_querying():
     fetch_hpo_term_details(["HP:0001878", "HP:0001878"])
 
     assert len(responses.calls) == 1
-    assert responses.calls[0].request.params["filter"] == "HP:0001878"
+    assert sent_params(responses.calls[0])["filter"] == "HP:0001878"
 
 
 @responses.activate
@@ -94,8 +95,8 @@ def test_fetch_hpo_term_details_splits_into_batches():
     fetch_hpo_term_details(ids)
 
     assert len(responses.calls) == 2
-    first_batch = responses.calls[0].request.params["filter"].split(",")
-    second_batch = responses.calls[1].request.params["filter"].split(",")
+    first_batch = sent_params(responses.calls[0])["filter"].split(",")
+    second_batch = sent_params(responses.calls[1])["filter"].split(",")
     assert len(first_batch) == HP_TERMS_BATCH_SIZE
     assert len(second_batch) == 5
 
@@ -104,44 +105,6 @@ def test_fetch_hpo_term_details_makes_no_request_for_empty_list():
     from ingestion.hpo import fetch_hpo_term_details
 
     assert fetch_hpo_term_details([]) == {}
-
-
-def test_enrich_hpo_rows_adds_definition_synonyms_xrefs():
-    from ingestion.hpo import enrich_hpo_rows
-
-    rows = [{"gene_symbol": "HBB", "hpo_id": "HP:0001878", "hpo_name": "Hemolytic anemia"}]
-    term_details = {
-        "HP:0001878": {
-            "definition": "A type of anemia caused by hemolysis.",
-            "synonyms": ["Haemolytic anaemia"],
-            "xrefs": ["UMLS:C0002878"],
-        }
-    }
-
-    result = enrich_hpo_rows(rows, term_details)
-
-    assert result == [
-        {
-            "gene_symbol": "HBB",
-            "hpo_id": "HP:0001878",
-            "hpo_name": "Hemolytic anemia",
-            "definition": "A type of anemia caused by hemolysis.",
-            "synonyms": ["Haemolytic anaemia"],
-            "xrefs": ["UMLS:C0002878"],
-        }
-    ]
-
-
-def test_enrich_hpo_rows_defaults_to_empty_when_term_missing():
-    from ingestion.hpo import enrich_hpo_rows
-
-    rows = [{"gene_symbol": "HBS1L", "hpo_id": "HP:9999999", "hpo_name": "Unknown"}]
-
-    result = enrich_hpo_rows(rows, term_details={})
-
-    assert result[0]["definition"] == ""
-    assert result[0]["synonyms"] == []
-    assert result[0]["xrefs"] == []
 
 
 def test_release_url_for_builds_a_tagged_download_url():

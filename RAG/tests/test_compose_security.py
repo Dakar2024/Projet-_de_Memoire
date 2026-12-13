@@ -1,13 +1,15 @@
-"""Cohérence de docker-compose.yml avec la configuration du proxy et le cloisonnement des
-secrets, vérifiée sans Docker : le fichier est lu comme du YAML (ancres et `<<` résolus)."""
+"""Cohérence du Compose avec la configuration du proxy et le cloisonnement des secrets, vérifiée
+sur le modèle que rend `docker compose config` (aucun conteneur lancé, aucun .env requis)."""
+
+from __future__ import annotations
 
 import re
-from pathlib import Path
 
 import yaml
 
-ROOT = Path(__file__).resolve().parents[2]
-COMPOSE = yaml.safe_load((ROOT / "docker-compose.yml").read_text(encoding="utf-8"))
+from tests.compose_model import ROOT, load_compose_model
+
+COMPOSE = load_compose_model()
 SERVICES = COMPOSE["services"]
 SQUID = (ROOT / "docker" / "rag-proxy" / "squid.conf").read_text(encoding="utf-8")
 _VARIABLE = re.compile(r"\$\{([A-Z0-9_]+)")
@@ -23,6 +25,34 @@ def _environment(service: dict) -> dict:
 def _secrets_read_by(name: str) -> set[str]:
     """Variables du .env interpolées dans l'environnement d'un service."""
     return {var for value in _environment(SERVICES[name]).values() for var in _VARIABLE.findall(str(value))}
+
+
+AIRFLOW = sorted(name for name in SERVICES if name.startswith("airflow"))
+# Secrets que seules les tâches utilisent : avec LocalExecutor, elles s'exécutent dans le scheduler.
+TASK_SECRETS = {"MINIO_AIRFLOW_PASSWORD", "RESEND_API_KEY", "NCBI_API_KEY"}
+# Écrits par airflow-init dans le fichier des mots de passe ; aucun autre service n'en a besoin.
+LOGIN_SECRETS = {"AIRFLOW_ADMIN_PASSWORD", "AIRFLOW_MONITORING_PASSWORD"}
+
+
+def test_no_airflow_service_mounts_the_repository_root():
+    """La racine contient le .env : la monter donnait tous les secrets de la pile à chaque tâche (S1)."""
+    assert len(AIRFLOW) == 5
+    for name in AIRFLOW:
+        sources = {v["source"] for v in SERVICES[name].get("volumes", []) if v["type"] == "bind"}
+        assert str(ROOT) not in sources, name
+
+
+def test_only_the_scheduler_receives_task_secrets():
+    """L'apiserver, seul Airflow exposé en HTTP, ne porte plus les clés MinIO, Resend et NCBI (S2)."""
+    for name in AIRFLOW:
+        expected = TASK_SECRETS if name == "airflow-scheduler" else set()
+        assert _secrets_read_by(name) & TASK_SECRETS == expected, name
+
+
+def test_only_airflow_init_receives_the_login_passwords():
+    for name in AIRFLOW:
+        expected = LOGIN_SECRETS if name == "airflow-init" else set()
+        assert _secrets_read_by(name) & LOGIN_SECRETS == expected, name
 
 
 def test_squid_client_subnet_matches_the_proxy_network():
@@ -52,7 +82,8 @@ def test_each_rag_secret_reaches_only_the_services_that_need_it():
         "RAG_READER_PASSWORD": {"rag-postgres-init", "rag-api", "rag-search", "rag-api-test"},
         "RAG_API_KEY": {"rag-api", "rag-api-test"},
         "GROQ_API_KEY": {"rag-api", "rag-search"},
-        "OPENROUTER_API_KEY": {"rag-api", "rag-search"},
+        # Fournisseur retiré le 20/11/2026 : plus aucun service ne doit en recevoir la clé.
+        "OPENROUTER_API_KEY": set(),
     }
     for secret, services in expected.items():
         assert {name for name in SERVICES if secret in _secrets_read_by(name)} == services, secret
@@ -70,7 +101,9 @@ def test_uvicorn_access_log_is_disabled():
 
 def _nginx_size(value: str) -> int:
     """Taille nginx (« 8k », « 1m », « 8192 ») en octets."""
-    number, unit = re.fullmatch(r"(\d+)([kKmM]?)", value).groups()
+    match = re.fullmatch(r"(\d+)([kKmM]?)", value)
+    assert match is not None, f"taille nginx illisible : {value!r}"
+    number, unit = match.groups()
     return int(number) * {"": 1, "k": 1024, "m": 1024 * 1024}[unit.lower()]
 
 

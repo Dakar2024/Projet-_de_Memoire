@@ -3,7 +3,11 @@ from pathlib import Path
 import pytest
 
 from RAG.src.utils.config import (
-    DEFAULT_CONFIG_PATH, load_api_config, load_api_key, load_generation_config, load_search_config,
+    DEFAULT_CONFIG_PATH,
+    load_api_config,
+    load_api_key,
+    load_generation_config,
+    load_search_config,
 )
 from RAG.src.utils.errors import RagConfigurationError
 
@@ -16,16 +20,17 @@ def _write(tmp_path: Path, text: str) -> Path:
     return path
 
 
-def test_repository_generation_profile_is_the_provisional_groq_trial():
+def test_repository_generation_profile_is_the_e3a_choice():
     config = load_generation_config(DEFAULT_CONFIG_PATH)
 
-    assert config.profile.name == "essai-groq-gpt-oss-120b"
+    assert config.profile.name == "groq-gpt-oss-120b"
     assert config.profile.backend == "groq"
     assert config.max_tokens >= 1024 and config.timeout_s > 0
 
 
-def test_repository_analysis_profile_is_provisional_too():
-    assert load_search_config(DEFAULT_CONFIG_PATH).analysis_profile.name == "essai-groq-gpt-oss-120b"
+def test_repository_analysis_profile_is_the_one_chosen_by_e2a():
+    # Décision de la mesure officielle du 20/11/2026 (reference/mesure_recherche_e2a.md).
+    assert load_search_config(DEFAULT_CONFIG_PATH).analysis_profile.name == "groq-gpt-oss-20b"
 
 
 def test_api_settings():
@@ -35,7 +40,7 @@ def test_api_settings():
 
 
 def test_unknown_generation_profile_is_refused(tmp_path):
-    text = BASE.replace("generation_profile: essai-groq-gpt-oss-120b", "generation_profile: inconnu")
+    text = BASE.replace("generation_profile: groq-gpt-oss-120b", "generation_profile: inconnu")
     with pytest.raises(RagConfigurationError, match="generation_profile"):
         load_generation_config(_write(tmp_path, text))
 
@@ -64,3 +69,13 @@ def test_openapi_must_be_a_real_boolean(tmp_path, value):
     # bool("false") vaudrait True : une chaîne activerait /schema sans clé.
     with pytest.raises(RagConfigurationError, match="openapi"):
         load_api_config(_write(tmp_path, BASE.replace("openapi: false", f"openapi: {value}")))
+
+
+def test_a_gemini_generation_profile_is_refused(tmp_path):
+    """L'offre gratuite de Gemini réutilise les requêtes : jamais pour générer les réponses de l'application."""
+    gemini = ("    gem:\n      model: gemini-3.8-flash\n      backend: gemini\n      provider_tag: gemini-api\n"
+              "      provider_name: Google\n      quantization: null\n")
+    text = BASE.replace("  trial_profiles:\n", "  trial_profiles:\n" + gemini).replace(
+        "generation_profile: groq-gpt-oss-120b", "generation_profile: gem")
+    with pytest.raises(RagConfigurationError, match="Gemini"):
+        load_generation_config(_write(tmp_path, text))

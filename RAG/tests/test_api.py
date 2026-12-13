@@ -11,7 +11,11 @@ from RAG.src.generation.answer import Answer
 from RAG.src.generation.pipeline import PipelineResult
 from RAG.src.utils.config import ApiConfig
 from RAG.src.utils.errors import (
-    LlmPermanentError, LlmQuotaExhaustedError, LlmUnavailableError, QuestionRejectedError,
+    IndexEmptyError,
+    LlmPermanentError,
+    LlmQuotaExhaustedError,
+    LlmUnavailableError,
+    QuestionRejectedError,
 )
 from RAG.tests.test_generation_answer import result
 
@@ -43,7 +47,8 @@ class FakePipeline:
         with self.lock:
             self.free.append(slot)
 
-    def ask(self, slot, question):
+    def ask(self, slot, question, interface_language=None, previous_question=None):
+        self.interface_language, self.previous_question = interface_language, previous_question
         with self.lock:
             if slot in self.in_use:
                 self.shared = True
@@ -122,6 +127,19 @@ def test_answer_is_200_with_status_sources_disclaimer_and_no_trace_by_default():
         assert "trace" in ask(c, trace=True).json()
 
 
+def test_the_interface_language_reaches_the_pipeline_and_an_unknown_one_is_refused():
+    c, pipeline = client()
+    with c:
+        assert ask(c, lang="en").status_code == 200
+        assert pipeline.interface_language == "en"
+        assert ask(c, lang="de").status_code == 422
+        assert ask(c, previous_question="Is it pathogenic?").status_code == 200
+        assert pipeline.previous_question == "Is it pathogenic?"
+        assert ask(c, previous_question="x" * 1001).status_code == 422
+    assert "language" in PipelineResult(Answer("answered", "a", (), "d", None, None, None, None, 0.0, 0.0, True),
+                                        result(), {}).as_dict(include_trace=False)
+
+
 @pytest.mark.parametrize("payload,code", [
     ({"question": ""}, 422), ({"question": "x" * 1001}, 422), ({"question": 3}, 422),
     ({"question": "ok ?", "extra": 1}, 422), ({}, 422),
@@ -130,6 +148,16 @@ def test_invalid_questions_are_422(payload, code):
     c, _ = client()
     with c:
         assert c.post("/v1/questions", json=payload, headers=H).status_code == code
+
+
+def test_question_on_an_empty_index_is_503_index_empty():
+    def boom(q):
+        raise IndexEmptyError("index vide")
+    c, _ = client(FakePipeline(behaviour=boom))
+    with c:
+        assert c.get("/health").status_code == 200
+        r = ask(c)
+    assert r.status_code == 503 and r.json()["error"] == "index_empty" and "request_id" in r.json()
 
 
 def test_blank_question_rejected_by_the_pipeline_is_422():
@@ -310,7 +338,7 @@ def test_openapi_can_be_enabled_by_config():
 @pytest.mark.parametrize("content_type", [None, "text/plain", "application/x-www-form-urlencoded",
                                           "application/jsonx"])
 def test_a_body_that_is_not_declared_json_is_refused(content_type):
-    c, pipeline = client()
+    c, _pipeline = client()
     headers = {**H, **({"content-type": content_type} if content_type else {})}
     with c:
         r = c.post("/v1/questions", content=b'{"question": "Que sait-on de rs80357906 ?"}', headers=headers)

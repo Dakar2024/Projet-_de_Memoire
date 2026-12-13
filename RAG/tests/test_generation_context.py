@@ -1,11 +1,15 @@
 from RAG.src.generation.context import (
-    UNKNOWN_CITATION_PREFIX, build_context, document_labels, render_document, resolve_citations,
+    UNKNOWN_CITATION_PREFIX,
+    build_context,
+    document_labels,
+    render_document,
+    resolve_citations,
 )
 from RAG.src.retrieval.retriever import RetrievedDocument
 
 
 def doc(doc_id="clinvar:32716", text="Variant NM_007294.4(BRCA1):c.5266dup. dbSNP rs80357906.",
-        gene="BRCA1", sig="Pathogenic", version="2026-09"):
+        gene: str | None = "BRCA1", sig="Pathogenic", version: str | None = "2026-09"):
     return RetrievedDocument(doc_id=doc_id, doc_type="variant", text=text, gene_symbol=gene,
                              clinical_significance=sig, review_status="reviewed by expert panel",
                              rs_dbsnp=80357906, hgvs_c="c.5266dup", hgvs_p="p.Gln1756fs",

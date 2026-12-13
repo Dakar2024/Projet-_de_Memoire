@@ -12,6 +12,7 @@ def _doc(doc_id: str, panel: str) -> dict:
         "gene_symbol": "BRCA1", "clinical_significance": "Pathogenic", "review_status": "reviewed",
         "rs_dbsnp": 80357498, "hgvs_c": "c.116G>A", "hgvs_p": "p.Cys39Tyr",
         "clinvar_variation_id": "37392", "clinvar_url": "https://www.ncbi.nlm.nih.gov/clinvar/variation/37392/",
+        "refseq_url": "https://www.ncbi.nlm.nih.gov/nuccore/NM_007294.4",
         "source_version": "2026-09", "collected_at": "2026-09-01", "panel": panel,
     }
 

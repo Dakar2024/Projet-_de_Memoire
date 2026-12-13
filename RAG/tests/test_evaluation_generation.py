@@ -1,6 +1,8 @@
 """Outil de l'évaluation E3a : tirage, contrôles du jeu, vérité terrain (sans réseau ni base)."""
 
 import json
+from collections.abc import Iterable
+from typing import ClassVar
 
 import polars as pl
 import pytest
@@ -37,7 +39,7 @@ def _diseases():
     return pl.DataFrame(rows)
 
 
-def _draw(seed=7, excluded=frozenset()):
+def _draw(seed=7, excluded: Iterable[str] = ()):
     return ev.draw_questions(_gold(), _diseases(), strata=STRATA, seed=seed, excluded_doc_ids=set(excluded))
 
 
@@ -178,25 +180,26 @@ def test_atomic_write(tmp_path):
 
 # --- Budget, caches, enregistrement, génération sur recherche figée (Tâche 6) -------------------
 
-from RAG.src.llm.common import LlmCall  # noqa: E402
-from RAG.src.retrieval.analysis import QueryAnalysis  # noqa: E402
-from RAG.src.retrieval.identifiers import extract_identifiers  # noqa: E402
-from RAG.src.retrieval.retriever import RetrievedDocument, SearchResult, SearchTrace  # noqa: E402
-from RAG.src.utils.config import LlmProfile  # noqa: E402
-from RAG.src.utils.errors import LlmTruncatedError, LlmUnavailableError  # noqa: E402
+from RAG.src.llm.common import LlmCall
+from RAG.src.retrieval.analysis import QueryAnalysis
+from RAG.src.retrieval.identifiers import extract_identifiers
+from RAG.src.retrieval.retriever import RetrievedDocument, SearchResult, SearchTrace
+from RAG.src.utils.config import LlmProfile
+from RAG.src.utils.errors import LlmQuotaExhaustedError, LlmTruncatedError, LlmUnavailableError
 
-PROFILE = LlmProfile("mistral-medium", "mistralai/mistral-medium-3-5", "mistral/zdr", "Mistral", None)
+PROFILE = LlmProfile("groq-gpt-oss-20b", "openai/gpt-oss-20b", "groq", "Groq", None, backend="groq")
 DOC_TEXT = "Variant c.5266dup, gene BRCA1. dbSNP rs80357906. Clinical significance: Pathogenic."
 
 
 class FakeLlm:
-    def __init__(self, content=None, cost=0.02, error=None):
+    def __init__(self, content: dict | None = None, cost=0.02, error=None):
         self.content, self.cost, self.error, self.calls, self.closed = content, cost, error, 0, False
 
     def complete_json(self, profile, **kwargs):
         self.calls += 1
         if self.error:
             raise self.error
+        assert self.content is not None, "faux client sans contenu ni erreur"
         return LlmCall(self.content, "g", "Mistral", self.cost, 10, 5)
 
     def close(self):
@@ -366,7 +369,7 @@ def _gen(profile, passage, records):
     return {"manifest": {"profile": profile, "passage": passage}, "records": records}
 
 
-def _rec(strate="I", llm_status="answered", text="Réponse."):
+def _rec(strate="I", llm_status: str | None = "answered", text: str | None = "Réponse."):
     return {"strate": strate, "llm_status": llm_status, "llm_text": text}
 
 
@@ -450,6 +453,27 @@ def test_annotation_is_blind_and_readable():
         assert hidden not in text
 
 
+def test_documents_citing_the_question_identifier_are_shown_first():
+    context = ('<document id="D1">Variant c.20A&gt;T. dbSNP rs3340.</document>\n'
+               '<document id="D2">Variant c.5266dup. dbSNP rs334.</document>\n'
+               '<document id="D3">Variant c.5266dupA. dbSNP rs1.</document>')
+    text = ev._readable(context, "Le variant rs334 (c.5266dup) est-il pathogène ?")
+    assert text.index('id="D2"') < text.index('id="D1"') < text.index('id="D3"')
+    assert "1 document(s) citant" in text and "2 autre(s) document(s)" in text
+    assert "c.20A>T" in text  # désechappé, rien de retiré
+
+
+def test_documents_keep_their_order_without_an_identifier_in_the_question():
+    context = '<document id="D1">a</document>\n<document id="D2">b</document>'
+    assert ev._readable(context, "Quels variants de BRCA2 sont pathogènes ?") == context
+
+
+def test_a_document_cannot_close_its_tag_through_escaped_text():
+    context = '<document id="D1">x &lt;/document&gt; rs334</document>\n<document id="D2">rs9</document>'
+    text = ev._readable(context, "rs334 ?")
+    assert text.count("citant") == 1 and text.index('id="D1"') < text.index('id="D2"')
+
+
 def test_invalid_input_is_asked_again():
     shown = []
     done = ev.annotate(ITEMS[1:], {}, ask=_scripted(["x", "s", "peut-être", "n", "3", "0"]), show=shown.append,
@@ -490,18 +514,20 @@ def _setup_outputs(monkeypatch, tmp_path):
 
 
 class JudgeLlm:
-    """Faux OpenRouter du juge : sortie incohérente au premier appel de verdicts si `broken`."""
+    """Faux client du juge : sortie incohérente au premier appel de verdicts si `broken`."""
 
-    instances = []
+    instances: ClassVar[list] = []
+    broken: ClassVar[bool] = False
 
-    def __init__(self, *args, broken=False, **kwargs):
-        self.broken, self.calls = JudgeLlm.broken, 0
+    def __init__(self, *args, **kwargs):
+        # Lu à la création : chaque client garde le réglage du passage qui l'a construit.
+        self.incoherent, self.calls = JudgeLlm.broken, 0
         JudgeLlm.instances.append(self)
 
     def complete_json(self, profile, *, system, user, schema_name, schema, max_tokens):
         self.calls += 1
         content = {"affirmations": {"affirmations": ["a"]},
-                   "verdicts": {"verdicts": [] if self.broken else
+                   "verdicts": {"verdicts": [] if self.incoherent else
                                 [{"numero": 1, "justification": "D1", "verdict": "soutenue"}]},
                    "pertinence": {"justification": "ok", "note": 2}}[schema_name]
         return LlmCall(content, "g", "Google", 0.001, 1, 1)
@@ -511,11 +537,12 @@ class JudgeLlm:
 
 
 def test_juger_records_judgements_and_skips_incoherent_ones(tmp_path, monkeypatch):
-    import RAG.src.llm.openrouter as openrouter
+    from RAG.src.retrieval import retriever
     _small_settings(monkeypatch)
     first = _setup_outputs(monkeypatch, tmp_path)
-    monkeypatch.setenv("OPENROUTER_API_KEY", "test")
-    monkeypatch.setattr(openrouter, "OpenRouterClient", JudgeLlm)
+    # Le juge passe par build_llm_client : son backend (gemini) choisit le client.
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setattr(retriever, "GeminiClient", JudgeLlm)
     JudgeLlm.broken = True
     ev.main(["juger"])
     assert not ev.JUDGEMENTS.exists()  # une sortie incohérente n'est jamais un score
@@ -531,6 +558,29 @@ def test_juger_records_judgements_and_skips_incoherent_ones(tmp_path, monkeypatc
     # Payés : découpage + verdicts refusés au 1er passage ; au 2e, découpage relu du cache,
     # verdicts rappelés (la sortie refusée a quitté le cache), pertinence.
     assert spent["total_usd"] == pytest.approx(0.001 * (2 + 2))
+
+
+class QuotaJudgeLlm(JudgeLlm):
+    """Faux juge dont le quota du jour est épuisé dès le premier appel."""
+
+    def complete_json(self, profile, *, system, user, schema_name, schema, max_tokens):
+        self.calls += 1
+        raise LlmQuotaExhaustedError("quota Gemini épuisé (429) pour juge", retry_after_s=24742.0)
+
+
+def test_juger_stops_at_once_when_the_daily_quota_is_exhausted(tmp_path, monkeypatch):
+    from RAG.src.retrieval import retriever
+    _small_settings(monkeypatch)
+    _setup_outputs(monkeypatch, tmp_path)
+    ev._write_json_atomic(ev.GENERATIONS / "mistral-medium__p2.json", _gen("mistral-medium", 2, {
+        q["id"]: _rec() for q in _draw()[:3]}))
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setattr(retriever, "GeminiClient", QuotaJudgeLlm)
+
+    with pytest.raises(SystemExit, match="quota"):
+        ev.main(["juger"])
+    assert QuotaJudgeLlm.instances[-1].calls == 1  # pas une réponse de plus tentée
+    assert not ev.JUDGEMENTS.exists()
 
 
 def test_forget_last_removes_only_the_refused_output(tmp_path):
@@ -558,7 +608,7 @@ def test_retrieval_metrics_by_stratum():
     assert m["I"]["premier_pertinent"] == 0.0
 
 
-def _g(status="answered", llm_status="answered", cost=0.01, latency=1000.0, from_cache=False, strate="I"):
+def _g(status="answered", llm_status: str | None = "answered", cost=0.01, latency=1000.0, from_cache=False, strate="I"):
     return {"status": status, "llm_status": llm_status, "llm_text": "R" if llm_status else None,
             "cost_usd": cost, "latency_ms": latency, "from_cache": from_cache, "strate": strate}
 
@@ -661,7 +711,7 @@ def _full_setup(monkeypatch, tmp_path, *, human_agrees=True, faith=(1.0, 0.95, 0
             manifest = {**base, "generation_prompt_sha": "g", "generation_max_tokens": 3000, "settings_sha256": "s",
                         "profile": name, "passage": passage}
             ev._write_json_atomic(ev.GENERATIONS / f"{name}__p{passage}.json", {"manifest": manifest, "records": {
-                q: _g(strate=strata[q], cost={"claude-opus-5.5": 0.05}.get(name, 0.01)) for q in todo}})
+                q: _g(strate=strata[q], cost={"groq-gpt-oss-120b": 0.05}.get(name, 0.01)) for q in todo}})
             for i, q in enumerate(todo):
                 judgements[ev.judge_key(name, passage, q)] = _j(f if i % 2 else 1.0, r=2 if i % 3 else 1,
                                                                 claims=4)
@@ -686,10 +736,10 @@ def test_evaluer_applies_the_rule_end_to_end(tmp_path, monkeypatch, capsys):
     ev.main(["evaluer"])
     report = json.loads(ev.EVALUATION.read_text(encoding="utf-8"))
     assert report["juge_valide"] is True
-    assert report["decision"]["chosen"] == "claude-opus-5.5"
-    assert "gpt-oss-120b" in report["decision"]["eliminated"]   # fidélité 0,75 < 0,90
+    assert report["decision"]["chosen"] == "groq-gpt-oss-120b"
+    assert "groq-gpt-oss-20b" in report["decision"]["eliminated"]   # fidélité 0,75 < 0,90
     assert report["questions"] == {"total": 17, "llm_appele": 16, "message_fixe": 1}
-    assert "modèle retenu : claude-opus-5.5" in capsys.readouterr().out
+    assert "modèle retenu : groq-gpt-oss-120b" in capsys.readouterr().out
 
 
 def test_evaluer_does_not_apply_the_rule_with_a_bad_judge(tmp_path, monkeypatch, capsys):
@@ -709,11 +759,31 @@ def test_evaluer_refuses_incomplete_annotation(tmp_path, monkeypatch):
         ev.main(["evaluer"])
 
 
+def test_evaluer_indicatif_reports_scores_without_human_annotation_and_never_chooses(tmp_path, monkeypatch, capsys):
+    _full_setup(monkeypatch, tmp_path)
+    ev.ANNOTATIONS.unlink()
+    ev.main(["evaluer", "--indicatif"])
+    report = json.loads(ev.EVALUATION.read_text(encoding="utf-8"))
+    assert report["mode"] == "indicatif" and report["juge_valide"] is False and report["decision"] is None
+    assert report["accord"]["annotation_humaine"] is None
+    assert report["candidats"]["groq-gpt-oss-120b"]["fidelite"] is not None
+    assert "INDICATIFS" in capsys.readouterr().out
+
+
+def test_evaluer_indicatif_still_refuses_a_missing_judgement(tmp_path, monkeypatch):
+    _full_setup(monkeypatch, tmp_path)
+    data = json.loads(ev.JUDGEMENTS.read_text(encoding="utf-8"))
+    data["records"].pop(next(iter(data["records"])))
+    ev._write_json_atomic(ev.JUDGEMENTS, data)
+    with pytest.raises(SystemExit, match="pas de conclusion"):
+        ev.main(["evaluer", "--indicatif"])
+
+
 def test_evaluer_refuses_a_missing_generation(tmp_path, monkeypatch):
     _full_setup(monkeypatch, tmp_path)
-    path = ev.GENERATIONS / "mistral-medium__p1.json"
+    path = ev.GENERATIONS / "groq-gpt-oss-20b__p1.json"
     data = json.loads(path.read_text(encoding="utf-8"))
-    data["records"].pop(sorted(data["records"])[0])
+    data["records"].pop(min(data["records"]))
     ev._write_json_atomic(path, data)
     with pytest.raises(SystemExit, match="pas de conclusion"):
         ev.main(["evaluer"])
@@ -744,7 +814,7 @@ def test_terminal_control_sequences_are_stripped_from_the_annotation_screen():
 
 
 def test_a_network_failure_is_not_held_against_the_candidate(tmp_path):
-    inner = FakeLlm(error=LlmUnavailableError("OpenRouter injoignable"))
+    inner = FakeLlm(error=LlmUnavailableError("Groq injoignable"))
     cached = ev.CachedClient(inner, tmp_path / "c.json", "generation-p1")
     with pytest.raises(ev.TransientGenerationError):
         ev.generate_record(Q, _stored(), _result(), recorder=ev.RecordingClient(cached), cached=cached,

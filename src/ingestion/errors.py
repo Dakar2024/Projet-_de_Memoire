@@ -3,9 +3,16 @@ from __future__ import annotations
 
 
 class ConfigurationError(RuntimeError):
-    """Erreur permanente : la relancer ne peut pas la résoudre.
+    """Erreur permanente de configuration, que les DAGs ne relancent pas."""
 
-    Levée quand une variable d'environnement obligatoire manque. Vit dans
-    `ingestion` et non dans `scripts` parce que les DAGs doivent l'attraper pour
-    la convertir en échec Airflow non-retenté, sans dépendre d'un point d'entrée CLI.
-    """
+
+class SourceSchemaError(RuntimeError):
+    """Colonnes d'une source différentes du schéma attendu : permanente, une relance relirait le même fichier."""
+
+
+class OutOfOrderMonthError(RuntimeError):
+    """Mois antérieur au dernier mois de l'historique Silver : permanente, le rejouer fausserait le SCD2."""
+
+
+class ArchiveNotPublishedError(RuntimeError):
+    """Archive ClinVar du mois pas encore publiée : permanente pour ce run, le run du 10 la prendra."""

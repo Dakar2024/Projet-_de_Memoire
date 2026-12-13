@@ -1,42 +1,43 @@
-"""Passage bronze -> silver : dix tables Delta typées, historique SCD2 sur
-`clinvar_variant`. Voir docs/superpowers/specs/2026-09-16-sous-projet-c-bronze-silver-design.md.
-"""
-
+"""Passage bronze → silver : dix tables Delta typées, historique SCD2 sur `clinvar_variant`."""
 from __future__ import annotations
 
 import io
 import json
+import logging
 import re
 
 import polars as pl
 from deltalake import DeltaTable
 
 from ingestion.config import BRONZE, PANEL_GENES
+from ingestion.errors import ConfigurationError, OutOfOrderMonthError, SourceSchemaError
 from ingestion.medgen import parse_medgen_conceptmeta
 from ingestion.storage import get_bytes, partition_uri, scan_parquet, storage_options
+from transformations.quality_check_silver import (
+    SilverQualityError,
+    find_disease_alignment_error,
+    find_retirement_error,
+    find_silver_errors,
+)
 from transformations.silver_io import silver_table_uri
 
+log = logging.getLogger(__name__)
 
-# Jamais propagées dans une table Silver (contrainte globale de ce plan) : aucun
-# bâtisseur n'en a besoin, retirées une bonne fois ici plutôt que dans chacun.
-# `strict=False` : les fixtures de test, minimales, ne les incluent pas toujours —
-# ce n'est pas une erreur de les retirer quand elles sont déjà absentes.
+# Colonnes techniques bronze, jamais propagées en Silver.
 _BRONZE_TECHNICAL_COLUMNS = ["_source_version", "_logical_date", "_ingested_at"]
+
+# Exemples d'`alleleid` cités au journal : assez pour retrouver le cas dans ClinVar, sans noyer le log.
+_LOGGED_EXAMPLES = 5
 
 
 def _read_bronze_table(bronze_partition: str) -> pl.DataFrame:
-    """Relit le Parquet d'une partition bronze (fichier unique `data.parquet`),
-    sans ses colonnes techniques (`_source_version`/`_logical_date`/`_ingested_at`)."""
+    """Lit le `data.parquet` d'une partition bronze, sans ses colonnes techniques."""
     df = pl.read_parquet(io.BytesIO(get_bytes(f"{bronze_partition}/data.parquet")))
     return df.drop(_BRONZE_TECHNICAL_COLUMNS, strict=False)
 
 
 def _write_silver_snapshot(df: pl.DataFrame, table_uri: str, panel: str) -> None:
-    """Remplace entièrement les lignes du panel dans une table Silver sans historique.
-
-    `predicate` scinde l'overwrite à la seule partition `panel` courante : sans lui,
-    chaque run écraserait la table entière et effacerait l'autre panel.
-    """
+    """Remplace les lignes du seul panel courant dans une table Silver sans historique."""
     df.write_delta(
         table_uri,
         mode="overwrite",
@@ -46,22 +47,13 @@ def _write_silver_snapshot(df: pl.DataFrame, table_uri: str, panel: str) -> None
 
 
 def _load_clinvar_variants(bronze_partition: str, genes: list[str]) -> pl.DataFrame:
-    """Lit la partition ClinVar bronze en lazy, filtrée GRCh38, restreinte aux
-    `alleleid` du panel et dédoublonnée sur `alleleid` — `clinvar_variant_gene` et
-    `clinvar_variant` en dérivent toutes les deux, pour ne jamais diverger sur
-    l'ensemble des `alleleid` qu'elles couvrent.
-
-    Le filtre au panel précède le `.collect()` : matérialiser tout le ClinVar GRCh38
-    fait tuer le worker Airflow par OOM (vérifié en run réel). Il retient un
-    `alleleid` dès qu'une de ses lignes GRCh38 cite un gène du panel ; le
-    dédoublonnage (première ligne gardée, ordre préservé) donne donc les mêmes lignes
-    que s'il était appliqué au bulk entier, et `_build_clinvar_variant_gene` refiltre
-    au panel sur la ligne retenue."""
+    """Lit les variants ClinVar GRCh38 du panel, dédoublonnés par `alleleid` (source commune des tables variant)."""
     grch38 = (
         scan_parquet(f"{bronze_partition}/data.parquet")
         .drop(_BRONZE_TECHNICAL_COLUMNS, strict=False)
         .filter(pl.col("assembly") == "GRCh38")
     )
+    # Filtre au panel avant `.collect()` : tout le ClinVar GRCh38 en mémoire tue le worker (OOM).
     panel_ids = (
         grch38.select("alleleid", pl.col("genesymbol").str.split(";").alias("gene_symbol"))
         .explode("gene_symbol", empty_as_null=True)
@@ -79,24 +71,17 @@ def _load_clinvar_variants(bronze_partition: str, genes: list[str]) -> pl.DataFr
 
 
 def _build_clinvar_variant_gene(clinvar_variants: pl.DataFrame, genes: list[str]) -> pl.DataFrame:
-    """Éclate `genesymbol` (jointure `;` pour les variants multi-gènes) et filtre au panel.
-
-    C'est cette table, et non `clinvar_variant`, qui décide quels `alleleid`
-    appartiennent au panel : `clinvar_variant` la consulte plutôt que de refiltrer
-    `genesymbol` elle-même. Reçoit `clinvar_variants` déjà filtré GRCh38 et
-    dédoublonné par `_load_clinvar_variants` : pas de filtre ni de dédoublonnage ici.
-    """
+    """Éclate `genesymbol` (gènes joints par `;`) et garde le panel : cette table définit les variants du panel."""
     exploded = (
         clinvar_variants.select(["alleleid", "genesymbol"])
         .with_columns(pl.col("genesymbol").str.split(";").alias("gene_symbol"))
-        .explode("gene_symbol")
+        .explode("gene_symbol", empty_as_null=True)
         .drop("genesymbol")
     )
     return exploded.filter(pl.col("gene_symbol").is_in(genes))
 
 
-# Identifiants portés par `phenotypeids`. `MedGen:` accepte la forme `CN123`
-# (concepts sans code UMLS), comme `ingestion.medgen.MEDGEN_CUI_PATTERN`.
+# Identifiants de maladie portés par `phenotypeids` (MedGen accepte aussi la forme `CN123`).
 _DISEASE_ID_PATTERNS = {
     "medgen_cui": r"MedGen:(CN?\d+)",
     "omim_id": r"OMIM:(\d+)",
@@ -104,21 +89,15 @@ _DISEASE_ID_PATTERNS = {
     "mondo_id": r"MONDO:(MONDO:\d+)",
 }
 
-# ClinVar emploie ces libellés quand le soumetteur n'a pas nommé de maladie. Ils
-# portent leur propre CUI vide côté MedGen (C3661900, CN169374, CN517202 — 31 875
-# occurrences sur le run de 2026-09), donc filtrer sur l'absence d'identifiant ne
-# suffirait pas.
+# Libellés « sans maladie » de ClinVar ; ils ont leur propre CUI, d'où un filtre sur le nom.
 _PLACEHOLDER_DISEASE_NAMES = ["not provided", "not specified"]
+# Libellés de regroupement (« 6 conditions », nom et identifiant à la fois) et « - » (aucune maladie) :
+# ils ne désignent aucune maladie et remplissaient les listes des fiches gène du RAG.
+_GROUP_LABEL_PATTERN = r"^(-|\d+ conditions?)$"
 
 
 def _build_clinvar_variant_disease(clinvar_variants: pl.DataFrame) -> pl.DataFrame:
-    """Éclate `phenotypelist`/`phenotypeids` en une ligne par (variant, maladie).
-
-    Les deux colonnes sont alignées sur `|`, puis sur `;` à l'intérieur d'un groupe
-    (vérifié sur le run réel : 96 892/96 892 sur `|`, 201 097/201 098 sur `;`). Un
-    groupe désaligné garde ses identifiants et laisse le nom nul : associer un nom à
-    la mauvaise maladie serait pire que de n'en donner aucun.
-    """
+    """Éclate `phenotypelist`/`phenotypeids` en une ligne par (variant, maladie) ; nom nul si désalignés."""
     groups = (
         clinvar_variants.select(
             "alleleid",
@@ -126,17 +105,17 @@ def _build_clinvar_variant_disease(clinvar_variants: pl.DataFrame) -> pl.DataFra
             pl.col("phenotypeids").str.split("|").alias("group_ids"),
         )
         .filter(pl.col("group_names").list.len() == pl.col("group_ids").list.len())
-        .explode("group_names", "group_ids")
+        .explode("group_names", "group_ids", empty_as_null=True)
         .with_columns(
             pl.col("group_names").str.split(";").alias("names"),
             pl.col("group_ids").str.split(";").alias("ids"),
         )
     )
     same_length = pl.col("names").list.len() == pl.col("ids").list.len()
-    aligned = groups.filter(same_length).explode("names", "ids")
+    aligned = groups.filter(same_length).explode("names", "ids", empty_as_null=True)
     misaligned = (
         groups.filter(~same_length)
-        .explode("ids")
+        .explode("ids", empty_as_null=True)
         .with_columns(pl.lit(None, dtype=pl.Utf8).alias("names"))
     )
 
@@ -154,7 +133,8 @@ def _build_clinvar_variant_disease(clinvar_variants: pl.DataFrame) -> pl.DataFra
     without_id = pl.all_horizontal(
         [pl.col(column).is_null() for column in _DISEASE_ID_PATTERNS]
     )
-    placeholder = pl.col("disease_name").str.to_lowercase().is_in(_PLACEHOLDER_DISEASE_NAMES)
+    name = pl.col("disease_name").str.to_lowercase()
+    placeholder = name.is_in(_PLACEHOLDER_DISEASE_NAMES) | name.str.contains(_GROUP_LABEL_PATTERN)
     return (
         rows.filter(~placeholder.fill_null(False) & ~(without_id & pl.col("disease_name").is_null()))
         .select("alleleid", "disease_name", *_DISEASE_ID_PATTERNS)
@@ -162,9 +142,18 @@ def _build_clinvar_variant_disease(clinvar_variants: pl.DataFrame) -> pl.DataFra
     )
 
 
-# `NM_014855.3(AP5Z1):c.80_83delinsTGCTG` -> accession, version, gène, HGVS coding.
-# Le HGVS protéique, s'il existe, apparaît entre parenthèses après le HGVS coding
-# (ex. "...c.1A>G (p.Met1?)") : capturé séparément, absent la plupart du temps.
+def _phenotype_group_sizes(column: str) -> pl.Expr:
+    """Nombre de sous-entrées (`;`) de chaque groupe (`|`) d'une colonne de phénotypes ClinVar."""
+    return pl.col(column).str.split("|").list.eval(pl.element().str.split(";").list.len())
+
+
+def _misaligned_disease_variants(clinvar_variants: pl.DataFrame) -> pl.Series:
+    """`alleleid` dont `_build_clinvar_variant_disease` perd des maladies ou leur nom : structures différentes."""
+    sizes_differ = _phenotype_group_sizes("phenotypelist").ne_missing(_phenotype_group_sizes("phenotypeids"))
+    return clinvar_variants.filter(sizes_differ)["alleleid"]
+
+
+# `NM_014855.3(AP5Z1):c.80_83delinsTGCTG (p.X)` → accession, version, HGVS c. et p. (optionnel).
 _HGVS_PATTERN = re.compile(
     r"^(?P<accession>[A-Z]+_\d+)\.(?P<version>\d+)\([^)]+\):(?P<hgvs_c>[^\s(]+)"
     r"(?:\s*\((?P<hgvs_p>p\.[^)]+)\))?"
@@ -172,6 +161,7 @@ _HGVS_PATTERN = re.compile(
 
 
 def _parse_hgvs(name: str) -> dict:
+    """Extrait accession, version et HGVS d'un nom ClinVar ; champs nuls s'il n'est pas reconnu."""
     match = _HGVS_PATTERN.match(name)
     if not match:
         return {"refseq_accession": None, "refseq_version": None, "hgvs_c": None, "hgvs_p": None}
@@ -183,25 +173,63 @@ def _parse_hgvs(name: str) -> dict:
     }
 
 
+# Le bronze garde ClinVar en texte ; le Silver type les dates et les quantités. Les identifiants
+# (`alleleid`, `variationid`, `geneid`) restent du texte : clés de jointure, jamais calculées.
+CLINVAR_DATE_FORMAT = "%b %d, %Y"
+_CLINVAR_DATE_COLUMNS = ("lastevaluated", "somaticclinicalimpactlastevaluated", "oncogenicitylastevaluated")
+_CLINVAR_INTEGER_COLUMNS = ("start", "stop", "positionvcf", "numbersubmitters", "clinsigsimple")
+_CLINVAR_BOOLEAN_COLUMNS = {"testedingtr": {"Y": True, "N": False}}
+# « - » est la valeur « non renseigné » de ClinVar, pas une valeur illisible.
+_CLINVAR_MISSING = "-"
+_UNREADABLE_EXAMPLES = 3
+
+
+def _clinvar_conversion(column: str) -> pl.Expr | None:
+    """Conversion non stricte d'une colonne ClinVar texte (« - » → nul) ; `None` si elle reste du texte."""
+    text = pl.when(pl.col(column) != _CLINVAR_MISSING).then(pl.col(column))
+    if column in _CLINVAR_DATE_COLUMNS:
+        return text.str.strptime(pl.Date, CLINVAR_DATE_FORMAT, strict=False)
+    if column in _CLINVAR_INTEGER_COLUMNS:
+        return text.cast(pl.Int64, strict=False)
+    if column in _CLINVAR_BOOLEAN_COLUMNS:
+        return text.replace_strict(_CLINVAR_BOOLEAN_COLUMNS[column], default=None, return_dtype=pl.Boolean)
+    return None
+
+
+def type_clinvar_columns(df: pl.DataFrame) -> pl.DataFrame:
+    """Type les dates, quantités et booléens ClinVar encore en texte ; refuse toute valeur illisible hors « - »."""
+    # Colonne déjà typée laissée telle quelle : la migration du Silver existant se rejoue sans effet.
+    # Colonnes présentes seulement : `raw_to_bronze` garantit déjà l'en-tête complet de ClinVar.
+    conversions = {
+        column: expr
+        for column in df.columns
+        if df.schema[column] == pl.Utf8 and (expr := _clinvar_conversion(column)) is not None
+    }
+    typed = df.with_columns(**conversions)
+    errors = []
+    for column in conversions:
+        source = df[column]
+        unreadable = source.filter(typed[column].is_null() & source.is_not_null() & (source != _CLINVAR_MISSING))
+        if unreadable.len():
+            examples = unreadable.unique(maintain_order=True).head(_UNREADABLE_EXAMPLES).to_list()
+            errors.append(f"{column} : {unreadable.len()} valeur(s) illisible(s), ex. {examples}")
+    if errors:
+        raise SourceSchemaError(
+            "ClinVar a changé le format de colonnes typées en Silver, rien n'a été écrit : "
+            + "; ".join(errors) + " ; adapter type_clinvar_columns (bronze_to_silver) avant de relancer"
+        )
+    return typed
+
+
 def _build_clinvar_variant_rows(
     clinvar_variants: pl.DataFrame, refseq_df: pl.DataFrame, variant_gene: pl.DataFrame
 ) -> pl.DataFrame:
-    """Une ligne par variant du panel, sans l'historique SCD2 (ajouté à l'écriture).
-
-    `rs_dbsnp` en entier, HGVS parsé et validé contre le catalogue RefSeq du panel.
-    Ne filtre jamais sur la signification clinique. Reçoit `clinvar_variants` déjà
-    filtré GRCh38 et dédoublonné sur `alleleid` par `_load_clinvar_variants` — le même
-    ensemble de lignes que `_build_clinvar_variant_gene`, pour que les deux tables ne
-    divergent jamais sur les `alleleid` qu'elles couvrent.
-    """
-    # `.to_list()` : `is_in` avec une Series du même dtype est ambigu et dépréciée
-    # côté Polars (avertissement, comportement inchangé) — une liste lève l'ambiguïté.
+    """Construit une ligne typée par variant du panel, HGVS parsé et validé contre RefSeq (SCD2 ajouté à l'écriture)."""
     panel_ids = variant_gene["alleleid"].unique().to_list()
 
-    filtered = (
+    filtered = type_clinvar_columns(
         clinvar_variants.filter(pl.col("alleleid").is_in(panel_ids))
-        .with_columns(pl.col("rs_dbsnp").cast(pl.Int64))
-    )
+    ).with_columns(pl.col("rs_dbsnp").cast(pl.Int64))
 
     parsed = [
         {"alleleid": row["alleleid"], **_parse_hgvs(row["name"])}
@@ -216,8 +244,7 @@ def _build_clinvar_variant_rows(
     )
 
     known_accessions = set(refseq_df["accession"].to_list())
-    # `is_in` propage le null d'une accession non parsée au lieu de le traiter comme
-    # "absente" : `fill_null(False)` pour qu'un HGVS non reconnu reste `False`, pas `null`.
+    # `fill_null(False)` : un HGVS non reconnu vaut `False`, pas `null`.
     hgvs_df = hgvs_df.with_columns(
         pl.col("refseq_accession")
         .is_in(known_accessions)
@@ -229,9 +256,7 @@ def _build_clinvar_variant_rows(
 
 
 def _build_ncbi_gene(bronze_partition: str) -> pl.DataFrame:
-    """Extrait les champs connus d'`esummary_json`. Un gène non résolu (esummary
-    vide) garde sa ligne, champs nuls — le verdict qualité appartient à
-    `quality_check_silver`, pas à cette étape."""
+    """Extrait les champs connus d'`esummary_json` ; un gène non résolu garde sa ligne, champs nuls."""
     df = _read_bronze_table(bronze_partition)
     rows = [
         {
@@ -243,9 +268,7 @@ def _build_ncbi_gene(bronze_partition: str) -> pl.DataFrame:
         }
         for row in df.to_dicts()
     ]
-    # Schéma explicite : sans lui, une colonne entièrement nulle dans ce lot (ex.
-    # `summary` absent pour tous les gènes du panel) s'infère en type `Null`, que
-    # Delta refuse à l'écriture — pas seulement un artefact des fixtures de test.
+    # Schéma explicite : une colonne entièrement nulle serait typée `Null`, refusé par Delta.
     return pl.DataFrame(
         rows,
         schema={
@@ -256,9 +279,7 @@ def _build_ncbi_gene(bronze_partition: str) -> pl.DataFrame:
 
 
 def _build_refseq_transcript(bronze_partition: str) -> pl.DataFrame:
-    """Éclate `transcripts_json` (une ligne par transcrit), sépare `accessionversion`
-    (`"NM_007294.4"`) en `accession` + `version`. Un gène sans transcrit ne produit
-    aucune ligne (liste vide), sans que ce soit une erreur."""
+    """Éclate `transcripts_json` en une ligne par transcrit (`NM_007294.4` → accession + version)."""
     df = _read_bronze_table(bronze_partition)
     rows = []
     for row in df.to_dicts():
@@ -273,11 +294,7 @@ def _build_refseq_transcript(bronze_partition: str) -> pl.DataFrame:
 
 
 def _build_medgen_tables(bronze_partition: str) -> tuple[pl.DataFrame, pl.DataFrame, pl.DataFrame]:
-    """Parse `esummary_json.conceptmeta` (réutilise `parse_medgen_conceptmeta`, déjà
-    testée) pour produire `medgen_concept`, `medgen_mim` et `medgen_inheritance`.
-
-    Un CUI non résolu (`esummary_json` vide) garde sa ligne dans `medgen_concept`,
-    XML nul, et n'explose aucune ligne dans les deux autres tables."""
+    """Construit `medgen_concept`, `medgen_mim` et `medgen_inheritance` depuis le `conceptmeta`."""
     df = _read_bronze_table(bronze_partition)
 
     concept_rows, mim_rows, inheritance_rows = [], [], []
@@ -300,10 +317,7 @@ def _build_medgen_tables(bronze_partition: str) -> tuple[pl.DataFrame, pl.DataFr
             {"cui": row["cui"], "mode_inheritance": mode} for mode in parsed["modes_inheritance"]
         )
 
-    # Schéma explicite sur `concept_rows` pour la même raison que `_build_ncbi_gene` :
-    # un CUI non résolu (cas fréquent, voir docstring) laisse `mim_number`/
-    # `mode_inheritance`/`clinical_summary`/`conceptmeta_xml` nuls sur toute la ligne,
-    # et un lot d'un seul CUI non résolu inférerait ces colonnes en type `Null`.
+    # Schéma explicite : un CUI non résolu laisse des colonnes entièrement nulles.
     return (
         pl.DataFrame(
             concept_rows,
@@ -317,16 +331,34 @@ def _build_medgen_tables(bronze_partition: str) -> tuple[pl.DataFrame, pl.DataFr
     )
 
 
+def _inheritance_with_fallback(
+    fresh: pl.DataFrame, concept: pl.DataFrame, published: pl.DataFrame | None
+) -> pl.DataFrame:
+    """Reprend la transmission publiée si MedGen n'en renvoie aucune, limitée aux CUI encore présents.
+
+    Aucun mode pour tout un panel est une panne de la source (10/12/2026 : 0 sur 352, contre 85 sur 351
+    en novembre), pas une absence réelle ; sans version publiée, la table reste vide et le contrôle bloque.
+    """
+    if not fresh.is_empty() or published is None:
+        return fresh
+    kept = published.filter(pl.col("cui").is_in(concept["cui"].to_list())).select(fresh.columns)
+    if not kept.is_empty():
+        log.warning(
+            "medgen_inheritance : source dégradée (aucun mode de transmission renvoyé), "
+            "%d ligne(s) reprises de la version publiée",
+            kept.height,
+        )
+    return kept
+
+
 def _build_hpo_gene_phenotype(bronze_partition: str, genes: list[str]) -> pl.DataFrame:
-    """Filtre le fichier plat HPO partagé aux gènes du panel. Un panel sans aucune
-    ligne (HBS1L, MYB) produit une table vide, légitime — voir `quality_check_silver`."""
+    """Garde les lignes HPO des gènes du panel (vide pour HBS1L et MYB, c'est attendu)."""
     df = _read_bronze_table(bronze_partition)
     return df.filter(pl.col("gene_symbol").is_in(genes))
 
 
 def _build_hpo_term(bronze_partition: str) -> pl.DataFrame:
-    """Extrait `definition`/`synonyms`/`xrefs` de `details_json`. Un terme retiré de
-    HPO (details vide) garde sa ligne, champs nuls."""
+    """Extrait definition/synonyms/xrefs de `details_json` ; un terme retiré garde sa ligne."""
     df = _read_bronze_table(bronze_partition)
     rows = []
     for row in df.to_dicts():
@@ -339,9 +371,7 @@ def _build_hpo_term(bronze_partition: str) -> pl.DataFrame:
             "synonyms": details.get("synonyms") or [],
             "xrefs": details.get("xrefs") or [],
         })
-    # Schéma explicite : `synonyms`/`xrefs` sont des listes vides quand `details_json`
-    # n'en fournit pas — sur un lot où c'est le cas pour toutes les lignes, Polars
-    # infère `List(Null)`, que Delta refuse à l'écriture, comme pour `_build_ncbi_gene`.
+    # Schéma explicite : des listes toutes vides seraient typées `List(Null)`, refusé par Delta.
     return pl.DataFrame(
         rows,
         schema={
@@ -351,33 +381,100 @@ def _build_hpo_term(bronze_partition: str) -> pl.DataFrame:
     )
 
 
-# Seuls ces champs, mesurés comme ayant varié d'un mois à l'autre (spec du 15/09,
-# §2.2), déclenchent une nouvelle version SCD2. Un autre champ qui change (ex. `name`
-# retraité par NCBI) n'est pas une reclassification et ne doit pas en créer une.
+# Seuls ces champs (reclassification) créent une nouvelle version SCD2.
 _CLINVAR_WATCHED_FIELDS = ["clinicalsignificance", "reviewstatus", "lastevaluated"]
+
+
+def _check_month_order(table_uri: str, panel: str, logical_date: str) -> None:
+    """Refuse un mois antérieur au plus récent `valid_from` du panel ; le même mois reste rejouable.
+
+    La fusion SCD2 compare toujours aux lignes courantes : un mois ancien rejoué après un plus
+    récent fermerait les versions récentes avant leur début et rendrait l'état ancien courant.
+    """
+    if not DeltaTable.is_deltatable(table_uri, storage_options=storage_options(table_uri)):
+        return
+    latest = (
+        pl.read_delta(table_uri, columns=["panel", "valid_from"], storage_options=storage_options(table_uri))
+        .filter(pl.col("panel") == panel)
+        .select(pl.col("valid_from").max())
+        .item()
+    )
+    if latest is not None and logical_date < latest:
+        raise OutOfOrderMonthError(
+            f"clinvar_variant ({panel}) contient déjà le mois {latest} : y ajouter {logical_date} "
+            "après lui fausserait l'historique SCD2 (voir reference/procedure_reprise.md)"
+        )
+
+
+def _changed_rows(rows: pl.DataFrame, current: pl.DataFrame) -> pl.DataFrame:
+    """Lignes de `rows` nouvelles ou dont un champ surveillé diffère de la version courante."""
+    # `_matched_current` distingue « sans correspondance » d'un champ surveillé réellement nul.
+    current_watched = (
+        current.select(["alleleid"] + _CLINVAR_WATCHED_FIELDS)
+        .rename({f: f"cur_{f}" for f in _CLINVAR_WATCHED_FIELDS})
+        .with_columns(pl.lit(True).alias("_matched_current"))
+    )
+    joined = rows.join(current_watched, on="alleleid", how="left")
+    # `ne_missing` et non `!=` : détecte aussi la transition `null → valeur`.
+    changed = pl.any_horizontal(
+        [pl.col(f).ne_missing(pl.col(f"cur_{f}")) for f in _CLINVAR_WATCHED_FIELDS]
+    ) | pl.col("_matched_current").is_null()
+    return joined.filter(changed).drop(
+        [f"cur_{f}" for f in _CLINVAR_WATCHED_FIELDS] + ["_matched_current"]
+    )
+
+
+def _retired_variants(rows: pl.DataFrame, current: pl.DataFrame) -> pl.DataFrame:
+    """Versions courantes absentes du lot du mois : sorties du panel, fermées sans nouvelle version (P19)."""
+    return current.join(rows.select("alleleid"), on="alleleid", how="anti")
+
+
+def _read_published_panel(table_uri: str, panel: str) -> pl.DataFrame | None:
+    """Lit une table Silver du panel telle qu'elle est publiée ; `None` si la table n'existe pas encore."""
+    if not DeltaTable.is_deltatable(table_uri, storage_options=storage_options(table_uri)):
+        return None
+    return pl.read_delta(table_uri, storage_options=storage_options(table_uri)).filter(
+        pl.col("panel") == panel
+    )
+
+
+def _check_typed_schema(published: pl.DataFrame | None) -> None:
+    """Refuse un `clinvar_variant` publié encore en texte : la fusion échouerait sur un schéma différent."""
+    if published is not None and published.schema["lastevaluated"] == pl.Utf8:
+        raise ConfigurationError(
+            "clinvar_variant est encore en texte (écrit avant le typage du Silver, ou sauvegarde restaurée) : "
+            "lancer `python scripts/migrer_types_silver.py` dans le conteneur scheduler, puis relancer "
+            "(voir reference/procedure_reprise.md)"
+        )
+
+
+def _project_clinvar_variant(rows: pl.DataFrame, published: pl.DataFrame | None) -> pl.DataFrame:
+    """`alleleid` et `is_current` de `clinvar_variant` du panel après la fusion SCD2, sans rien écrire."""
+    new_current = rows.select("alleleid").with_columns(pl.lit(True).alias("is_current"))
+    if published is None:
+        return new_current
+    current = published.filter(pl.col("is_current"))
+    changed = _changed_rows(rows, current)
+    # La fusion ferme la version courante d'un variant changé ou absent du lot ; seul le changé
+    # reçoit une nouvelle version.
+    closed_ids = pl.concat([changed["alleleid"], _retired_variants(rows, current)["alleleid"]])
+    closed = pl.col("alleleid").is_in(closed_ids.implode())
+    return pl.concat([
+        published.select("alleleid", (pl.col("is_current") & ~closed).alias("is_current")),
+        changed.select("alleleid").with_columns(pl.lit(True).alias("is_current")),
+    ])
 
 
 def _write_clinvar_variant(
     rows: pl.DataFrame, table_uri: str, panel: str, logical_date: str
 ) -> None:
-    """Écrit `clinvar_variant` avec historique SCD2 : MERGE si la table existe déjà
-    (pour n'importe quel panel), création directe sinon.
-
-    `rows` doit déjà porter une colonne `panel` — comme pour `_write_silver_snapshot`,
-    c'est à l'appelant de l'ajouter (cohérent avec l'orchestration de `bronze_to_silver`,
-    qui l'ajoute de la même façon aux huit autres tables avant d'écrire).
-
-    Le rejeu du même mois est idempotent : un variant dont les champs surveillés
-    n'ont pas changé ne génère aucune ligne — voir `_CLINVAR_WATCHED_FIELDS`.
-    """
+    """Écrit `clinvar_variant` en SCD2 (création, sinon MERGE) ; `rows` porte déjà `panel`, rejeu idempotent."""
     if not DeltaTable.is_deltatable(table_uri, storage_options=storage_options(table_uri)):
         initial = rows.with_columns([
             pl.lit(logical_date).alias("valid_from"),
             pl.lit(None, dtype=pl.Utf8).alias("valid_to"),
             pl.lit(True).alias("is_current"),
         ])
-        # Toutes les colonnes ClinVar d'origine sont conservées (Silver type, il ne
-        # retire jamais une colonne) — seules les trois colonnes SCD2 sont ajoutées.
         initial.write_delta(
             table_uri,
             mode="overwrite",
@@ -389,40 +486,20 @@ def _write_clinvar_variant(
     current = pl.read_delta(table_uri, storage_options=storage_options(table_uri)).filter(
         pl.col("is_current") & (pl.col("panel") == panel)
     )
-    current_ids = current["alleleid"].to_list()
+    to_process = _changed_rows(rows, current)
+    retired = _retired_variants(rows, current)
 
-    # `_matched_current` : littéral posé avant le left join, il survit à celui-ci
-    # (`null` côté non-matché). Sert d'indicateur de correspondance fiable — contrairement
-    # à `cur_<champ>.is_null()`, qui confondrait à tort un champ surveillé réellement
-    # `null` côté `current` avec une absence de correspondance, cassant l'idempotence
-    # du rejeu.
-    current_watched = (
-        current.select(["alleleid"] + _CLINVAR_WATCHED_FIELDS)
-        .rename({f: f"cur_{f}" for f in _CLINVAR_WATCHED_FIELDS})
-        .with_columns(pl.lit(True).alias("_matched_current"))
-    )
-    joined = rows.join(current_watched, on="alleleid", how="left")
-    # `ne_missing` (et non `!=`) : `!=` renvoie `null` dès qu'un des deux côtés est
-    # `null`, ce qui masque une vraie transition `null -> valeur` (ignorée par
-    # `any_horizontal`). `ne_missing` traite `null != null` comme `False` et
-    # `null != valeur` comme `True`, la sémantique voulue ici.
-    changed = pl.any_horizontal(
-        [pl.col(f).ne_missing(pl.col(f"cur_{f}")) for f in _CLINVAR_WATCHED_FIELDS]
-    ) | pl.col("_matched_current").is_null()
-    to_process = joined.filter(changed).drop(
-        [f"cur_{f}" for f in _CLINVAR_WATCHED_FIELDS] + ["_matched_current"]
-    )
-
-    if len(to_process) == 0:
+    if to_process.is_empty() and retired.is_empty():
         return
 
-    close_rows = to_process.filter(pl.col("alleleid").is_in(current_ids)).with_columns([
-        pl.col("alleleid").alias("merge_key"),
-        pl.lit("close").alias("action"),
-        pl.lit(None, dtype=pl.Utf8).alias("valid_from"),
-        pl.lit(None, dtype=pl.Utf8).alias("valid_to"),
-        pl.lit(False).alias("is_current"),
+    # Une fermeture ne lit que la clé et le panel : ses autres colonnes restent nulles (`diagonal`).
+    close_ids = pl.concat([
+        to_process.filter(pl.col("alleleid").is_in(current["alleleid"].implode()))["alleleid"],
+        retired["alleleid"],
     ])
+    close_rows = pl.DataFrame({"merge_key": close_ids}).with_columns(
+        pl.lit(panel).alias("panel"), pl.lit("close").alias("action")
+    )
     insert_rows = to_process.with_columns([
         pl.lit(None, dtype=pl.Utf8).alias("merge_key"),
         pl.lit("insert_new").alias("action"),
@@ -430,7 +507,7 @@ def _write_clinvar_variant(
         pl.lit(None, dtype=pl.Utf8).alias("valid_to"),
         pl.lit(True).alias("is_current"),
     ])
-    staged = pl.concat([close_rows, insert_rows], how="vertical")
+    staged = pl.concat([close_rows, insert_rows], how="diagonal")
 
     merger = staged.write_delta(
         table_uri,
@@ -445,8 +522,6 @@ def _write_clinvar_variant(
             "target_alias": "target",
         },
     )
-    # Toutes les colonnes réelles, hors les deux colonnes techniques du merge lui-même
-    # (`merge_key`, `action`) qui n'ont pas leur place dans la table finale.
     write_cols = [c for c in staged.columns if c not in ("merge_key", "action")]
     (
         merger.when_matched_update(
@@ -462,14 +537,10 @@ def _write_clinvar_variant(
 
 
 def bronze_to_silver(logical_date: str, panel: str, lake_uri: str | None = None) -> None:
-    """Construit les dix tables Silver du panel à partir du Bronze.
-
-    Un seul appel par run de panel : lit les bronze partagés (`clinvar`, `hpo`,
-    filtrés au panel) et les bronze du panel (`ncbi_gene`, `refseq`, `medgen`,
-    `hpo_terms`). `clinvar_variant` seule porte un historique SCD2 ; les neuf autres
-    tables sont remplacées entièrement pour ce panel à chaque run.
-    """
+    """Construit les dix tables Silver du panel ; seule `clinvar_variant` garde un historique (SCD2)."""
     genes = PANEL_GENES[panel]
+    # Avant toute écriture : les neuf instantanés reviendraient eux aussi au mois ancien.
+    _check_month_order(silver_table_uri("clinvar_variant", lake_uri), panel, logical_date)
 
     clinvar_partition = partition_uri(BRONZE, "clinvar", logical_date, lake_uri=lake_uri)
     hpo_partition = partition_uri(BRONZE, "hpo", logical_date, lake_uri=lake_uri)
@@ -478,34 +549,65 @@ def bronze_to_silver(logical_date: str, panel: str, lake_uri: str | None = None)
     medgen_partition = partition_uri(BRONZE, "medgen", logical_date, panel=panel, lake_uri=lake_uri)
     hpo_terms_partition = partition_uri(BRONZE, "hpo_terms", logical_date, panel=panel, lake_uri=lake_uri)
 
-    silver_uri = lambda table: silver_table_uri(table, lake_uri)
-
     clinvar_variants = _load_clinvar_variants(clinvar_partition, genes)
     variant_gene = _build_clinvar_variant_gene(clinvar_variants, genes)
-    variant_disease = _build_clinvar_variant_disease(
-        clinvar_variants.filter(pl.col("alleleid").is_in(variant_gene["alleleid"].unique().to_list()))
-    )
+    panel_variants = clinvar_variants.filter(pl.col("alleleid").is_in(variant_gene["alleleid"].unique().to_list()))
+    variant_disease = _build_clinvar_variant_disease(panel_variants)
+    misaligned = _misaligned_disease_variants(panel_variants)
     refseq_transcript = _build_refseq_transcript(refseq_partition)
     variant_rows = _build_clinvar_variant_rows(clinvar_variants, refseq_transcript, variant_gene)
 
     concept, mim, inheritance = _build_medgen_tables(medgen_partition)
+    if inheritance.is_empty():
+        inheritance = _inheritance_with_fallback(
+            inheritance, concept, _read_published_panel(silver_table_uri("medgen_inheritance", lake_uri), panel)
+        )
     hpo_gene_phenotype = _build_hpo_gene_phenotype(hpo_partition, genes)
     hpo_term = _build_hpo_term(hpo_terms_partition)
     ncbi_gene = _build_ncbi_gene(ncbi_gene_partition)
 
-    _write_clinvar_variant(
-        variant_rows.with_columns(pl.lit(panel).alias("panel")),
-        silver_uri("clinvar_variant"), panel, logical_date,
+    variant_rows = variant_rows.with_columns(pl.lit(panel).alias("panel"))
+    variant_uri = silver_table_uri("clinvar_variant", lake_uri)
+    snapshots = {
+        "clinvar_variant_disease": variant_disease,
+        "clinvar_variant_gene": variant_gene,
+        "ncbi_gene": ncbi_gene,
+        "refseq_transcript": refseq_transcript,
+        "medgen_concept": concept,
+        "medgen_mim": mim,
+        "medgen_inheritance": inheritance,
+        "hpo_gene_phenotype": hpo_gene_phenotype,
+        "hpo_term": hpo_term,
+    }
+    # Contrôle avant publication (O-E3b-2) : refusé, le Silver garde sa version précédente.
+    published = _read_published_panel(variant_uri, panel)
+    _check_typed_schema(published)
+    errors = find_silver_errors(
+        {"clinvar_variant": _project_clinvar_variant(variant_rows, published), **snapshots},
+        panel,
     )
-    for table, df in [
-        ("clinvar_variant_disease", variant_disease),
-        ("clinvar_variant_gene", variant_gene),
-        ("ncbi_gene", ncbi_gene),
-        ("refseq_transcript", refseq_transcript),
-        ("medgen_concept", concept),
-        ("medgen_mim", mim),
-        ("medgen_inheritance", inheritance),
-        ("hpo_gene_phenotype", hpo_gene_phenotype),
-        ("hpo_term", hpo_term),
-    ]:
-        _write_silver_snapshot(df.with_columns(pl.lit(panel).alias("panel")), silver_uri(table), panel)
+    if published is not None:
+        current = published.filter(pl.col("is_current"))
+        retirement_error = find_retirement_error(
+            current.height, _retired_variants(variant_rows, current).height
+        )
+        if retirement_error:
+            errors.append(retirement_error)
+    # Journalisé même sous le seuil : rien ne disparaît du Silver sans laisser de trace.
+    if not misaligned.is_empty():
+        log.warning(
+            "clinvar_variant_disease : %d variant(s) sur %d ont des maladies désalignées, "
+            "écartées ou sans nom ; ex. %s",
+            misaligned.len(), panel_variants.height, misaligned.head(_LOGGED_EXAMPLES).to_list(),
+        )
+    alignment_error = find_disease_alignment_error(panel_variants.height, misaligned.len())
+    if alignment_error:
+        errors.append(alignment_error)
+    if errors:
+        raise SilverQualityError("Silver non publié, rien n'a été écrit : " + "; ".join(errors))
+
+    _write_clinvar_variant(variant_rows, variant_uri, panel, logical_date)
+    for table, df in snapshots.items():
+        _write_silver_snapshot(
+            df.with_columns(pl.lit(panel).alias("panel")), silver_table_uri(table, lake_uri), panel
+        )

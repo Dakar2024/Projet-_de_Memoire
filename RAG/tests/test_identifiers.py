@@ -64,6 +64,14 @@ def test_identifier_fragments_are_not_genes():
     assert extract_identifiers("p.R1443* sur BRCA1").out_of_panel == ()
 
 
+def test_english_symbol_before_gene_is_reported():
+    """En anglais le symbole précède « gene » : « the APC gene » doit être signalé comme « le gène APC »."""
+    assert extract_identifiers("Is the APC gene involved in adenomatous polyposis?").out_of_panel == ("APC",)
+    assert extract_identifiers("Are APC genes tested?").out_of_panel == ("APC",)
+    assert extract_identifiers("What is the role of the BRCA1 gene?").out_of_panel == ()
+    assert extract_identifiers("Which DNA repair gene is involved?").out_of_panel == ()
+
+
 def test_lowercase_word_after_gene_is_not_a_gene():
     assert extract_identifiers("Le gène est-il impliqué dans la drépanocytose ?").out_of_panel == ()
 
@@ -131,3 +139,23 @@ def test_variant_spans_give_positions_and_normalized_forms():
     # Formes identiques à celles d'extract_identifiers.
     ids = extract_identifiers(text)
     assert {f for _, _, f in spans} == {f"rs{r}" for r in ids.rs} | set(ids.hgvs_c) | set(ids.hgvs_p)
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("TP53 R175H", "p.Arg175His"),
+    ("BRCA1 C61G est-il pathogène ?", "p.Cys61Gly"),
+    ("HBB E7V", "p.Glu7Val"),
+    ("TP53 R213*", "p.Arg213Ter"),
+])
+def test_bare_one_letter_protein_change_next_to_a_panel_gene(text, expected):
+    """Usage courant sans « p. » (chat du 12/12 : « TP53 R175H » restait sans réponse)."""
+    ids = extract_identifiers(text)
+
+    assert ids.hgvs_p == (expected,)
+    assert ids.out_of_panel == ()
+
+
+@pytest.mark.parametrize("text", ["R175H", "La fiche V600E", "le type E3A"])
+def test_bare_one_letter_form_needs_a_panel_gene(text):
+    """Sans gène du panel, « R175H » reste ambigu : aucun identifiant deviné."""
+    assert extract_identifiers(text).hgvs_p == ()

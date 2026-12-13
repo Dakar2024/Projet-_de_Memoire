@@ -121,3 +121,12 @@ def test_quality_check_gold_reports_every_problem_at_once(tmp_path):
         quality_check_gold("2026-09-01", "brca", lake_uri=lake)
 
     assert "fact_variant" in str(raised.value) and "dim_gene" in str(raised.value)
+
+
+def test_quality_check_gold_detects_a_missing_disease_document(tmp_path):
+    lake = _seed_gold(tmp_path)
+    docs = pl.read_delta(documents_uri(lake)).filter(pl.col("doc_type") != "disease")
+    docs.write_delta(documents_uri(lake), mode="overwrite")
+
+    with pytest.raises(GoldQualityError, match="maladie"):
+        quality_check_gold("2026-09-01", "brca", lake_uri=lake)

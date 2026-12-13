@@ -1,8 +1,13 @@
+import datetime as dt
 import io
 import json as _json
 
 import polars as pl
+import pytest
+from deltalake import DeltaTable
 
+from ingestion.config import SILVER_TABLES as ALL_SILVER_TABLES
+from ingestion.errors import ConfigurationError, OutOfOrderMonthError, SourceSchemaError
 from ingestion.storage import put_bytes
 from transformations.bronze_to_silver import (
     _build_clinvar_variant_disease,
@@ -13,12 +18,17 @@ from transformations.bronze_to_silver import (
     _build_medgen_tables,
     _build_ncbi_gene,
     _build_refseq_transcript,
+    _check_month_order,
+    _inheritance_with_fallback,
     _load_clinvar_variants,
+    _misaligned_disease_variants,
     _read_bronze_table,
     _write_clinvar_variant,
     _write_silver_snapshot,
     bronze_to_silver,
+    type_clinvar_columns,
 )
+from transformations.quality_check_silver import SilverQualityError
 
 
 def _seed_bronze_parquet(tmp_path, source, panel, df: pl.DataFrame) -> str:
@@ -131,7 +141,7 @@ def test_load_clinvar_variants_keeps_only_grch38(tmp_path):
         "assembly": ["GRCh37", "GRCh38"],
         "clinicalsignificance": ["Benign", "Benign"],
         "reviewstatus": ["criteria provided", "criteria provided"],
-        "lastevaluated": ["2026-08-01", "2026-08-01"],
+        "lastevaluated": ["Aug 01, 2026", "Aug 01, 2026"],
         "rs_dbsnp": ["397704705", "397704705"],
         "name": [
             "NM_014855.3(AP5Z1):c.80_83delinsTGCTG",
@@ -153,7 +163,7 @@ def test_load_clinvar_variants_deduplicates_on_alleleid(tmp_path):
         "assembly": ["GRCh38", "GRCh38"],
         "clinicalsignificance": ["Benign", "Benign"],
         "reviewstatus": ["criteria provided", "criteria provided"],
-        "lastevaluated": ["2026-08-01", "2026-08-01"],
+        "lastevaluated": ["Aug 01, 2026", "Aug 01, 2026"],
         "rs_dbsnp": ["-1", "-1"],
         "name": ["NM_014855.3(AP5Z1):c.1A>G", "NM_014855.3(AP5Z1):c.1A>G"],
     })
@@ -177,7 +187,7 @@ def test_clinvar_variant_gene_and_variant_share_the_same_alleleid_set_despite_gr
         "assembly": ["GRCh37", "GRCh38", "GRCh37"],
         "clinicalsignificance": ["Benign", "Benign", "Benign"],
         "reviewstatus": ["criteria provided", "criteria provided", "criteria provided"],
-        "lastevaluated": ["2026-08-01", "2026-08-01", "2026-08-01"],
+        "lastevaluated": ["Aug 01, 2026", "Aug 01, 2026", "Aug 01, 2026"],
         "rs_dbsnp": ["-1", "-1", "-1"],
         "name": [
             "NM_014855.3(AP5Z1):c.1A>G",
@@ -201,7 +211,7 @@ def test_build_clinvar_variant_rows_casts_rs_dbsnp_to_integer_with_sentinel(tmp_
     df = pl.DataFrame({
         "alleleid": ["1"], "genesymbol": ["AP5Z1"], "assembly": ["GRCh38"],
         "clinicalsignificance": ["Benign"], "reviewstatus": ["criteria provided"],
-        "lastevaluated": ["2026-08-01"], "rs_dbsnp": ["-1"],
+        "lastevaluated": ["Aug 01, 2026"], "rs_dbsnp": ["-1"],
         "name": ["NM_014855.3(AP5Z1):c.1A>G"],
     })
     partition = _seed_clinvar_bronze(tmp_path, df)
@@ -214,11 +224,80 @@ def test_build_clinvar_variant_rows_casts_rs_dbsnp_to_integer_with_sentinel(tmp_
     assert result.schema["rs_dbsnp"] == pl.Int64
 
 
+def _clinvar_text(**columns) -> pl.DataFrame:
+    """Colonnes ClinVar telles que le bronze les livre : tout en texte."""
+    return pl.DataFrame({name: values for name, values in columns.items()}, schema=dict.fromkeys(columns, pl.Utf8))
+
+
+def test_type_clinvar_columns_parses_dates_and_reads_the_dash_as_missing():
+    df = _clinvar_text(lastevaluated=["Jul 14, 2015", "-"], oncogenicitylastevaluated=["-", "Jan 02, 2022"])
+
+    result = type_clinvar_columns(df)
+
+    assert result.schema["lastevaluated"] == pl.Date
+    assert result["lastevaluated"].to_list() == [dt.date(2015, 7, 14), None]
+    assert result["oncogenicitylastevaluated"].to_list() == [None, dt.date(2022, 1, 2)]
+
+
+def test_type_clinvar_columns_casts_positions_and_counts_to_integers():
+    df = _clinvar_text(start=["43045820"], stop=["43045821"], positionvcf=["43045820"],
+                       numbersubmitters=["21"], clinsigsimple=["-1"])
+
+    result = type_clinvar_columns(df)
+
+    assert result.row(0) == (43045820, 43045821, 43045820, 21, -1)
+    assert all(result.schema[column] == pl.Int64 for column in df.columns)
+
+
+def test_type_clinvar_columns_reads_tested_in_gtr_as_a_boolean():
+    result = type_clinvar_columns(_clinvar_text(testedingtr=["Y", "N"]))
+
+    assert result["testedingtr"].to_list() == [True, False]
+
+
+def test_type_clinvar_columns_keeps_identifiers_as_text():
+    """Clés de jointure entre trois tables et de `doc_id` RAG : jamais de calcul dessus."""
+    df = _clinvar_text(alleleid=["15041"], variationid=["2"], geneid=["9907"])
+
+    assert type_clinvar_columns(df).schema == df.schema
+
+
+@pytest.mark.parametrize(("column", "value"), [
+    ("lastevaluated", "2015-07-14"), ("start", "12a"), ("testedingtr", "maybe"),
+])
+def test_type_clinvar_columns_refuses_an_unreadable_value_and_names_it(column, value):
+    """Un format changé par ClinVar échoue avant écriture, au lieu de vider la colonne en silence."""
+    with pytest.raises(SourceSchemaError, match=f"{column}.*{value}"):
+        type_clinvar_columns(_clinvar_text(**{column: [value]}))
+
+
+def test_type_clinvar_columns_leaves_an_already_typed_table_unchanged():
+    """La migration peut être relancée : une table déjà typée ressort identique."""
+    typed = type_clinvar_columns(_clinvar_text(lastevaluated=["Jul 14, 2015"], start=["1"], testedingtr=["Y"]))
+
+    assert type_clinvar_columns(typed).equals(typed)
+
+
+def test_build_clinvar_variant_rows_types_the_clinvar_columns(tmp_path):
+    df = pl.DataFrame({
+        "alleleid": ["1"], "genesymbol": ["AP5Z1"], "assembly": ["GRCh38"],
+        "clinicalsignificance": ["Benign"], "reviewstatus": ["criteria provided"],
+        "lastevaluated": ["Aug 01, 2026"], "rs_dbsnp": ["-1"], "start": ["4815"],
+        "name": ["NM_014855.3(AP5Z1):c.1A>G"],
+    })
+    clinvar_variants = _load_clinvar_variants(_seed_clinvar_bronze(tmp_path, df), ["AP5Z1"])
+    variant_gene = _build_clinvar_variant_gene(clinvar_variants, ["AP5Z1"])
+
+    result = _build_clinvar_variant_rows(clinvar_variants, REFSEQ_ROWS, variant_gene)
+
+    assert result.select("lastevaluated", "start").row(0) == (dt.date(2026, 8, 1), 4815)
+
+
 def test_build_clinvar_variant_rows_parses_hgvs_and_validates_against_refseq(tmp_path):
     df = pl.DataFrame({
         "alleleid": ["1"], "genesymbol": ["AP5Z1"], "assembly": ["GRCh38"],
         "clinicalsignificance": ["Benign"], "reviewstatus": ["criteria provided"],
-        "lastevaluated": ["2026-08-01"], "rs_dbsnp": ["-1"],
+        "lastevaluated": ["Aug 01, 2026"], "rs_dbsnp": ["-1"],
         "name": ["NM_014855.3(AP5Z1):c.80_83delinsTGCTG"],
     })
     partition = _seed_clinvar_bronze(tmp_path, df)
@@ -239,7 +318,7 @@ def test_build_clinvar_variant_rows_keeps_a_row_with_irregular_hgvs(tmp_path):
     df = pl.DataFrame({
         "alleleid": ["1"], "genesymbol": ["AP5Z1"], "assembly": ["GRCh38"],
         "clinicalsignificance": ["Benign"], "reviewstatus": ["criteria provided"],
-        "lastevaluated": ["2026-08-01"], "rs_dbsnp": ["-1"],
+        "lastevaluated": ["Aug 01, 2026"], "rs_dbsnp": ["-1"],
         "name": ["forme HGVS non reconnue"],
     })
     partition = _seed_clinvar_bronze(tmp_path, df)
@@ -254,7 +333,10 @@ def test_build_clinvar_variant_rows_keeps_a_row_with_irregular_hgvs(tmp_path):
     assert row["refseq_accession_known"] is False
 
 
-def _rows(alleleid, panel, significance, review="criteria provided", evaluated="2026-08-01"):
+def _rows(
+    alleleid: str, panel: str, significance: str | None, review: str = "criteria provided",
+    evaluated: str | None = "2026-08-01",
+) -> pl.DataFrame:
     # Schéma explicite : `evaluated=None` (utilisé par les tests de transition
     # null -> valeur) inférerait autrement `lastevaluated` en type `Null`.
     return pl.DataFrame(
@@ -362,6 +444,91 @@ def test_write_clinvar_variant_does_not_touch_the_other_panel(tmp_path):
     result = pl.read_delta(uri).sort("panel")
     assert result["panel"].to_list() == ["brca", "sickle"]
     assert result.filter(pl.col("panel") == "sickle")["clinicalsignificance"].to_list() == ["Benign"]
+
+
+def _two_variants(panel="brca"):
+    return pl.concat([_rows("1", panel, "Benign"), _rows("2", panel, "Benign")])
+
+
+def test_write_clinvar_variant_closes_a_variant_absent_from_the_month(tmp_path):
+    """P19 : un variant sorti du panel (retiré de ClinVar ou ré-annoté vers un autre gène)
+    est fermé au mois de son absence, sans nouvelle version."""
+    uri = f"file://{tmp_path}/lake/silver/clinvar_variant"
+    _write_clinvar_variant(_two_variants(), uri, "brca", "2026-09-01")
+
+    _write_clinvar_variant(_rows("1", "brca", "Benign"), uri, "brca", "2026-10-01")
+
+    result = pl.read_delta(uri).sort("alleleid")
+    assert result.select("alleleid", "is_current", "valid_to").rows() == [
+        ("1", True, None), ("2", False, "2026-10-01"),
+    ]
+
+
+def test_write_clinvar_variant_replay_after_closing_an_absent_variant_is_idempotent(tmp_path):
+    uri = f"file://{tmp_path}/lake/silver/clinvar_variant"
+    _write_clinvar_variant(_two_variants(), uri, "brca", "2026-09-01")
+    _write_clinvar_variant(_rows("1", "brca", "Benign"), uri, "brca", "2026-10-01")
+    version = DeltaTable(uri).version()
+
+    _write_clinvar_variant(_rows("1", "brca", "Benign"), uri, "brca", "2026-10-01")
+
+    assert DeltaTable(uri).version() == version
+
+
+def test_write_clinvar_variant_reopens_a_variant_that_comes_back(tmp_path):
+    """Le trou entre la fermeture et le retour est voulu : le variant était absent."""
+    uri = f"file://{tmp_path}/lake/silver/clinvar_variant"
+    _write_clinvar_variant(_two_variants(), uri, "brca", "2026-09-01")
+    _write_clinvar_variant(_rows("1", "brca", "Benign"), uri, "brca", "2026-10-01")
+
+    _write_clinvar_variant(_two_variants(), uri, "brca", "2026-11-01")
+
+    history = pl.read_delta(uri).filter(pl.col("alleleid") == "2").sort("valid_from")
+    assert history.select("valid_from", "valid_to", "is_current").rows() == [
+        ("2026-09-01", "2026-10-01", False), ("2026-11-01", None, True),
+    ]
+
+
+def test_write_clinvar_variant_never_closes_a_variant_of_the_other_panel(tmp_path):
+    uri = f"file://{tmp_path}/lake/silver/clinvar_variant"
+    _write_clinvar_variant(_rows("1", "sickle", "Benign"), uri, "sickle", "2026-09-01")
+    _write_clinvar_variant(_rows("2", "brca", "Benign"), uri, "brca", "2026-09-01")
+
+    _write_clinvar_variant(_rows("3", "brca", "Benign"), uri, "brca", "2026-10-01")
+
+    sickle = pl.read_delta(uri).filter(pl.col("panel") == "sickle")
+    assert sickle["is_current"].to_list() == [True]
+
+
+def test_check_month_order_accepts_a_panel_without_history(tmp_path):
+    _check_month_order(f"file://{tmp_path}/lake/silver/clinvar_variant", "brca", "2026-08-01")
+
+
+@pytest.mark.parametrize("month", ["2026-09-01", "2026-10-01"])
+def test_check_month_order_accepts_the_latest_month_again_or_a_later_one(tmp_path, month):
+    uri = f"file://{tmp_path}/lake/silver/clinvar_variant"
+    _write_clinvar_variant(_rows("1", "brca", "Benign"), uri, "brca", "2026-08-01")
+    _write_clinvar_variant(_rows("1", "brca", "Pathogenic"), uri, "brca", "2026-09-01")
+
+    _check_month_order(uri, "brca", month)
+
+
+def test_check_month_order_refuses_a_month_older_than_the_history(tmp_path):
+    """Rejouer novembre après décembre fermerait les versions de décembre au 1er novembre
+    et rendrait l'état de novembre « courant » : l'historique serait faux, sans erreur."""
+    uri = f"file://{tmp_path}/lake/silver/clinvar_variant"
+    _write_clinvar_variant(_rows("1", "brca", "Benign"), uri, "brca", "2026-10-01")
+    _write_clinvar_variant(_rows("1", "brca", "Pathogenic"), uri, "brca", "2026-12-01")
+
+    with pytest.raises(OutOfOrderMonthError, match="2026-12-01.*2026-11-01"):
+        _check_month_order(uri, "brca", "2026-11-01")
+
+
+def test_check_month_order_ignores_the_history_of_the_other_panel(tmp_path):
+    uri = f"file://{tmp_path}/lake/silver/clinvar_variant"
+    _write_clinvar_variant(_rows("1", "sickle", "Benign"), uri, "sickle", "2026-12-01")
+
+    _check_month_order(uri, "brca", "2026-11-01")
 
 
 def test_build_ncbi_gene_extracts_known_esummary_fields(tmp_path):
@@ -498,14 +665,34 @@ def test_build_hpo_term_keeps_a_row_with_empty_details(tmp_path):
     assert result["definition"].to_list() == [None]
 
 
-def _seed_all_bronze(tmp_path, lake, panel):
-    _seed_bronze_parquet(tmp_path, "clinvar", None, pl.DataFrame({
-        "alleleid": ["1"], "genesymbol": ["HBB"], "assembly": ["GRCh38"],
-        "clinicalsignificance": ["Benign"], "reviewstatus": ["criteria provided"],
-        "lastevaluated": ["2026-08-01"], "rs_dbsnp": ["-1"],
-        "name": ["NM_000518.5(HBB):c.1A>G"],
-        "phenotypelist": ["Sickle cell anemia"], "phenotypeids": ["MedGen:C0002895"],
-    }))
+# Notice MedGen minimale mais réelle : sans MIM ni mode, `medgen_mim` et `medgen_inheritance`
+# sortiraient vides et le contrôle d'avant publication refuserait le Silver.
+_CONCEPTMETA = (
+    "<ModesOfInheritance><ModeOfInheritance><Name>Autosomal recessive inheritance</Name>"
+    "</ModeOfInheritance></ModesOfInheritance><OMIM><MIM>603903</MIM></OMIM>"
+)
+
+
+def _clinvar_bronze(hbb_variants: int, misaligned: int = 0) -> pl.DataFrame:
+    """`hbb_variants` variants HBB (panel sickle), plus un BRCA1 pour que le panel brca ne soit pas vide.
+
+    Les `misaligned` premiers ont un groupe d'identifiants de maladie de plus que de groupes de noms.
+    """
+    ids = [str(i) for i in range(1, hbb_variants + 1)] + ["brca-1"]
+    n = len(ids)
+    return pl.DataFrame({
+        "alleleid": ids, "genesymbol": ["HBB"] * hbb_variants + ["BRCA1"], "assembly": ["GRCh38"] * n,
+        "clinicalsignificance": ["Benign"] * n, "reviewstatus": ["criteria provided"] * n,
+        "lastevaluated": ["Aug 01, 2026"] * n, "rs_dbsnp": ["-1"] * n,
+        "name": [f"NM_000518.5(HBB):c.{i}A>G" for i in range(1, hbb_variants + 1)]
+        + ["NM_007294.4(BRCA1):c.116G>A"],
+        "phenotypelist": ["Sickle cell anemia"] * n,
+        "phenotypeids": ["MedGen:C0002895|MedGen:C0000001"] * misaligned + ["MedGen:C0002895"] * (n - misaligned),
+    })
+
+
+def _seed_all_bronze(tmp_path, lake, panel, hbb_variants=1, misaligned=0):
+    _seed_bronze_parquet(tmp_path, "clinvar", None, _clinvar_bronze(hbb_variants, misaligned))
     _seed_bronze_parquet(tmp_path, "hpo", None, pl.DataFrame({
         "ncbi_gene_id": ["3043"], "gene_symbol": ["HBB"],
         "hpo_id": ["HP:0001903"], "hpo_name": ["Anemia"],
@@ -518,7 +705,8 @@ def _seed_all_bronze(tmp_path, lake, panel):
         "transcripts_json": [_json.dumps([{"accessionversion": "NM_000518.5", "slen": 1000}])],
     }))
     _seed_bronze_parquet(tmp_path, "medgen", panel, pl.DataFrame({
-        "cui": ["C0002895"], "esummary_json": [_json.dumps({"conceptid": "C0002895"})],
+        "cui": ["C0002895"],
+        "esummary_json": [_json.dumps({"conceptid": "C0002895", "conceptmeta": _CONCEPTMETA})],
     }))
     _seed_bronze_parquet(tmp_path, "hpo_terms", panel, pl.DataFrame({
         "gene_symbol": ["HBB"], "hpo_id": ["HP:0001903"], "hpo_name": ["Anemia"],
@@ -557,10 +745,6 @@ def test_bronze_to_silver_does_not_disturb_the_other_panel(tmp_path):
 
 
 def test_bronze_to_silver_writes_clinvar_variant_disease(tmp_path):
-    # Panel "sickle", pas "brca" : le gène ClinVar de `_seed_all_bronze` est HBB, qui
-    # n'appartient qu'au panel sickle — un run "brca" produirait un `clinvar_variants`
-    # vide (aucun alleleid retenu) et la table serait vide, ce que ce test ne veut pas
-    # vérifier.
     lake = f"file://{tmp_path}/lake"
     _seed_all_bronze(tmp_path, lake, "sickle")
 
@@ -621,6 +805,20 @@ def test_build_clinvar_variant_disease_drops_placeholder_names():
     assert "3" not in result["alleleid"].to_list()
 
 
+def test_build_clinvar_variant_disease_drops_clinvar_group_labels():
+    """« 6 conditions » (nom et identifiant à la fois) et « - » ne désignent aucune maladie : ils
+    remplissaient les fiches gène du RAG (HBB : « -; 6 conditions; 7 conditions… », 08/12/2026)."""
+    df = pl.DataFrame({
+        "alleleid": ["30372", "30656"],
+        "phenotypelist": ["HEMOGLOBIN S|6 conditions|12 Conditions", "-"],
+        "phenotypeids": ["MedGen:C3888302|6 conditions|12 Conditions", "-"],
+    })
+
+    result = _build_clinvar_variant_disease(df)
+
+    assert result["disease_name"].to_list() == ["HEMOGLOBIN S"]
+
+
 def test_build_clinvar_variant_disease_keeps_identifiers_when_a_group_is_misaligned():
     """Un groupe où les noms et les identifiants n'ont pas le même nombre de
     sous-entrées : associer un nom au hasard serait pire que ne pas en donner."""
@@ -635,3 +833,189 @@ def test_build_clinvar_variant_disease_keeps_identifiers_when_a_group_is_misalig
     assert result["disease_name"].to_list() == [None, None]
     assert result["medgen_cui"].to_list() == ["C1", None]
     assert result["omim_id"].to_list() == [None, "222"]
+
+
+def test_misaligned_disease_variants_names_every_variant_losing_disease_information():
+    """Groupes `|` en nombre différent : toutes les maladies du variant disparaissaient sans trace.
+    Sous-entrées `;` en nombre différent : les identifiants restent, mais sans nom."""
+    df = pl.DataFrame({
+        "alleleid": ["aligned", "groups", "entries", "missing"],
+        "phenotypelist": ["A|B", "A", "A;B", "-"],
+        "phenotypeids": ["MedGen:C1|MedGen:C2", "MedGen:C1|MedGen:C2", "MedGen:C1", "-"],
+    })
+
+    assert _misaligned_disease_variants(df).to_list() == ["groups", "entries"]
+
+
+def test_bronze_to_silver_refuses_misaligned_diseases_beyond_one_percent(tmp_path):
+    """Au-delà de 1 %, c'est un changement de format de ClinVar, pas une anomalie isolée."""
+    lake = f"file://{tmp_path}/lake"
+    _seed_all_bronze(tmp_path, lake, "sickle", hbb_variants=100, misaligned=2)
+
+    with pytest.raises(SilverQualityError, match="Silver non publié") as raised:
+        bronze_to_silver("2026-09-01", "sickle", lake_uri=lake)
+
+    assert "2 variant(s) sur 100" in str(raised.value)
+    assert not (tmp_path / "lake" / "silver").exists()
+
+
+def test_bronze_to_silver_publishes_and_logs_misaligned_diseases_up_to_one_percent(tmp_path, caplog):
+    lake = f"file://{tmp_path}/lake"
+    _seed_all_bronze(tmp_path, lake, "sickle", hbb_variants=100, misaligned=1)
+
+    with caplog.at_level("WARNING", logger="transformations.bronze_to_silver"):
+        bronze_to_silver("2026-09-01", "sickle", lake_uri=lake)
+
+    assert "1 variant(s) sur 100" in caplog.text and "['1']" in caplog.text
+    disease = pl.read_delta(f"{lake}/silver/clinvar_variant_disease")
+    assert "1" not in disease["alleleid"].to_list()
+
+
+def test_bronze_to_silver_refuses_an_older_month_before_writing_anything(tmp_path):
+    """Les neuf autres tables sont des instantanés : les écrire avant de refuser les
+    ramènerait elles aussi à l'état du mois ancien."""
+    lake = f"file://{tmp_path}/lake"
+    _seed_all_bronze(tmp_path, lake, "sickle")
+    _write_clinvar_variant(
+        _rows("1", "sickle", "Benign"), f"{lake}/silver/clinvar_variant", "sickle", "2026-10-01"
+    )
+
+    with pytest.raises(OutOfOrderMonthError):
+        bronze_to_silver("2026-09-01", "sickle", lake_uri=lake)
+
+    assert not (tmp_path / "lake" / "silver" / "ncbi_gene").exists()
+
+
+def test_bronze_to_silver_refuses_a_text_clinvar_variant_before_writing_anything(tmp_path):
+    """Table écrite avant le typage (ou sauvegarde restaurée) : la fusion échouerait sur un schéma
+    différent ; le message donne la commande de migration."""
+    lake = f"file://{tmp_path}/lake"
+    _seed_all_bronze(tmp_path, lake, "sickle")
+    variant_uri = f"{lake}/silver/clinvar_variant"
+    _write_clinvar_variant(_rows("1", "sickle", "Benign"), variant_uri, "sickle", "2026-09-01")
+    version = DeltaTable(variant_uri).version()
+
+    with pytest.raises(ConfigurationError, match="migrer_types_silver"):
+        bronze_to_silver("2026-09-01", "sickle", lake_uri=lake)
+
+    assert DeltaTable(variant_uri).version() == version
+    assert not (tmp_path / "lake" / "silver" / "ncbi_gene").exists()
+
+
+def test_bronze_to_silver_writes_typed_clinvar_variant(tmp_path):
+    lake = f"file://{tmp_path}/lake"
+    _seed_all_bronze(tmp_path, lake, "sickle")
+
+    bronze_to_silver("2026-09-01", "sickle", lake_uri=lake)
+
+    assert pl.read_delta(f"{lake}/silver/clinvar_variant").schema["lastevaluated"] == pl.Date
+
+
+def _versions(lake: str) -> dict[str, int]:
+    return {table: DeltaTable(f"{lake}/silver/{table}").version() for table in ALL_SILVER_TABLES}
+
+
+def test_bronze_to_silver_refuses_a_truncated_archive_before_writing_anything(tmp_path):
+    """O-E3b-2 : le contrôle Silver bloquait le Gold, pas le Silver ; une archive tronquée de
+    moitié réécrivait les instantanés du panel avant d'être refusée (E3b P4, v7 → v8)."""
+    lake = f"file://{tmp_path}/lake"
+    _seed_all_bronze(tmp_path, lake, "sickle", hbb_variants=40)
+    bronze_to_silver("2026-09-01", "sickle", lake_uri=lake)
+    before = _versions(lake)
+
+    _seed_all_bronze(tmp_path, lake, "sickle", hbb_variants=20)
+    with pytest.raises(SilverQualityError, match="Silver non publié") as raised:
+        bronze_to_silver("2026-09-01", "sickle", lake_uri=lake)
+
+    assert "50%" in str(raised.value)
+    assert _versions(lake) == before
+
+
+def test_bronze_to_silver_refuses_a_first_run_without_variants_before_creating_tables(tmp_path):
+    lake = f"file://{tmp_path}/lake"
+    _seed_all_bronze(tmp_path, lake, "sickle", hbb_variants=0)
+
+    with pytest.raises(SilverQualityError, match="aucune ligne"):
+        bronze_to_silver("2026-09-01", "sickle", lake_uri=lake)
+
+    assert not (tmp_path / "lake" / "silver").exists()
+
+
+def test_bronze_to_silver_publishes_a_month_with_a_few_retired_variants(tmp_path):
+    lake = f"file://{tmp_path}/lake"
+    _seed_all_bronze(tmp_path, lake, "sickle", hbb_variants=40)
+    bronze_to_silver("2026-09-01", "sickle", lake_uri=lake)
+
+    _seed_all_bronze(tmp_path, lake, "sickle", hbb_variants=39)
+    bronze_to_silver("2026-09-01", "sickle", lake_uri=lake)
+
+    gene = pl.read_delta(f"{lake}/silver/clinvar_variant_gene").filter(pl.col("panel") == "sickle")
+    assert gene.height == 39
+    variants = pl.read_delta(f"{lake}/silver/clinvar_variant").filter(pl.col("panel") == "sickle")
+    assert variants.filter(pl.col("is_current")).height == 39
+    assert variants.filter(~pl.col("is_current"))["alleleid"].to_list() == ["40"]
+
+
+
+_INHERITANCE_SCHEMA = {"cui": pl.Utf8, "mode_inheritance": pl.Utf8}
+
+
+def test_inheritance_fallback_keeps_fresh_modes_when_the_source_returns_some():
+    fresh = pl.DataFrame({"cui": ["C1"], "mode_inheritance": ["Autosomal dominant inheritance"]})
+    published = pl.DataFrame({"cui": ["C1"], "mode_inheritance": ["Autosomal recessive inheritance"]})
+
+    result = _inheritance_with_fallback(fresh, pl.DataFrame({"cui": ["C1"]}), published)
+
+    assert result["mode_inheritance"].to_list() == ["Autosomal dominant inheritance"]
+
+
+def test_inheritance_fallback_reuses_published_modes_of_concepts_still_present(caplog):
+    fresh = pl.DataFrame(schema=_INHERITANCE_SCHEMA)
+    published = pl.DataFrame({
+        "cui": ["C1", "C2"], "mode_inheritance": ["Autosomal dominant inheritance", "X-linked inheritance"],
+        "panel": ["brca", "brca"],
+    })
+
+    result = _inheritance_with_fallback(fresh, pl.DataFrame({"cui": ["C1"]}), published)
+
+    assert result.to_dicts() == [{"cui": "C1", "mode_inheritance": "Autosomal dominant inheritance"}]
+    assert "source dégradée" in caplog.text
+
+
+def test_inheritance_fallback_stays_empty_without_a_published_version():
+    fresh = pl.DataFrame(schema=_INHERITANCE_SCHEMA)
+
+    result = _inheritance_with_fallback(fresh, pl.DataFrame({"cui": ["C1"]}), None)
+
+    assert result.is_empty()
+
+
+def _seed_medgen_without_inheritance(tmp_path, panel):
+    _seed_bronze_parquet(tmp_path, "medgen", panel, pl.DataFrame({
+        "cui": ["C0002895"],
+        "esummary_json": [_json.dumps({
+            "conceptid": "C0002895",
+            "conceptmeta": "<ModesOfInheritance></ModesOfInheritance><OMIM><MIM>603903</MIM></OMIM>",
+        })],
+    }))
+
+
+def test_bronze_to_silver_keeps_the_published_inheritance_when_medgen_returns_none(tmp_path):
+    lake = f"file://{tmp_path}/lake"
+    _seed_all_bronze(tmp_path, lake, "sickle")
+    bronze_to_silver("2026-09-01", "sickle", lake_uri=lake)
+    _seed_medgen_without_inheritance(tmp_path, "sickle")
+
+    bronze_to_silver("2026-09-01", "sickle", lake_uri=lake)
+
+    result = pl.read_delta(f"{lake}/silver/medgen_inheritance")
+    assert result["mode_inheritance"].to_list() == ["Autosomal recessive inheritance"]
+
+
+def test_bronze_to_silver_refuses_a_first_run_without_any_inheritance(tmp_path):
+    lake = f"file://{tmp_path}/lake"
+    _seed_all_bronze(tmp_path, lake, "sickle")
+    _seed_medgen_without_inheritance(tmp_path, "sickle")
+
+    with pytest.raises(SilverQualityError, match="medgen_inheritance"):
+        bronze_to_silver("2026-09-01", "sickle", lake_uri=lake)

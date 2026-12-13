@@ -31,8 +31,11 @@ class FakeEmbeddingClient:
 
 
 class InMemoryStore:
+    """Base en mémoire qui reproduit les générations de `PgVectorStore` : versions datées et pointeur publié."""
+
     def __init__(self, fail_after_upserts: int | None = None):
-        self.rows: dict[tuple[str, str], dict] = {}
+        self.rows: list[dict] = []
+        self.published: dict[str, int] = {}
         self.locked: set[str] = set()
         self.upserts = 0
         self.writes = 0
@@ -47,20 +50,48 @@ class InMemoryStore:
     def unlock(self, panel):
         self.locked.discard(panel)
 
-    def indexed_state(self, panel):
-        return {doc: (row["chunk_id"], row["embedding_model"])
-                for (p, doc), row in self.rows.items() if p == panel}
+    def published_generation(self, panel):
+        return self.published.get(panel, 0)
 
-    def delete(self, panel, doc_ids):
-        if doc_ids:
-            self.writes += 1
-        for doc_id in doc_ids:
-            self.rows.pop((panel, doc_id), None)
+    def _visible(self, panel, generation):
+        return [row for row in self.rows if row["panel"] == panel and row["generation_from"] <= generation
+                and (row["generation_to"] is None or row["generation_to"] > generation)]
 
-    def upsert(self, panel, rows, vectors, embedding_model):
+    def indexed_state(self, panel, generation):
+        return {row["doc_id"]: (row["chunk_id"], row["embedding_model"]) for row in self._visible(panel, generation)}
+
+    def served_state(self, panel):
+        """État que lirait l'API (vue `rag_documents_live`) ; propre au faux, pour les assertions."""
+        return self.indexed_state(panel, self.published_generation(panel))
+
+    def retire(self, panel, doc_ids, generation):
+        if not doc_ids:
+            return
+        self.writes += 1
+        retired = set(doc_ids)
+        current = [row for row in self.rows
+                   if row["panel"] == panel and row["doc_id"] in retired and row["generation_to"] is None]
+        for row in current:
+            if row["generation_from"] == generation:
+                self.rows.remove(row)
+            else:
+                row["generation_to"] = generation
+
+    def insert(self, panel, rows, vectors, embedding_model, generation):
         if self._fail_after is not None and self.upserts >= self._fail_after:
             raise ConnectionError("interruption simulée")
         self.upserts += 1
         self.writes += 1
         for row, vector in zip(rows, vectors, strict=True):
-            self.rows[(panel, row["doc_id"])] = {**row, "embedding": vector, "embedding_model": embedding_model}
+            self.rows.append({**row, "panel": panel, "embedding": vector, "embedding_model": embedding_model,
+                              "generation_from": generation, "generation_to": None})
+
+    def has_pending(self, panel, generation):
+        return any(row["panel"] == panel and generation in (row["generation_from"], row["generation_to"])
+                   for row in self.rows)
+
+    def publish(self, panel, generation):
+        self.writes += 1
+        self.published[panel] = generation
+        self.rows = [row for row in self.rows if row["panel"] != panel
+                     or row["generation_to"] is None or row["generation_to"] >= generation]

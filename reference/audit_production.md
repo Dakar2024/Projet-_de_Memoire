@@ -54,7 +54,7 @@ Dix-neuf constats, dont cinq retenus comme prioritaires.
 |---|---|---|---|
 | **P1** | **Aucune alerte n'existe** : ni e-mail, ni rappel de fin de tâche, ni serveur d'envoi configuré. Scénario complet : le 10 du mois, l'archive ClinVar n'est pas encore publiée (elle paraît habituellement entre le 2 et le 6, mais rien ne le garantit) ; le téléchargement échoue en 404 ; trois tentatives espacées de cinq minutes échouent aussi ; l'Asset de fin d'acquisition n'est donc jamais émis ; **les deux DAGs de panel ne se déclenchent pas du tout**. Le mois est absent, et rien ne le signale. | Élevée | **Bloquant** |
 | **P3** | **Les logs d'Airflow ne survivent pas à une reconstruction.** Aucun volume n'est monté sur `/opt/airflow/logs` : les journaux résident dans le système de fichiers des conteneurs. Un `docker compose up -d --build`, une montée de version ou un simple `down` efface l'intégralité des logs de tâches. Le post-mortem d'un incident de la semaine précédente est alors impossible. | Certaine | **Bloquant** |
-| P17 | **Aucune procédure de reprise écrite.** Que faire si un mois manque, si une table Gold est corrompue, si le stockage est perdu ? La réponse n'existe que dans la mémoire de l'auteur. | — | Élevé |
+| P17 | **Aucune procédure de reprise écrite.** Que faire si un mois manque, si une table Gold est corrompue, si le stockage est perdu ? La réponse n'existe que dans la mémoire de l'auteur. **✅ 23/10/2026** : `reference/procedure_reprise.md`, par symptôme ; `bronze_to_silver` refuse désormais un mois antérieur à l'historique SCD2 (rejeu hors ordre prouvé corrupteur). | — | Élevé |
 
 ### 3.2 Durabilité et sauvegarde
 
@@ -62,14 +62,14 @@ Dix-neuf constats, dont cinq retenus comme prioritaires.
 |---|---|---|---|
 | **P2** | **Aucune sauvegarde**, ni du stockage objet, ni de la base de métadonnées d'Airflow. Une suppression de volumes, une panne de disque ou une fausse manœuvre efface les quatre couches. Les mois récents seraient rejouables ; les anciens non (voir P16). L'historique SCD2 des reclassifications serait **définitivement perdu**. | Moyenne | **Bloquant** |
 | P10 | MinIO fonctionne en nœud unique sur un disque unique, sans réplication ni code d'effacement. Une défaillance matérielle perd l'ensemble du lac. | Faible | Critique |
-| P11 | Aucune politique de rétention Delta (`VACUUM`) : les versions obsolètes et le journal de transactions croissent sans borne. | Certaine | Faible |
+| P11 | Aucune politique de rétention Delta (`VACUUM`) : les versions obsolètes et le journal de transactions croissent sans borne. **✅ 16/10/2026** : tâche `vacuum_delta_tables` en fin de DAG de panel, rétention 30 jours (une erreur vue au run mensuel suivant reste rattrapable) ; le journal suit `logRetentionDuration`, 30 jours par défaut. | Certaine | Faible |
 | P12 | **Tout changement de schéma interrompt le pipeline.** Constaté pendant l'audit : renommer une colonne d'une table Gold provoque une `SchemaMismatchError` sur la table existante, et impose de supprimer la table puis de relancer. La procédure est documentée dans le README, mais reste une intervention manuelle à chaud. | Moyenne | Moyen |
 
 ### 3.3 Ordonnancement et reprise
 
 | Réf. | Constat | Probabilité | Impact |
 |---|---|---|---|
-| P4 | `catchup=False` : si la machine est éteinte le 10 à 6 h UTC, le run mensuel **n'est jamais rattrapé automatiquement**. Le rattrapage manuel est documenté, encore faut-il savoir qu'il est nécessaire — ce que P1 empêche. | Élevée sur poste de travail | Élevé |
+| P4 | `catchup=False` : si la machine est éteinte le 10 à 6 h UTC, le run mensuel **n'est jamais rattrapé automatiquement**. Le rattrapage manuel est documenté, encore faut-il savoir qu'il est nécessaire — ce que P1 empêche. **✅ 23/10/2026 — constat inexact** : même avec `catchup=False`, Airflow 3.3.1 lance au redémarrage la dernière échéance passée (essai réel : scheduler arrêté 3 min 30, seule la dernière échéance manquée a tourné, 10 s après le redémarrage). Un arrêt de plus d'un mois saute les mois intermédiaires (voir P17). La tâche `notify_catch_up` prévient désormais par e-mail qu'un run part en rattrapage. | Élevée sur poste de travail | Faible |
 | P5 | Aucun `max_active_runs` sur les DAGs de panel : deux événements d'Asset (un rattrapage manuel pendant un run planifié) déclenchent deux exécutions simultanées du même panel. Les pools à un créneau protègent les écritures Silver et Gold, **mais pas les ingestions vers `raw`** : deux écrivains sur la même partition. Le marqueur de complétude limite les dégâts sans les exclure. | Faible | Moyen |
 | P6 | Les pools à un créneau sérialisent correctement les écritures partagées, mais constituent un point de contention : une tâche lente occupe le seul créneau et retarde l'autre panel, jusqu'à la limite de trois heures fixée par `execution_timeout`. | Moyenne | Faible |
 
@@ -79,7 +79,7 @@ Dix-neuf constats, dont cinq retenus comme prioritaires.
 |---|---|---|---|
 | P7 | **La limite mémoire tient par l'ordre du graphe, pas par construction.** Le conteneur qui exécute les tâches est plafonné à 3 Go et autorise quatre tâches simultanées. Mesures sur les données réelles : conversion du bulk ClinVar ≈ 2 Go, `bronze_to_silver` 1,37 Go, `silver_to_gold_rag` 716 Mo. Deux conversions lourdes concurrentes dépassent la limite. Le graphe les sépare aujourd'hui, mais un rejeu manuel lancé pendant un run planifié ne s'en soucie pas. Ce pipeline a déjà subi un arrêt pour dépassement mémoire pendant son développement. | Moyenne | Élevé |
 | **P8** | **Croissance disque non gérée.** `data/external` grossit de 442 Mo par mois sur l'hôte et n'est jamais purgé ; le lac ajoute environ 885 Mo par mois en `raw` et `bronze`. Soit à peu près 16 Go par an sur l'hôte et 11 Go dans MinIO, sans aucune surveillance ni seuil d'alerte. Le disque actuel est occupé à 39 %, ce qui laisse plusieurs années — mais un disque plein pendant un téléchargement de 440 Mo produit un échec tardif et opaque. | Certaine | Moyen |
-| P9 | Aucune règle de cycle de vie MinIO : les envois multipart interrompus restent stockés indéfiniment sans apparaître dans les listings ordinaires. | Faible | Faible |
+| P9 | Aucune règle de cycle de vie MinIO : les envois multipart interrompus restent stockés indéfiniment sans apparaître dans les listings ordinaires. **✅ 16/10/2026** : constat inexact pour les envois interrompus, MinIO les supprime déjà (`stale_uploads_expiry=24h`, vérifié par `mc admin config get … api`). Règle de cycle de vie ajoutée pour les versions anciennes (30 jours, sauf `raw`), nécessaire depuis le versioning (M3). | Faible | Faible |
 
 ### 3.5 Dérive des sources externes
 
@@ -97,7 +97,8 @@ Sur la durée de vie d'un projet, ces événements ne sont pas hypothétiques.
 | Réf. | Constat | Probabilité | Impact |
 |---|---|---|---|
 | **P18** | **Aucun contrôle de plausibilité d'un mois sur l'autre.** Les contrôles qualité existants vérifient la *cohérence entre couches* — que le Gold reflète fidèlement le Silver — et non la *vraisemblance* du volume. Si ClinVar publiait une archive tronquée, le Gold refléterait fidèlement un Silver appauvri et tous les contrôles resteraient verts. | Faible | **Bloquant** |
-| P19 | **Un variant retiré de ClinVar reste marqué comme courant indéfiniment.** Vérifié dans le code : le `MERGE` SCD2 clôture une ligne lorsque la signification clinique, le statut de revue ou la date d'évaluation changent, mais ne clôture jamais un `alleleid` absent du nouveau lot. Conséquence d'une archive tronquée : `clinvar_variant` ne rétrécit pas (il conserve des variants périmés) alors que `clinvar_variant_gene` et `clinvar_variant_disease`, qui sont des instantanés, rétrécissent. Le Silver diverge silencieusement de sa source, sans qu'aucun contrôle actuel ne puisse le voir. | Faible | Élevé |
+| P19 | **Un variant retiré de ClinVar reste marqué comme courant indéfiniment.** Vérifié dans le code : le `MERGE` SCD2 clôture une ligne lorsque la signification clinique, le statut de revue ou la date d'évaluation changent, mais ne clôture jamais un `alleleid` absent du nouveau lot. Conséquence d'une archive tronquée : `clinvar_variant` ne rétrécit pas (il conserve des variants périmés) alors que `clinvar_variant_gene` et `clinvar_variant_disease`, qui sont des instantanés, rétrécissent. Le Silver diverge silencieusement de sa source, sans qu'aucun contrôle actuel ne puisse le voir. **✅ 14/11/2026** : la fusion SCD2 ferme (`valid_to` = mois, sans nouvelle version) tout variant courant absent du lot ; le contrôle des 5 % porte sur les variants fermés dans le mois, avant écriture ; `quality_check_silver` refuse un variant courant absent de l'instantané. Mesuré au run du 10/11 : 0 cas pour BRCA, 1 pour sickle (`5058677`, ré-annoté de G6PD vers IKBKG) ; sauf rejeu de novembre, il sera fermé au run de décembre avec `valid_to = 2026-12-01`, un mois après sa sortie réelle (écart accepté). | Faible | Élevé |
+| P20 | **Des maladies disparaissaient du Silver sans trace.** `_build_clinvar_variant_disease` écartait tout variant dont `phenotypelist` et `phenotypeids` n'ont pas le même nombre de groupes (`|`), et laissait sans nom les sous-entrées (`;`) désalignées, sans rien compter. **✅ 17/11/2026** : `_misaligned_disease_variants` compte ces variants avant publication ; ils sont toujours journalisés (nombre et 5 exemples), et le Silver est refusé au-delà de 1 % des variants du panel (`MAX_MISALIGNED_DISEASE_RATIO`). Seuil fixé avant la mesure : quelques anomalies isolées ne doivent pas bloquer le run mensuel, alors qu'un changement de format toucherait une large part des lignes. Mesuré sur novembre : 1 cas sur 94 418 pour BRCA (`235216`, PALB2 : le nom « B lymphoblastic leukemia lymphoma with t(12;21)… » contient un `;`, la maladie C2698314 est gardée sans nom), 0 sur 3 600 pour sickle. Les deux cas n'ont pas le même effet : sous-entrées `;` désalignées → identifiants gardés, noms vides ; groupes `|` en nombre différent → toutes les maladies du variant écartées (0 cas en novembre). | Faible | Moyen |
 
 ---
 
@@ -140,11 +141,13 @@ inconfort.
 Par ordre d'intérêt décroissant, si le pipeline devait tourner durablement sans surveillance.
 
 1. **Limiter à une exécution simultanée par DAG de panel** (P5) : une ligne de configuration.
-2. **Rattraper automatiquement un mois manqué**, ou à tout le moins alerter sur son absence (P4).
+2. ~~**Rattraper automatiquement un mois manqué**, ou à tout le moins alerter sur son absence (P4).~~
+   Fait nativement par Airflow ; avis de rattrapage par e-mail depuis le 23/10/2026.
 3. **Découpler les conversions lourdes** de la limite mémoire du conteneur, en les sérialisant
    par un pool dédié plutôt qu'en comptant sur l'ordre du graphe (P7).
 4. **Définir une rétention Delta** et une règle de cycle de vie MinIO (P11, P9).
-5. **Écrire la procédure de reprise** : mois manquant, table corrompue, stockage perdu (P17).
+5. ~~**Écrire la procédure de reprise** : mois manquant, table corrompue, stockage perdu (P17).~~
+   Fait le 23/10/2026 : `reference/procedure_reprise.md`.
 6. **Épingler explicitement le schéma attendu des sources** et le vérifier à l'entrée, pour que
    la dérive d'une colonne produise un message explicite plutôt qu'une erreur de Polars (P13).
 

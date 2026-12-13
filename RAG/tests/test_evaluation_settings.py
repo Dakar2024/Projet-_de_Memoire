@@ -26,10 +26,9 @@ _DELETE = object()
 
 def test_the_versioned_settings_load():
     s = load_settings()
-    assert s.judge.name == "juge-gemini-3.8-flash"
-    assert s.judge.model == "google/gemini-3.8-flash"
-    assert s.judge.provider_name == "Google"
-    assert s.candidates == ("claude-opus-5.5", "mistral-medium", "gpt-oss-120b")
+    assert s.judge.name == "juge-gemini-3.5-flash-lite"
+    assert (s.judge.model, s.judge.backend, s.judge.provider_name) == ("gemini-3.5-flash-lite", "gemini", "Google")
+    assert s.candidates == ("groq-gpt-oss-120b", "groq-qwen3.8-27b", "groq-gpt-oss-20b")
     assert s.strata == {"I": 25, "S": 25, "G": 10, "M": 10}
     assert s.total_questions == 70
     assert (s.repeat_questions, s.passes, s.sample_size) == (20, 3, 40)
@@ -39,8 +38,29 @@ def test_the_versioned_settings_load():
 
 
 def test_a_judge_of_a_candidate_family_is_refused(tmp_path):
+    from RAG.src.utils.config import DEFAULT_CONFIG_PATH
+
+    config = yaml.safe_load(DEFAULT_CONFIG_PATH.read_text(encoding="utf-8"))
+    config["llm"]["profiles"]["groq-gemma"] = {"model": "google/gemma-3-27b", "backend": "groq",
+                                               "provider_tag": "groq", "provider_name": "Groq", "quantization": None}
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(yaml.safe_dump(config), encoding="utf-8")
     with pytest.raises(RagConfigurationError, match="famille"):
-        load_settings(_write(tmp_path, judge__model="mistralai/mistral-large"))
+        load_settings(_write(tmp_path, candidates=["groq-gpt-oss-120b", "groq-gemma"]), config_path)
+
+
+def test_a_gemini_judge_belongs_to_the_google_family():
+    from RAG.src.evaluation.settings import model_family
+    from RAG.src.utils.config import LlmProfile
+
+    judge = LlmProfile("j", "gemini-3.8-flash", "gemini-api", "Google", None, backend="gemini")
+    candidate = LlmProfile("c", "openai/gpt-oss-120b", "groq", "Groq", None, backend="groq")
+    assert (model_family(judge), model_family(candidate)) == ("google", "openai")
+
+
+def test_a_groq_judge_is_refused(tmp_path):
+    with pytest.raises(RagConfigurationError, match="servi par Gemini"):
+        load_settings(_write(tmp_path, judge__backend="groq", judge__provider_name="Groq"))
 
 
 def test_incomplete_judge_is_refused(tmp_path):
@@ -50,7 +70,7 @@ def test_incomplete_judge_is_refused(tmp_path):
 
 def test_unknown_candidate_is_refused(tmp_path):
     with pytest.raises(RagConfigurationError, match="inconnu"):
-        load_settings(_write(tmp_path, candidates=["claude-opus-5.5", "nope"]))
+        load_settings(_write(tmp_path, candidates=["groq-gpt-oss-120b", "nope"]))
 
 
 def test_trial_profile_cannot_be_a_candidate(tmp_path):
@@ -85,3 +105,11 @@ def test_settings_sha_changes_with_the_file(tmp_path):
     assert len(sha) == 64
     second = _write(tmp_path, budget_usd=24.0)
     assert settings_sha256(second) != sha
+
+
+def test_settings_sha_ignores_the_judge_and_comments(tmp_path):
+    first = _write(tmp_path, judge__model="gemini-a")
+    sha = settings_sha256(first)
+    first.write_text("# commentaire\n" + first.read_text(encoding="utf-8"), encoding="utf-8")
+    assert settings_sha256(first) == sha
+    assert settings_sha256(_write(tmp_path, judge__model="gemini-b")) == sha

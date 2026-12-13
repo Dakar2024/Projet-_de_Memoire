@@ -9,6 +9,8 @@ Trois étapes, chacune avec son lieu d'exécution :
 
 Aucune conclusion si les manifestes divergent ou si une seule analyse a échoué.
 
+Depuis le 22/10/2026, les profils officiels (`llm.profiles`) sont eux aussi servis par Groq.
+
 Essai gratuit (profils de `llm.trial_profiles`, Groq) : `mesurer --profile <essai>` écrit
 dans data/experiments/e2a-essai, jamais dans e2a ; `evaluer --essai` y lit ses séries et
 affiche les mêmes contrôles et scores, sans choix de modèle. La vérité terrain reste celle
@@ -33,6 +35,8 @@ _ROOT = Path(__file__).resolve().parents[2]  # racine du dépôt, ou /opt/projet
 OUT = _ROOT / "data" / "experiments" / "e2a"
 # Séries de l'essai gratuit : jamais mêlées aux séries officielles.
 OUT_ESSAI = _ROOT / "data" / "experiments" / "e2a-essai"
+# Campagne officielle sur Groq (spec E2a §10.4) ; e2a/ ne garde que la vérité terrain, commune aux campagnes.
+OUT_GROQ = _ROOT / "data" / "experiments" / "e2a-groq"
 E1_SCORES_PATH = _ROOT / "data" / "experiments" / "scores.json"
 K = 10
 SEED = 20261001
@@ -40,10 +44,12 @@ _ID_KEYS = ("rs", "hgvs_c", "hgvs_p", "genes")
 
 
 def _sha256(path: Path) -> str:
+    """Calcule le SHA-256 d'un fichier."""
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def _load_questions() -> list[dict]:
+    """Charge les questions de mesure."""
     return yaml.safe_load(QUESTIONS_PATH.read_text(encoding="utf-8"))
 
 
@@ -51,9 +57,7 @@ def _load_questions() -> list[dict]:
 
 def score_question(question: dict, doc_ids: list[str], flags: list[str], identifiers: dict,
                    relevant: set[str], k: int = K, stages: list[str] | None = None) -> float:
-    """Score d'une question. Partie 2 : le premier document doit être pertinent ET venir de
-    la correspondance exacte (`stages[0] == "exact"` quand les étapes sont connues), sans
-    `identifier_not_found` : un document trouvé par similarité ne compte pas."""
+    """Note une question ; en partie 2, le premier document doit être pertinent et issu de la correspondance exacte."""
     part = question["part"]
     if part == 1 and question["family"] == "A":
         for rank, doc_id in enumerate(doc_ids[:k], start=1):
@@ -71,37 +75,36 @@ def score_question(question: dict, doc_ids: list[str], flags: list[str], identif
     return 1.0 if same_ids and set(question["expected_flags"]) <= set(flags) else 0.0
 
 
-def choose_model(scores: dict[str, list[float]], costs: dict[str, float], seed: int = SEED) -> tuple[str, dict]:
-    """Règle fixée avant la mesure : le meilleur score moyen désigne le meilleur modèle ;
-    un modèle dont l'intervalle à 95 % de l'écart avec le meilleur contient zéro ne s'en
-    distingue pas ; on retient le moins cher des modèles indistinguables du meilleur."""
+def choose_model(scores: dict[str, list[float]], costs: dict[str, float], latencies: dict[str, float],
+                 seed: int = SEED) -> tuple[str, dict]:
+    """Applique la règle fixée d'avance : le moins cher des indistinguables du meilleur, puis le plus rapide."""
     if not scores:
         raise ValueError("choose_model : aucun modèle à comparer")
     means = {name: float(np.mean(values)) for name, values in scores.items()}
     best = max(means, key=lambda name: (means[name], -costs[name]))
     intervals, indistinguishable = {}, [best]
-    for name in scores:
+    for name, values in scores.items():
         if name == best:
             continue
-        diffs = np.array(scores[best]) - np.array(scores[name])
+        diffs = np.array(scores[best]) - np.array(values)
         mean, low, high = bootstrap_mean_ci(diffs, seed=seed)
         intervals[name] = {"ecart": mean, "ic_bas": low, "ic_haut": high}
         if low <= 0:
             indistinguishable.append(name)
-    choice = min(indistinguishable, key=lambda name: costs[name])
+    # À coût égal (0 $ sur Groq), la latence médiane d'analyse départage (spec E2a §10.2).
+    choice = min(indistinguishable, key=lambda name: (costs[name], latencies[name], name))
     return choice, {"best": best, "means": means, "intervals": intervals,
-                    "indistinguishable": sorted(indistinguishable), "costs": costs}
+                    "indistinguishable": sorted(indistinguishable), "costs": costs, "latencies": latencies}
 
 
 def significance_accuracy(questions: list[dict], analyses: dict[str, dict]) -> float:
+    """Calcule la part de significations correctement analysées."""
     pairs = [(q["expected_significance"], analyses[q["id"]]["significance"]) for q in questions]
     return sum(expected == got for expected, got in pairs) / len(pairs)
 
 
 def exact_doc_ids(documents: pl.DataFrame, identifiers) -> set[str]:
-    """Documents de variant que la correspondance exacte doit retrouver (même sémantique que
-    PgSearchStore.exact_matches : rs OU HGVS c. OU HGVS p., restreint aux gènes cités ; si seul un
-    gène hors panneau est cité, les HGVS sont ignorés et seul le rs compte)."""
+    """Renvoie les documents que la correspondance exacte doit retrouver (même sémantique que la recherche)."""
     hgvs_searchable = not (identifiers.out_of_panel and not identifiers.genes)
     hgvs_c, hgvs_p = (identifiers.hgvs_c, identifiers.hgvs_p) if hgvs_searchable else ((), ())
     match = (pl.col("rs_dbsnp").is_in(list(identifiers.rs)) | pl.col("hgvs_c").is_in(list(hgvs_c))
@@ -136,27 +139,39 @@ def load_v0_scores(path: Path, questions: list[dict]) -> dict[str, list[float]] 
 
 
 def config_sha256(raw_config: dict) -> str:
-    """Empreinte des sections `search` et `llm` de RAG/config.yaml, sans
-    `llm.analysis_profile` : ce choix change à la mise en service, pas les conditions de mesure ;
-    ni `llm.trial_profiles` : les séries officielles ne dépendent pas des essais. Sont aussi
-    exclus `llm.generation_profile`, `llm.generation_max_tokens` et toute la section `api` :
-    la mesure de la recherche ne dépend ni de la génération de la réponse ni de l'API."""
+    """Calcule l'empreinte des conditions de mesure (sections search et llm, sans les choix de mise en service)."""
     llm = {key: value for key, value in (raw_config.get("llm") or {}).items()
-           if key not in ("analysis_profile", "trial_profiles", "generation_profile",
-                          "generation_max_tokens")}
+           if key not in ("analysis_profile", "trial_profiles", "generation_profile", "generation_max_tokens")}
     sections = {"search": raw_config.get("search"), "llm": llm}
     return hashlib.sha256(json.dumps(sections, sort_keys=True).encode("utf-8")).hexdigest()
 
 
+def campaign_dir(backend: str) -> Path:
+    """Renvoie le dossier de la campagne officielle d'un fournisseur : e2a-groq, seul fournisseur prévu."""
+    dirs = {"groq": OUT_GROQ}
+    if backend not in dirs:
+        raise SystemExit(f"aucune campagne E2a prévue pour le backend {backend!r}")
+    return dirs[backend]
+
+
+def official_backend(config) -> str:
+    """Renvoie le fournisseur commun des profils officiels ; refuse une campagne mêlant deux fournisseurs."""
+    backends = {p.backend for p in config.profiles.values()}
+    if len(backends) != 1:
+        raise SystemExit(f"profils officiels sur plusieurs fournisseurs {sorted(backends)} : une campagne "
+                         "n'en compare qu'un")
+    return backends.pop()
+
+
 def output_dir(config) -> Path:
-    """Dossier des séries et du cache du profil d'analyse : e2a-essai pour un profil
-    d'essai, e2a pour un profil officiel."""
-    return OUT_ESSAI if config.analysis_profile.name in config.trial_profiles else OUT
+    """Renvoie le dossier des séries du profil : e2a-essai pour un essai, sinon celui de sa campagne."""
+    if config.analysis_profile.name in config.trial_profiles:
+        return OUT_ESSAI
+    return campaign_dir(config.analysis_profile.backend)
 
 
 def check_trial_field(run_profiles: set[str], trial_profiles: set[str]) -> None:
-    """Les séries d'essai ne portent que sur des profils d'essai configurés : une série
-    d'un profil officiel n'a rien à faire dans e2a-essai."""
+    """Refuse une série d'essai sur un profil qui n'est pas un profil d'essai."""
     stray = sorted(run_profiles - trial_profiles)
     if stray:
         raise SystemExit(f"séries de profils qui ne sont pas des profils d'essai {stray} : fichiers à retirer "
@@ -164,9 +179,7 @@ def check_trial_field(run_profiles: set[str], trial_profiles: set[str]) -> None:
 
 
 def check_analysis_failure(question_id: str, analysis: dict, profile_name: str) -> None:
-    """Un mauvais fournisseur est systématique (profil mal décrit) : inutile de payer les
-    questions suivantes. Un quota épuisé aussi : chaque question suivante attendrait pour
-    rien. Les autres indisponibilités sont transitoires et rejouables."""
+    """Arrête la mesure sur une erreur systématique (mauvais fournisseur, quota épuisé)."""
     error = analysis.get("error") or ""
     if not analysis.get("available") and error.startswith("LlmQuotaExhaustedError"):
         raise SystemExit(f"{question_id} : {error[:200]}\nmesure interrompue : quota Groq épuisé — relancer "
@@ -177,10 +190,10 @@ def check_analysis_failure(question_id: str, analysis: dict, profile_name: str) 
 
 
 def permanent_error_exit(exc: Exception) -> SystemExit:
-    """Erreur permanente (clé, crédit, réponse coupée) : message court, sans trace d'appel.
-    Les messages du client OpenRouter ne citent ni la clé ni le corps des réponses."""
+    """Sort sur une erreur permanente avec un message court, sans trace."""
+    from RAG.src.utils.errors import LlmTruncatedError
     message = f"mesure interrompue, erreur permanente : {type(exc).__name__}: {exc}"
-    if hasattr(exc, "cost_usd"):
+    if isinstance(exc, LlmTruncatedError):
         cost = exc.cost_usd
         message += f"\ncoût de la réponse inexploitable : {'inconnu' if cost is None else f'{cost} $'}"
     return SystemExit(message)
@@ -188,8 +201,7 @@ def permanent_error_exit(exc: Exception) -> SystemExit:
 
 def check_run_manifest(name: str, manifest: dict, *, questions_sha: str, prompt_version: str, prompt_sha: str,
                        k: int) -> None:
-    """Refuse une mesure incohérente avec les questions, le prompt (version et empreinte), k
-    ou son propre nom de fichier."""
+    """Refuse une série incohérente avec les questions, le prompt, k ou son nom de fichier."""
     if "approx" not in manifest and "exact" in manifest:
         raise SystemExit(f"{name} : manifeste à l'ancien format (champ exact) : supprimer ou remesurer cette série")
     for key in ("questions_sha256", "prompt_version", "k", "profile", "mode", "approx",
@@ -211,11 +223,12 @@ def check_run_manifest(name: str, manifest: dict, *, questions_sha: str, prompt_
 
 
 def check_runs_consistency(manifests: dict[str, dict]) -> None:
-    """Toutes les mesures partagent le modèle d'embedding et la configuration (sections
-    `search` et `llm`) ; un profil garde son modèle et son fournisseur."""
+    """Exige le même modèle d'embedding et la même configuration dans toutes les séries."""
     fingerprints = {m["embedding_fingerprint"] for m in manifests.values()}
     if len(fingerprints) > 1:
         raise SystemExit("modèle d'embedding différent entre les mesures : remesurer")
+    if len({m.get("backend") for m in manifests.values()}) > 1:
+        raise SystemExit("séries de fournisseurs différents (backend) : une campagne n'en compare qu'un")
     configs = {m.get("config_sha256") for m in manifests.values()}
     if len(configs) > 1 or None in configs:
         raise SystemExit("configuration (search, llm) différente ou absente entre les mesures : remesurer")
@@ -227,8 +240,7 @@ def check_runs_consistency(manifests: dict[str, dict]) -> None:
 
 
 def check_index_matches_truth(manifests: dict[str, dict], truth_sha: str) -> None:
-    """Les mesures doivent porter sur le corpus de la vérité terrain : même ensemble de
-    `doc_id` dans l'index (au moment de chaque mesure) que dans le Gold lu par verite-terrain."""
+    """Exige que chaque série porte sur le corpus de la vérité terrain."""
     missing = sorted(name for name, m in manifests.items() if not m.get("index_doc_ids_sha256"))
     if missing:
         raise SystemExit(f"{missing} : empreinte de l'index absente du manifeste, remesurer")
@@ -239,7 +251,14 @@ def check_index_matches_truth(manifests: dict[str, dict], truth_sha: str) -> Non
                          "relancer verite-terrain sur le Gold indexé, ou réindexer")
 
 
-def check_complete_field(full_profiles: set[str], configured: set[str]) -> None:
+def check_campaign_backend(manifests: dict[str, dict], backend: str) -> None:
+    """Refuse une série d'un autre fournisseur que celui de la campagne (ou sans backend consigné)."""
+    stray = sorted(name for name, m in manifests.items() if m.get("backend") != backend)
+    if stray:
+        raise SystemExit(f"séries hors de la campagne {backend} (backend absent ou différent) : {stray}")
+
+
+def check_complete_field(full_profiles: set[str], configured: set[str], runs_dir: str = "e2a") -> None:
     """Les séries « full » doivent couvrir exactement les profils configurés."""
     missing = sorted(configured - full_profiles)
     if missing:
@@ -247,17 +266,27 @@ def check_complete_field(full_profiles: set[str], configured: set[str]) -> None:
     extra = sorted(full_profiles - configured)
     if extra:
         raise SystemExit(f"mesures « full » de profils non configurés {extra} : fichiers périmés à retirer "
-                         "de data/experiments/e2a/runs")
+                         f"de data/experiments/{runs_dir}/runs")
 
 
 # --- Sous-commandes --------------------------------------------------------------------
 
 def cmd_verite_terrain(args) -> None:
+    """Calcule les documents pertinents de chaque question depuis le Gold."""
+    relevant, gold_sha = ground_truth(_load_questions())
+    OUT.mkdir(parents=True, exist_ok=True)
+    manifest = {"questions_sha256": _sha256(QUESTIONS_PATH), "gold_doc_ids_sha256": gold_sha}
+    (OUT / "verite_terrain.json").write_text(json.dumps({"manifest": manifest, "relevant": relevant}),
+                                             encoding="utf-8")
+    print(f"vérité terrain : {len(relevant)} questions")
+
+
+def ground_truth(questions: list[dict]) -> tuple[dict[str, list[str]], str]:
+    """Renvoie les documents pertinents par question (lus dans le Gold via MinIO) et l'empreinte du Gold."""
     from RAG.experiments.comparaison_embeddings import _all_documents, _diseases_by_doc, _relevance
     from RAG.src.retrieval.identifiers import extract_identifiers
     from RAG.src.retrieval.retriever import doc_ids_sha256
 
-    questions = _load_questions()
     documents, diseases = _all_documents(), _diseases_by_doc()
     doc_ids = documents["doc_id"].to_list()
     relevant: dict[str, list[str]] = {}
@@ -277,15 +306,11 @@ def cmd_verite_terrain(args) -> None:
             relevant[q["id"]] = [doc_ids[i] for i in np.flatnonzero(mask)]
         else:
             relevant[q["id"]] = []
-    OUT.mkdir(parents=True, exist_ok=True)
-    manifest = {"questions_sha256": _sha256(QUESTIONS_PATH),
-                "gold_doc_ids_sha256": doc_ids_sha256(doc_ids)}
-    (OUT / "verite_terrain.json").write_text(json.dumps({"manifest": manifest, "relevant": relevant}),
-                                             encoding="utf-8")
-    print(f"vérité terrain : {len(relevant)} questions")
+    return relevant, doc_ids_sha256(doc_ids)
 
 
 def cmd_mesurer(args) -> None:
+    """Lance la recherche sur toutes les questions pour un profil et un mode."""
     from RAG.src.retrieval.retriever import Searcher
     from RAG.src.utils.config import load_search_config
     from RAG.src.utils.errors import LlmPermanentError
@@ -318,7 +343,7 @@ def cmd_mesurer(args) -> None:
     from RAG.src.prompts.analysis import PROMPT_SHA, PROMPT_VERSION
     from RAG.src.utils.config import DEFAULT_CONFIG_PATH, load_config
     manifest = {"questions_sha256": _sha256(QUESTIONS_PATH), "profile": profile.name, "model": profile.model,
-                "provider_tag": profile.provider_tag, "prompt_version": PROMPT_VERSION,
+                "provider_tag": profile.provider_tag, "backend": profile.backend, "prompt_version": PROMPT_VERSION,
                 "prompt_sha256": PROMPT_SHA, "mode": args.mode,
                 "approx": bool(args.approx), "k": searcher.config.k,
                 "embedding_fingerprint": load_config().embedding.fingerprint,
@@ -332,13 +357,13 @@ def cmd_mesurer(args) -> None:
 
 
 def _median_latency(run: dict) -> float:
+    """Calcule la latence médiane d'une série."""
     values = [r["analysis"].get("latency_ms") or 0.0 for r in run["results"].values()]
     return float(np.median(values))
 
 
 def _load_field(runs_dir: Path) -> tuple[list[dict], dict[str, set[str]], dict[str, dict]]:
-    """Questions, vérité terrain (toujours celle de e2a, lue seulement) et séries de
-    `runs_dir`, après tous les contrôles de cohérence."""
+    """Charge questions, vérité terrain et séries après tous les contrôles de cohérence."""
     from RAG.src.prompts.analysis import PROMPT_SHA, PROMPT_VERSION
 
     questions = _load_questions()
@@ -364,6 +389,7 @@ def _load_field(runs_dir: Path) -> tuple[list[dict], dict[str, set[str]], dict[s
 
 
 def _scores_of(run: dict, questions: list[dict], relevant: dict[str, set[str]]) -> dict[str, float]:
+    """Note chaque question d'une série."""
     return {q["id"]: score_question(q, run["results"][q["id"]]["doc_ids"], run["results"][q["id"]]["flags"],
                                     run["results"][q["id"]]["identifiers"], relevant[q["id"]], K,
                                     stages=run["results"][q["id"]].get("stages"))
@@ -417,19 +443,26 @@ def _print_ablation(profile: str, scored: dict, loaded: dict, questions: list[di
 
 
 def cmd_evaluer(args) -> None:
+    """Calcule les scores, le critère d'acceptation et le choix du modèle."""
     from RAG.src.utils.config import load_search_config
 
-    questions, relevant, loaded = _load_field(OUT / "runs")
+    config = load_search_config()
+    backend = official_backend(config)
+    out = campaign_dir(backend)
+    questions, relevant, loaded = _load_field(out / "runs")
+    check_campaign_backend({n: r["manifest"] for n, r in loaded.items()}, backend)
     scored = {n: _scores_of(r, questions, relevant) for n, r in loaded.items()}
     full = {n.split("__")[0]: r for n, r in loaded.items() if n.endswith("__full")}
-    check_complete_field(set(full), set(load_search_config().profiles))
+    check_complete_field(set(full), set(config.profiles), out.name)
 
     if _print_part2(full, scored, questions):
         raise SystemExit("critère partie 2 non atteint : bug à corriger avant toute décision")
 
-    costs = {p: sum(r["results"][q["id"]]["analysis"]["cost_usd"] for q in questions) for p, r in full.items()}
+    costs = {p: sum((r["results"][q["id"]]["analysis"]["cost_usd"] for q in questions), 0.0)
+             for p, r in full.items()}
     per_q = {p: [scored[f"{p}__full"][q["id"]] for q in questions] for p in full}
-    choice, details = choose_model(per_q, costs)
+    latencies = {p: _median_latency(r) for p, r in full.items()}
+    choice, details = choose_model(per_q, costs, latencies)
     print("\n## Choix du modèle d'analyse (règle fixée d'avance)\n")
     print("| Profil | Score moyen | Coût total ($) | Exactitude signification | Latence médiane (ms) |\n|---|---|---|---|---|")
     for p, run in full.items():
@@ -446,9 +479,7 @@ def cmd_evaluer(args) -> None:
 
 
 def cmd_evaluer_essai(args) -> None:
-    """Mêmes contrôles et scores que `evaluer`, sur les séries d'essai, sans choix de modèle.
-    Le critère de la partie 2 est affiché ; s'il échoue, tout est affiché puis la commande
-    sort en erreur."""
+    """Évalue les séries d'essai sans choix de modèle ; sort en erreur si la partie 2 échoue."""
     from RAG.src.utils.config import load_search_config
 
     print("# Essai de validation de la chaîne — ne sert pas au choix du modèle\n")
@@ -483,6 +514,7 @@ def cmd_evaluer_essai(args) -> None:
 
 
 def main(argv: list[str] | None = None) -> None:
+    """Point d'entrée en ligne de commande."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(required=True)
     sub.add_parser("verite-terrain").set_defaults(func=cmd_verite_terrain)

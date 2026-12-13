@@ -26,6 +26,7 @@ def test_embed_sends_the_key_and_refuses_silent_truncation():
     assert vectors.dtype == np.float32
     request = responses.calls[0].request
     assert request.headers["Authorization"] == "Bearer cle-secrete"
+    assert isinstance(request.body, (bytes, str))
     assert json.loads(request.body) == {"inputs": ["BRCA1", "BRCA2"], "truncate": False, "normalize": True}
 
 
@@ -108,7 +109,7 @@ def test_an_empty_api_key_is_refused_upfront():
 def test_close_closes_the_session():
     closed = []
 
-    class Session:
+    class Session(requests.Session):
         def close(self):
             closed.append(1)
 

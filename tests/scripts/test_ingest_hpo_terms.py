@@ -7,6 +7,7 @@ import responses
 
 from ingestion.storage import get_bytes, partition_is_complete, put_bytes
 from scripts.ingest_hpo_terms import ingest_hpo_terms
+from tests.sent_requests import sent_params
 
 HP_TERMS = "https://ontology.jax.org/api/hp/terms"
 
@@ -67,7 +68,7 @@ def test_ingest_hpo_terms_keeps_unresolved_terms_and_queries_only_the_panel(tmp_
         ("HBB", "HP:0009999"),
     ]
     assert records[1]["details"] == {}
-    demandes = set(responses.calls[0].request.params["filter"].split(","))
+    demandes = set(sent_params(responses.calls[0])["filter"].split(","))
     assert demandes == {"HP:0001903", "HP:0009999"}
 
 
@@ -89,8 +90,10 @@ def test_an_interrupted_replay_leaves_the_partition_incomplete(tmp_path):
     responses.add(responses.GET, HP_TERMS, json=[], status=200)
     partition = ingest_hpo_terms("2026-09-01", "sickle", ["HBB"], lake_uri=lake)
 
-    with patch("scripts.ingest_hpo_terms.put_bytes", side_effect=OSError("connexion perdue en pleine écriture")):
-        with pytest.raises(OSError):
-            ingest_hpo_terms("2026-09-01", "sickle", ["HBB"], lake_uri=lake)
+    with (
+        patch("scripts.ingest_hpo_terms.put_bytes", side_effect=OSError("connexion perdue en pleine écriture")),
+        pytest.raises(OSError),
+    ):
+        ingest_hpo_terms("2026-09-01", "sickle", ["HBB"], lake_uri=lake)
 
     assert partition_is_complete(partition) is False

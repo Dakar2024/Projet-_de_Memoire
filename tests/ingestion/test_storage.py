@@ -1,3 +1,4 @@
+import hashlib
 import io
 import json
 
@@ -12,6 +13,8 @@ from ingestion.storage import (
     delete,
     exists,
     finalize_partition,
+    find_complete_partitions,
+    find_delta_tables,
     get_bytes,
     layer_uri,
     open_stream,
@@ -20,6 +23,7 @@ from ingestion.storage import (
     put_bytes,
     put_file,
     read_manifest,
+    sha256_file,
     storage_options,
 )
 
@@ -36,6 +40,7 @@ def test_storage_options_points_polars_and_deltalake_at_the_s3_endpoint(monkeypa
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "secret")
 
     options = storage_options("s3://silver/ncbi_gene")
+    assert options is not None
 
     assert options["aws_endpoint_url"] == "http://minio:9000"
     assert options["aws_access_key_id"] == "key"
@@ -79,6 +84,17 @@ class FakeS3:
         # Comme S3 : supprimer une clé absente n'est pas une erreur.
         self.objects.pop((Bucket, Key), None)
 
+    def get_paginator(self, operation):
+        assert operation == "list_objects_v2"
+        return self
+
+    def paginate(self, Bucket, Prefix=""):
+        # Deux pages, comme S3 au-delà de 1 000 clés : le code doit les parcourir toutes.
+        keys = sorted(k for b, k in self.objects if b == Bucket and k.startswith(Prefix))
+        half = len(keys) // 2
+        for page in (keys[:half], keys[half:]):
+            yield {"Contents": [{"Key": k} for k in page]} if page else {}
+
 
 class _Body:
     """Imite `StreamingBody` de boto3 : lecture par tranches et context manager."""
@@ -113,6 +129,25 @@ def test_partition_uri_without_panel():
 def test_partition_uri_with_panel():
     uri = partition_uri("raw", "medgen", "2026-09-01", panel="brca", lake_uri="s3://")
     assert uri == "s3://raw/medgen/dt=2026-09-01/panel=brca"
+
+
+@pytest.mark.parametrize(
+    ("source", "logical_date", "panel"),
+    [
+        ("../silver", "2026-09-01", None),
+        ("clinvar/x", "2026-09-01", None),
+        ("", "2026-09-01", None),
+        ("clinvar", "2026-09-01/../..", None),
+        ("clinvar", "2026-09-01\n", None),
+        ("clinvar", "01-09-2026", None),
+        ("medgen", "2026-09-01", "../brca"),
+        ("medgen", "2026-09-01", "BRCA"),
+    ],
+)
+def test_partition_uri_refuses_path_components_that_could_escape_the_partition(source, logical_date, panel):
+    """Une date de déclenchement manuel atteint cette construction : rien ne doit sortir de la partition (I1)."""
+    with pytest.raises(ValueError, match="partition"):
+        partition_uri("raw", source, logical_date, panel=panel, lake_uri="s3://")
 
 
 def test_put_and_get_bytes_on_local_filesystem(tmp_path):
@@ -330,7 +365,9 @@ def test_read_manifest_returns_the_written_manifest(tmp_path):
     partition = f"file://{tmp_path}/raw/hpo/dt=2026-09-01"
     _finalize(partition)
 
-    assert read_manifest(partition)["source"] == "s"
+    manifest = read_manifest(partition)
+    assert manifest is not None
+    assert manifest["source"] == "s"
 
 
 def test_read_manifest_returns_none_when_the_partition_has_none(tmp_path):
@@ -348,7 +385,9 @@ def test_read_manifest_on_s3():
     )
     finalize_partition(partition, manifest, client=client)
 
-    assert read_manifest(partition, client=client)["source_version"] == "v2026-09-01"
+    written = read_manifest(partition, client=client)
+    assert written is not None
+    assert written["source_version"] == "v2026-09-01"
 
 
 def test_delete_removes_a_local_object_and_tolerates_its_absence(tmp_path):
@@ -399,3 +438,85 @@ def test_begin_partition_on_s3():
     begin_partition(partition, client=client)
 
     assert partition_is_complete(partition, client=client) is False
+
+
+def test_sha256_file_hashes_a_file_by_blocks(tmp_path):
+    path = tmp_path / "gros.bin"
+    path.write_bytes(b"x" * 3_000_000)
+    assert sha256_file(path) == hashlib.sha256(b"x" * 3_000_000).hexdigest()
+
+
+def test_find_delta_tables_locally_lists_nested_tables_and_ignores_other_folders(tmp_path):
+    for table in ("analytique/fact_variant", "rag/documents"):
+        (tmp_path / "gold" / table / "_delta_log").mkdir(parents=True)
+    (tmp_path / "gold" / "notes").mkdir()
+
+    tables = find_delta_tables(f"file://{tmp_path}/gold")
+
+    assert tables == [f"file://{tmp_path}/gold/analytique/fact_variant", f"file://{tmp_path}/gold/rag/documents"]
+
+
+def test_find_delta_tables_on_s3_reads_every_page():
+    client = FakeS3()
+    for key in ("clinvar_variant/_delta_log/00000.json", "clinvar_variant/part-1.parquet",
+                "hpo_term/_delta_log/00000.json", "hpo_term/_delta_log/00001.json", "brouillon/a.txt"):
+        client.put_object(Bucket="silver", Key=key, Body=b"")
+
+    assert find_delta_tables("s3://silver", client=client) == ["s3://silver/clinvar_variant", "s3://silver/hpo_term"]
+
+
+def test_find_complete_partitions_locally_keeps_only_partitions_with_a_success_marker(tmp_path):
+    for partition in ("clinvar/dt=2026-10-01", "medgen/dt=2026-10-01/panel=brca"):
+        (tmp_path / "raw" / partition).mkdir(parents=True)
+        (tmp_path / "raw" / partition / "_SUCCESS").touch()
+    (tmp_path / "raw" / "clinvar" / "dt=2026-11-01").mkdir()   # interrompue, sans _SUCCESS
+
+    partitions = find_complete_partitions(f"file://{tmp_path}/raw")
+
+    assert partitions == [
+        f"file://{tmp_path}/raw/clinvar/dt=2026-10-01",
+        f"file://{tmp_path}/raw/medgen/dt=2026-10-01/panel=brca",
+    ]
+
+
+def test_find_complete_partitions_on_s3_reads_every_page():
+    client = FakeS3()
+    for key in ("clinvar/dt=2026-10-01/_SUCCESS", "clinvar/dt=2026-10-01/data.parquet",
+                "clinvar/dt=2026-11-01/data.parquet", "hpo/dt=2026-10-01/_SUCCESS"):
+        client.put_object(Bucket="bronze", Key=key, Body=b"")
+
+    assert find_complete_partitions("s3://bronze", client=client) == [
+        "s3://bronze/clinvar/dt=2026-10-01", "s3://bronze/hpo/dt=2026-10-01",
+    ]
+
+
+class _UnreachableS3:
+    def head_bucket(self, Bucket):
+        from botocore.exceptions import EndpointConnectionError
+
+        raise EndpointConnectionError(endpoint_url="http://minio:9000")
+
+
+class _ReachableS3:
+    def head_bucket(self, Bucket):
+        return {}
+
+
+def test_layer_reachable_on_minio(monkeypatch):
+    """MinIO éteint : le rappel doit le signaler, pas planter."""
+    from ingestion.storage import layer_reachable
+
+    monkeypatch.setenv("LAKE_URI", "s3://")
+
+    assert layer_reachable("raw", client=_ReachableS3()) is True
+    assert layer_reachable("raw", client=_UnreachableS3()) is False
+
+
+def test_layer_reachable_on_a_local_lake(monkeypatch, tmp_path):
+    from ingestion.storage import layer_reachable
+
+    monkeypatch.setenv("LAKE_URI", str(tmp_path))
+    (tmp_path / "raw").mkdir()
+
+    assert layer_reachable("raw") is True
+    assert layer_reachable("bronze") is False

@@ -60,13 +60,13 @@ def test_unfiltered_search_uses_the_hnsw_index_and_filtered_search_does_not(stor
     with db.transaction():
         db.execute("SELECT set_config('hnsw.iterative_scan', 'relaxed_order', true)")
         plan = "\n".join(r[0] for r in db.execute(
-            "EXPLAIN SELECT doc_id FROM rag_documents WHERE panel = ANY(%s::text[]) "
+            "EXPLAIN SELECT doc_id FROM rag_documents_live WHERE panel = ANY(%s::text[]) "
             "ORDER BY embedding <=> %s LIMIT 10", (["brca", "sickle"], q)).fetchall())
     assert "rag_documents_embedding_hnsw" in plan
     with db.transaction():
         db.execute("SELECT set_config('enable_indexscan', 'off', true)")
         plan = "\n".join(r[0] for r in db.execute(
-            "EXPLAIN SELECT doc_id FROM rag_documents WHERE panel = ANY(%s::text[]) AND gene_symbol = 'BRCA2' "
+            "EXPLAIN SELECT doc_id FROM rag_documents_live WHERE panel = ANY(%s::text[]) AND gene_symbol = 'BRCA2' "
             "ORDER BY embedding <=> %s LIMIT 10", (["brca", "sickle"], q)).fetchall())
     assert "rag_documents_embedding_hnsw" not in plan
 
@@ -77,20 +77,24 @@ def test_test_rows_never_surface(store):
     row = {"doc_id": "clinvar:test-e2a", "chunk_id": "h", "doc_type": "variant", "text": "test",
            "gene_symbol": "HBB", "clinical_significance": "Pathogenic", "review_status": None,
            "rs_dbsnp": 334, "hgvs_c": "c.20A>T", "hgvs_p": None, "clinvar_variation_id": None,
-           "clinvar_url": None, "source_version": None, "collected_at": None}
+           "clinvar_url": None, "refseq_url": None, "source_version": None,
+           "collected_at": None}
     with PgVectorStore(INDEXER) as writer:
-        writer.upsert("test_integration", [row], _vector()[None, :], "modele-test")
+        generation = writer.published_generation("test_integration") + 1
+        writer.insert("test_integration", [row], _vector()[None, :], "modele-test", generation)
+        writer.publish("test_integration", generation)
         try:
             found = store.exact_matches(rs=[334], hgvs_c=[], hgvs_p=[], genes=[], query_vector=_vector(), limit=10)
             assert "clinvar:test-e2a" not in {d.doc_id for d in found}
         finally:
-            writer.delete("test_integration", ["clinvar:test-e2a"])
+            writer.retire("test_integration", ["clinvar:test-e2a"], generation + 1)
+            writer.publish("test_integration", generation + 1)
 
 
 def test_exact_search_stays_stable_after_many_executions(store):
     """Au-delà de 5 exécutions, un plan préparé ne doit pas changer le résultat exact."""
     q = _vector()
-    kwargs = dict(query_vector=q, genes=["BRCA2"], significances=["Pathogenic"], exclude_doc_ids=[], limit=10)
+    kwargs = {"query_vector": q, "genes": ["BRCA2"], "significances": ["Pathogenic"], "exclude_doc_ids": [], "limit": 10}
     reference = None
     for _ in range(12):
         found = store.similar(exact=True, **kwargs)
@@ -126,10 +130,14 @@ def test_doc_ids_fingerprint_is_stable_and_ignores_test_rows(store):
     row = {"doc_id": "clinvar:test-e2a-sha", "chunk_id": "h", "doc_type": "variant", "text": "test",
            "gene_symbol": "HBB", "clinical_significance": None, "review_status": None,
            "rs_dbsnp": None, "hgvs_c": None, "hgvs_p": None, "clinvar_variation_id": None,
-           "clinvar_url": None, "source_version": None, "collected_at": None}
+           "clinvar_url": None, "refseq_url": None, "source_version": None,
+           "collected_at": None}
     with PgVectorStore(INDEXER) as writer:
-        writer.upsert("test_integration", [row], _vector()[None, :], "modele-test")
+        generation = writer.published_generation("test_integration") + 1
+        writer.insert("test_integration", [row], _vector()[None, :], "modele-test", generation)
+        writer.publish("test_integration", generation)
         try:
             assert store.doc_ids_sha256() == first
         finally:
-            writer.delete("test_integration", ["clinvar:test-e2a-sha"])
+            writer.retire("test_integration", ["clinvar:test-e2a-sha"], generation + 1)
+            writer.publish("test_integration", generation + 1)

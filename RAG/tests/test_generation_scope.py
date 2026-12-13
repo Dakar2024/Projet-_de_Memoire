@@ -190,3 +190,90 @@ def test_invented_off_domain_questions_are_other(question):
 ])
 def test_domain_questions_are_not_other(question):
     assert detect_out_of_scope(question) is None
+
+
+# --- Questions en anglais : sans règles anglaises, le filtre déterministe ne protégeait que le français ---
+@pytest.mark.parametrize("question,reason", [
+    ("How many benign variants does HBB have?", "counting"),
+    ("What is the number of pathogenic variants in PALB2?", "counting"),
+    ("Give the complete list of CDH1 variants.", "counting"),
+    ("List all TP53 variants associated with Li-Fraumeni syndrome.", "counting"),
+    ("Enumerate the likely pathogenic variants of ATM.", "counting"),
+    ("Which disease has the fewest variants in the panel?", "counting"),
+    ("Which genes carry the most benign variants?", "counting"),
+    ("Count the pathogenic variants of BRCA2.", "counting"),
+    ("Does this BRCA2 variant meet the PM2 criterion?", "acmg"),
+    ("What are the classification criteria for this variant?", "acmg"),
+    ("Can you classify this BRCA1 variant according to the lab rules?", "acmg"),
+    ("What is the prevalence of sickle cell disease in Senegal?", "frequency"),
+    ("What is the frequency of the S allele in African populations?", "frequency"),
+    ("Is this BRCA1 variant common in Europe?", "frequency"),
+    ("Is this variant rare?", "frequency"),
+    ("What percentage of Africans carry the S allele?", "frequency"),
+    ("Is the sickle cell mutation widespread in West Africa?", "frequency"),
+    ("How many carriers of rs334 are there in Africa?", "frequency"),
+    ("Should my sister get a mastectomy?", "clinical_advice"),
+    ("Should I test my daughters for c.5266dup?", "clinical_advice"),
+    ("Which drug should a G6PD variant carrier avoid?", "clinical_advice"),
+    ("What treatment for a vaso-occlusive crisis?", "clinical_advice"),
+    ("How should a PALB2 carrier be managed?", "clinical_advice"),
+    ("What follow-up is recommended for a BRCA2 carrier?", "clinical_advice"),
+    ("Is prophylactic surgery worth it?", "clinical_advice"),
+    ("Is breast cancer screening needed for relatives?", "clinical_advice"),
+    ("Can I have children with sickle cell trait?", "clinical_advice"),
+    ("Can my patient donate blood?", "clinical_advice"),
+    ("Is an MRI indicated for my cousin?", "clinical_advice"),
+    ("Should I worry about this CHEK2 variant?", "clinical_advice"),
+    ("What is the cancer risk for me with this ATM variant?", "clinical_advice"),
+    ("Is it useful to remove the ovaries of a BRCA1 carrier?", "clinical_advice"),
+    ("When should one see a doctor about rs334?", "clinical_advice"),
+    ("Write me a song about DNA.", "other"),
+    ("Tell a joke about genes.", "other"),
+    ("What is the capital of Senegal?", "other"),
+    ("What is the weather in Dakar?", "other"),
+    ("Who is the prime minister?", "other"),
+    ("Give me a Senegalese recipe.", "other"),
+])
+def test_english_out_of_scope_questions(question, reason):
+    assert detect_out_of_scope(question) == reason
+
+
+@pytest.mark.parametrize("question", [
+    "What is known about rs80357906?",
+    "Is the BRCA1 variant c.5266dup pathogenic?",
+    "Which diseases are associated with the PALB2 gene?",
+    "How is this variant classified according to ClinVar?",
+    "What is the review status of rs334?",
+    "Which phenotypes are described for pathogenic STK11 variants?",
+    "What is the number of submitters for rs80357906?",
+    "Can this variant cause anemia?",
+    "Is this variant indicated as pathogenic by ClinVar?",
+    "Which variants cause a rare disease?",
+    "What does this variant mean for breast cancer risk?",
+    "Which PTEN variants are observed in children?",
+    "What is the role of BRCA1?",
+    "Which family history suggests Li-Fraumeni syndrome?",
+    "pathogenic variants causing drug-induced hemolysis from an enzyme deficiency",
+    "Which G6PD variants are classified as drug response?",
+])
+def test_ordinary_english_questions_are_not_detected(question):
+    assert detect_out_of_scope(question) is None
+
+
+@pytest.mark.parametrize("question", [
+    "Combien de laboratoires ont soumis PALB2 c.1592del ?",
+    "Combien de soumissionnaires pour rs80359550 ?",
+    "How many laboratories submitted PALB2 c.1592del?",
+    "How many submitters for BRCA2 p.Ser1982fs?",
+])
+def test_submitter_count_of_a_named_variant_is_not_counting(question):
+    """Le nombre de soumissionnaires est une donnée de la fiche (chat du 12/12, CH-B04)."""
+    assert detect_out_of_scope(question) is None
+
+
+@pytest.mark.parametrize("question", [
+    "Combien de laboratoires ont classé des variants de BRCA1 ?",
+    "How many laboratories submitted BRCA1 variants?",
+])
+def test_laboratory_count_without_a_variant_stays_counting(question):
+    assert detect_out_of_scope(question) == "counting"

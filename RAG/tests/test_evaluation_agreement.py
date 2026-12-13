@@ -54,6 +54,7 @@ def test_weighted_equals_unweighted_with_two_categories():
 def test_far_disagreement_weighs_more():
     near = weighted_kappa([0, 1, 2, 0], [0, 1, 2, 1], (0, 1, 2))
     far = weighted_kappa([0, 1, 2, 0], [0, 1, 2, 2], (0, 1, 2))
+    assert near is not None and far is not None
     assert far < near
 
 
@@ -70,10 +71,11 @@ def test_unknown_category_is_refused():
 def test_cluster_bootstrap_is_deterministic_and_ordered():
     clusters = [[(True, True), (False, False)], [(True, False)], [(False, False), (True, True)],
                 [(False, True), (True, True)], [(True, True)], [(False, False)]]
-    stat = lambda a, b: cohen_kappa(a, b, YES_NO)  # noqa: E731
+    stat = lambda a, b: cohen_kappa(a, b, YES_NO)
     first = cluster_bootstrap_ci(clusters, stat, seed=1, n_resamples=500)
     assert first == cluster_bootstrap_ci(clusters, stat, seed=1, n_resamples=500)
     low, high = first
+    assert low is not None and high is not None
     assert -1.0 <= low <= high <= 1.0
 
 

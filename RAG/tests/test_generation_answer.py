@@ -31,7 +31,7 @@ def result(docs=None, question="Que sait-on de rs80357906 ?", flags=None, not_fo
 
 
 class StubClient:
-    def __init__(self, content=None, error=None):
+    def __init__(self, content: dict | None = None, error=None):
         self.content, self.error, self.calls, self.user = content, error, 0, None
 
     def complete_json(self, profile, **kwargs):
@@ -39,6 +39,7 @@ class StubClient:
         self.user = kwargs.get("user")
         if self.error:
             raise self.error
+        assert self.content is not None, "faux client sans contenu ni erreur"
         return LlmCall(self.content, "gen-1", "Groq", 0.0, 900, 200)
 
 
@@ -56,6 +57,15 @@ def test_a_verified_answer_is_returned_with_sources_from_the_database():
     assert answer.status == "answered" and answer.rejected is None
     assert answer.sources[0].clinvar_variation_id == "17677" and answer.sources[0].significance_fr == "pathogène"
     assert "2026-09" in answer.disclaimer
+
+
+def test_a_cited_source_carries_its_refseq_link():
+    from dataclasses import replace
+    linked = replace(doc(), refseq_url="https://www.ncbi.nlm.nih.gov/nuccore/NM_007294.4")
+
+    answer = _generate(StubClient(ok()), result([linked]))
+
+    assert answer.as_dict()["sources"][0]["refseq_url"] == "https://www.ncbi.nlm.nih.gov/nuccore/NM_007294.4"
 
 
 def test_an_invented_citation_becomes_unverifiable():
@@ -86,7 +96,8 @@ def test_only_an_out_of_panel_gene_means_no_llm_call():
     client = StubClient(ok())
     res = result(question="Quels variants de MLH1 ?", flags=["gene_out_of_panel"])
     answer = generate_answer("Quels variants de MLH1 ?", res, client=client, profile=PROFILE, max_tokens=3000)
-    assert client.calls == 0 and answer.answer == messages.OUT_OF_SCOPE["gene_out_of_panel"]
+    assert client.calls == 0 and answer.answer == messages.out_of_panel(["MLH1"], "fr")
+    assert answer.answer.startswith("**MLH1** ne fait pas partie du panel") and "HBB" in answer.answer
 
 
 def test_all_cited_identifiers_missing_means_no_llm_call():
@@ -193,7 +204,7 @@ def test_as_dict_serialises_sources_and_history():
 
 
 @pytest.mark.parametrize("text", [
-    "rs​12345 n est pas documenté.",
+    "rs\u200b12345 n est pas documenté.",
     "c.68‑2A>G absent.",
     "Le variant VCV000017677 n est pas dans les fiches.",
     "Aucune fiche, mais ce variant est généralement pathogène.",
@@ -307,6 +318,7 @@ def test_labels_map_to_the_real_documents_in_transmission_order():
 def test_the_llm_receives_neutral_labels_only():
     client = StubClient(ok())
     _generate(client)
+    assert client.user is not None
     assert 'id="D1"' in client.user and "clinvar:32716" not in client.user
 
 
@@ -356,3 +368,51 @@ def test_a_benign_variant_called_pathogenic_with_another_card_cited_is_never_del
     right = ok(answer="Le variant c.4837A>G (rs1799966) est bénin.", citations=("D2",))
     answer = generate_answer(question, res, client=StubClient(right), profile=PROFILE, max_tokens=3000)
     assert (answer.status, [s.significance for s in answer.sources]) == ("answered", ["Benign"])
+
+
+def test_an_english_question_gets_the_english_prompt_texts_and_history():
+    from RAG.src.prompts.generation import SYSTEM_PROMPTS
+    client = StubClient(ok(answer="The variant rs80357906 is Pathogenic."))
+    question = "Is rs80357906 pathogenic?"
+    recorded = {}
+
+    def complete_json(profile, **kwargs):
+        recorded["system"] = kwargs["system"]
+        return StubClient.complete_json(client, profile, **kwargs)
+
+    client.complete_json = complete_json  # type: ignore[method-assign]
+    answer = generate_answer(question, result([doc(text=HISTORY_TEXT)], question=question), client=client,
+                             profile=PROFILE, max_tokens=3000, language="en")
+
+    assert recorded["system"] == SYSTEM_PROMPTS["en"]
+    assert answer.status == "answered" and answer.language == "en"
+    assert answer.disclaimer.startswith("An aid to consulting ClinVar (archive 2026-09)")
+    expected = ('ClinVar history (c.5266dup, Variation ID 17677): classified "Uncertain significance" '
+                "until 2015-01, before the current classification.")
+    assert answer.history == (expected,)
+
+
+def test_fixed_english_messages_need_no_llm_call():
+    client = StubClient(ok())
+    answer = generate_answer("Is rs80357906 pathogenic?", result([], question="Is rs80357906 pathogenic?"),
+                             client=client, profile=PROFILE, max_tokens=3000, language="en")
+    assert client.calls == 0 and answer.answer == messages.no_document("en") and answer.language == "en"
+
+
+def test_a_missing_variant_on_an_out_of_panel_gene_gets_the_panel_message():
+    """Chat du 12/12 : « MLH1 c.1852_1854del » répondait « identifiant introuvable » au lieu du panel."""
+    q = "MLH1 c.1852_1854del est-il pathogène ?"
+    client = StubClient(ok())
+    res = result(docs=[], question=q, flags=["gene_out_of_panel", "identifier_not_found"],
+                 not_found=["c.1852_1854del"])
+    answer = generate_answer(q, res, client=client, profile=PROFILE, max_tokens=3000)
+    assert client.calls == 0
+    assert (answer.status, answer.scope_reason) == ("out_of_scope", "gene_out_of_panel")
+    assert answer.answer == messages.out_of_panel(["MLH1"], "fr")
+
+
+def test_a_missing_variant_on_a_panel_gene_keeps_the_identifier_message():
+    q = "BRCA1 c.99999del est-il pathogène ?"
+    res = result(docs=[], question=q, flags=["identifier_not_found"], not_found=["c.99999del"])
+    answer = generate_answer(q, res, client=StubClient(ok()), profile=PROFILE, max_tokens=3000)
+    assert answer.status == "not_in_sources" and "c.99999del" in answer.answer

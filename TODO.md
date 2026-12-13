@@ -1,215 +1,129 @@
 # À faire
 
-Suivi des éléments identifiés mais non implémentés. Les deux audits complets sont dans
-`reference/audit_securite.md` et `reference/audit_production.md` ; ce fichier n'en garde que ce
-qui reste à faire.
+Ce qui n'est pas encore fait. Les audits complets sont dans `reference/audit_securite.md`,
+`reference/audit_production.md` et `reference/audit_devops_compose.md` ; ce qui est livré se lit dans
+`CLAUDE.md` et les rapports de `reference/`.
 
-**Dernière vérification :** 25 septembre 2026, chaque ligne confrontée à l'état réel du dépôt.
-
----
-
-## 1. Alertes — brancher un serveur d'envoi
-
-Le câblage est **fait** : les deux DAGs envoient un e-mail à chaque échec de tâche dès qu'un
-serveur SMTP est renseigné, et le destinataire vient du `.env`. Il ne manque que le fournisseur,
-volontairement laissé de côté pour être choisi au moment du backend.
-
-- [ ] **Brancher Resend au moment du backend**, pour que les envois du pipeline et ceux de
-      l'application partent du même compte et soient visibles au même endroit.
-      Relais : `smtp.resend.com`, port 587 en STARTTLS, utilisateur `resend`, mot de passe =
-      clé API. Leur documentation exige un **domaine vérifié** : l'adresse de test
-      `onboarding@resend.dev` ne passe pas par SMTP.
-- [ ] **Renseigner dans `.env`** : `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`,
-      `ALERT_FROM`, `ALERT_EMAIL`. Vérifié le 25/09 : toutes vides.
-- [ ] **Tester pour de vrai** : faire échouer une tâche volontairement et vérifier que le mail
-      arrive. Une alerte non testée ne compte pas.
-
-Tant que ces clés sont vides, rien ne casse : les tâches échouent normalement, seul le mail ne
-part pas.
+**Dernière vérification :** 19 novembre 2026, chaque ligne confrontée à l'état réel du dépôt, du lac
+et de Prometheus.
 
 ---
 
-## 2. Exploitation — à installer
+## 1. Migration sur un VPS (décidée le 17/11/2026)
 
-- [x] **Planifier la sauvegarde hebdomadaire.** Tâche cron installée le 14/10/2026 (dimanche
-      3 h), après correction d'un défaut : les copies des buckets appartenaient à root et la
-      rotation n'aurait pas pu les supprimer (échec dès la 5e sauvegarde).
-- [ ] **Tester une restauration complète** sur une stack vide. Fait pour la **base vectorielle**
-      (`scripts/verifier_restauration_rag.sh`, 14/10 : conforme, 78 s). Reste : la base
-      Airflow et les buckets MinIO, puis relancer un run dessus (E3b, niveau « restauration »).
+Tout le projet part sur un VPS. Seul le frontend sera public (création de comptes) ; Airflow, Grafana,
+MinIO et l'API restent privés (tunnel SSH ou WireGuard).
 
----
+- [ ] **Choisir la destination de la copie hors machine** (D1) : disque externe ou hôte distant, puis
+      `COPIE_EXTERNE=… ./scripts/sauvegarde.sh` et une vérification de restauration sur cette copie.
+      Le reste du niveau 1 est appliqué (18/11, `9e3baa9`, `4b3f2cd`).
+- [ ] **`compose.prod.yaml`** : code embarqué dans les images (B4), proxy TLS devant le frontend seul,
+      API jamais exposée.
+- [ ] **Durcissement du serveur** : SSH par clé seulement, pare-feu (80, 443, SSH), administration par tunnel.
+- [ ] **Copie des volumes, pas de réingestion** : les mois passés ne se rejouent pas (archives ClinVar
+      antérieures à 2023, règle « mois en cours uniquement »). Restauration vérifiée par
+      `scripts/verifier_restauration_*.sh` avant bascule.
+- [ ] **RGPD du frontend public** : mention d'information, suppression de compte (déjà `DELETE /api/me`),
+      durée de conservation des conversations (aujourd'hui sans limite) à justifier ou à borner.
+- [ ] **MinIO sans maintenance** : risque accepté jusqu'à la soutenance tant qu'il reste sur le réseau
+      interne, à écrire dans `reference/` ; remplacement ensuite (niveau 3 de l'audit DevOps).
 
-## 3. Robustesse en production — reste de l'audit
+## 2. Pipeline de données
 
-Par ordre d'intérêt. Références : `reference/audit_production.md`.
+- [ ] **Bascule atomique de l'index RAG : preuve au run du 10/12** (déployée le 19/11, R1 à R4 tenues,
+      `reference/bascule_index_rag.md`) : vérifier dans l'e-mail de succès « génération 2 publiée » pour
+      chaque panel, et que l'API a répondu pendant l'indexation.
+- [ ] **Nom de maladie contenant un `;`** (variant `235216`, « … t(12;21) … ») : la maladie est gardée
+      sans nom, et journalisée depuis le 17/11. Corriger le découpage seulement si les cas se multiplient.
+      Cas voisin, compté dans la même statistique : si le nombre de groupes `|` diffère entre noms et
+      identifiants, le variant perd **toutes** ses maladies (filtre de `_build_clinvar_variant_disease`) ;
+      0 cas en novembre.
 
-- [ ] **Limiter à une exécution simultanée par DAG de panel** (P5). Une ligne,
-      `max_active_runs=1` — vérifié le 25/09 : absent des deux DAGs. Évite que deux runs
-      écrivent la même partition `raw`.
-- [ ] **Rattraper ou signaler un mois manqué** (P4). `catchup=False` dans les deux DAGs : une
-      machine éteinte le 10 saute le mois, définitivement et sans bruit.
-- [ ] **Sérialiser les conversions lourdes par un pool dédié** (P7). Vérifié : `raw_to_bronze`
-      n'a aucun pool. Le conteneur est plafonné à 3 Go et autorise 4 tâches, alors que la
-      conversion ClinVar a mesuré un pic à 2 Go — seul l'ordre du graphe évite le chevauchement.
-- [ ] **Définir une rétention Delta (`VACUUM`) et une règle de cycle de vie MinIO** (P11, P9).
-      Aucune des deux n'existe.
-- [ ] **Compléter la procédure de reprise** (P17). *Partiellement fait* :
-      `reference/guide_airflow.md` couvre la lecture d'un échec et la relance d'une tâche, et le
-      README décrit la marche à suivre après un changement de schéma Gold. Restent à écrire :
-      le rattrapage d'un mois manquant et la restauration après perte du lac.
-- [ ] **Vérifier le schéma des sources à l'entrée** (P13), pour qu'une colonne ClinVar renommée
-      produise un message explicite plutôt qu'une erreur Polars.
+## 3. Qualité et CI
 
----
+- [ ] **Image Airflow : 19 failles critiques corrigeables** (paquets Debian de l'image de base) : épingler une
+      image de base récente par empreinte (B1/B2 de l'audit DevOps), reconstruire, recette, puis passer
+      `airflow` en `blocking: true` dans le job `images` de la CI. Détail : `reference/scan_images.md`.
+- [ ] **Image rag-api : 4 failles hautes** dans les paquets Debian de `python:3.12-slim` : nouvelle empreinte.
+- [ ] **`transformers` 4.57.6 de l'image d'export** (`docker/embeddings/requirements-export.txt`) : 6 avis
+      (PYSEC-2025-217, PYSEC-2026-2288 à 2290, 3929, 4174), acceptés dans la CI car aucun chemin n'est utilisé
+      (modèles épinglés par SHA, pas de `Trainer`, torch 2.14.1). Passer en ≥ 5.10 change sans doute l'export
+      ONNX, donc l'empreinte du modèle et tout l'index : à décider par mesure (canari), pas en passant.
 
-## 4. Sécurité — reste de l'audit
+## 4. RAG — terminer les mesures
 
-Références : `reference/audit_securite.md`. Les points marqués « production » ne deviennent
-critiques que le jour d'un déploiement hors de la machine de développement.
+Les mesures passent par Groq (candidats) et Gemini (juge) : décision du 20/10, code reporté sur cette
+branche le 20/11. OpenRouter est retiré le 20/11 (`reference/fournisseurs_llm.md`). Avant E2a : clés Groq
+et Gemini régénérées ; dossiers `e2a-groq` et `e3a-groq` créés sur l'hôte le 20/11.
 
-- [ ] **Activer TLS sur MinIO** et basculer l'endpoint en `https://` (T1) — *production*.
-      Vérifié : l'endpoint est toujours en `http://`.
-- [ ] **Reverse proxy TLS avec authentification devant Airflow** (D2) — *production*.
-- [ ] **Activer le versioning des buckets** (M3). Protection la moins coûteuse contre une
-      suppression accidentelle, qui est le scénario le plus probable. Absent du script
-      d'amorçage.
-- [ ] **Vérifier la somme de contrôle MD5 publiée par ClinVar** après téléchargement (C2).
-- [ ] **Valider les composants de chemin** (`source`, `panel`, date) avant de construire les
-      clés d'objet (I1).
-- [x] **Durcissement d'exécution des conteneurs** (D4) — *fait, partiellement.*
-      `no-new-privileges` est appliqué à tous les services. `cap_drop: [ALL]` a été essayé puis
-      retiré : les points d'entrée d'Airflow, PostgreSQL et `mc` ont besoin de `CHOWN`/`FOWNER`
-      pour préparer leurs fichiers. La raison est consignée dans `docker-compose.yml`.
-- [ ] **Passer les secrets par fichiers montés** plutôt que par variables d'environnement (D5).
-- [ ] **Ajouter une intégration continue** : tests, scan de vulnérabilités des dépendances, scan
-      des images (G1). Aucun dossier `.github` à ce jour.
+- [ ] **Lancer E3a** avec le juge Gemini. Fixe `llm.generation_profile`, encore provisoire. Aucune sortie
+      `e3a-groq/` à ce jour.
+- [ ] **Annoter les 40 réponses** (environ 1 h 30, `annoter`) sans ouvrir `echantillon.json`.
+- [ ] **Refaire la recette E2b avec le modèle retenu**, avec une **nouvelle série de contrôle P4**
+      (l'actuelle est compromise). Dernière recette : échec P2 19/20 et P3 9/10.
+- [ ] **Décider du nettoyage des listes de phénotypes** (« Autosomal dominant inheritance »,
+      « Middle age onset » occupent des places sur dix) d'après la première mesure E3a.
+- [ ] **E3b — niveau 7a** : cocher `reference/grille_justesse_e3b.md` (onze fiches, aucune cochée au 18/11,
+      ~2 h 30), puis reporter le taux dans `reference/evaluation.md` § 11 et `reference/rapport_e3b.md`.
+- [ ] **E3c — audit général et politique de garantie** : spec, plan, implémentation.
+- [ ] **Fusion des branches** vers `main`, avec accord. `reference/recette_e2b.md` est sur `main`
+      (04d5973) mais pas sur `qualite/clean-code` : la fusion le ramènera.
 
-### Corrigé depuis la rédaction de l'audit
+## 5. Application web (`apps/`)
 
-- [x] **Mot de passe admin d'Airflow stable et pris dans le `.env`** (D9). Il était régénéré à
-      chaque démarrage et illisible depuis l'hôte ; il vient désormais de
-      `AIRFLOW_ADMIN_PASSWORD`, et le fichier de comptes a migré dans le volume des logs.
-- [x] **`MINIO_ROOT_USER` rendu obligatoire** au démarrage plutôt que silencieusement vide.
+Livrés : comptes (inscription, vérification, connexion, administration, suppression) et assistant
+(relais RAG, quotas, historique).
 
----
+- [ ] **Analytique** : DuckDB sur `gold/analytique` avec un compte MinIO en lecture seule, `/api/panels` et
+      `/api/analytics/*`, puis retirer `VITE_PANELS_FIXTURE` (encore utilisé par `src/shared/api/backend.ts`).
+- [ ] Ensuite : administration complète, préférences, SSO Entra ID, filtre par panel (après évolution du
+      RAG), traductions anglaises.
+- [ ] **Design des e-mails** (alerte d'échec, rappels J-2 et jour J), une fois le design de l'application
+      validé : tout est dans `dags/common/emails.py`.
 
-## 5. Suite du projet
+## 6. Sécurité (critique dès la mise sur le VPS)
 
-- [x] **Sous-projet RAG — E1, indexation** : `gold/rag/documents` → pgvector, incrémental et
-      reprenable, tâche `index_rag_documents` en fin de DAG de panel. Modèle choisi par mesure :
-      NeuML PubMedBERT (`reference/choix_embedding.md`). Exploitation : `RAG/README.md`.
-- [x] **Sous-projet RAG — E2, question-réponse** : *implémenté* — E2a (recherche hybride, branche
-      `rag/e2a-recherche`, mesure officielle en attente de crédits) et E2b (génération vérifiée, API
-      Litestar, passerelle, proxy, durcissement ; branche `rag/e2b-generation`, recette en cours).
-      Objectif d'origine : recherche hybride (filtres gène et
-      signification, correspondance exacte `rs`/HGVS, similarité), prompts, appel au LLM, API Litestar. La mesure de E1 confirme que la similarité seule ne distingue pas
-      un variant pathogène d'un bénin (précision 0,305 sur la famille C).
-- [ ] **Sous-projet RAG — E3, évaluation et audit** : RAGAS, puis audit du RAG et application de
-      la même politique au pipeline. Décision à trancher **après** une première mesure RAGAS :
-      les listes de phénotypes contiennent des termes HPO qui n'en sont pas vraiment
-      (« Autosomal dominant inheritance », « Middle age onset ») et occupent des places dans une
-      liste plafonnée à dix.
-- [x] **Sauvegarde de `rag-postgres-data`** dans `scripts/sauvegarde.sh` (14/10/2026) : dump
-      relu à chaque sauvegarde, restauration vérifiée (97 211 documents en 78 s au lieu de ~4 h).
-- [ ] **Application web** : interface et API, lisant le RAG et `gold/analytique` via DuckDB.
+Références : `reference/audit_securite.md`.
 
----
+- [ ] **TLS sur MinIO**, endpoint en `https://` (T1).
+- [ ] **Accès à Airflow** par tunnel seulement, ou proxy TLS avec authentification (D2) ; gestionnaire
+      d'authentification de production (S7 de l'audit DevOps).
+- [ ] **Secrets par fichiers montés** plutôt que par variables d'environnement (D5).
 
-## 6. RAG E1 — durcissements différés (revue finale du 04/10/2026)
+## 7. RAG — durcissements différés
 
-Écarts relevés par la revue finale de la branche `rag/e1-indexation` et volontairement laissés
-pour plus tard : aucun ne fausse l'index produit aujourd'hui, sur une machine de
-développement où seul Airflow joint la base vectorielle.
+- [ ] **Verrou de l'image d'export hors x86_64**, si l'export doit tourner ailleurs.
+- [ ] **Sortir les tests d'intégration de la base de production** (panel `test_integration` dans
+      `rag-postgres`). La recherche filtre déjà sur les panels réels.
+- [ ] **Automatiser l'aller-retour indexation + rejeu** (spec E1 §7.3), prouvé à la main le 04/10.
+- [ ] **Journaliser la déconnexion du client** avant la réponse (seuls `late_error` et `late_result`
+      le sont).
 
-### Sécurité — avant que `rag_reader` serve l'API (E2)
+## Fait depuis la vérification du 16/10
 
-- [x] **Retirer le droit de tables temporaires** : `REVOKE TEMPORARY ON DATABASE rag FROM PUBLIC`.
-      Reporté : aucun client autre qu'Airflow ne se connecte avant E2. Fait en E2b
-      (`REVOKE TEMPORARY, CREATE ON DATABASE rag FROM PUBLIC`, vérifié par
-      `RAG/tests/test_hardening_integration.py`).
-- [x] **Faire converger les attributs des rôles** à chaque amorçage :
-      `ALTER ROLE … NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS`, et
-      `REVOKE ALL … FROM rag_indexer, rag_reader` avant les `GRANT`. Reporté : les rôles sont
-      créés par le script et personne d'autre ne les modifie ; à faire avant d'ouvrir
-      `rag_reader` à l'API. Fait en E2b (`NOREPLICATION LOGIN` en plus).
-- [x] **Passer les mots de passe à psql par `\getenv`** plutôt que par `-v` : ils apparaissent
-      brièvement dans la liste des processus et, si un `CREATE`/`ALTER ROLE` échoue, dans le
-      journal du serveur. Reporté : conteneur éphémère sur une machine mono-utilisateur ; à
-      faire avec la convergence des rôles ci-dessus. Fait en E2b : `psql -q -f`, variable
-      absente → erreur SQL et code de sortie 3.
-- [x] **Réserver les secrets `RAG_*` et `rag-network` au scheduler**, seul à exécuter la tâche
-      d'indexation ; ils sont aujourd'hui sur tous les services Airflow, apiserver compris.
-      Reporté : demande de sortir ces clés de l'ancre `x-airflow-common` ; à faire avant
-      d'exposer l'apiserver hors de la machine. Fait en E2b (ancre `x-rag-indexer-env`).
-- [x] **Isoler `rag-model-export`** sur un réseau d'export dédié, avec un plafond mémoire : il
-      est aujourd'hui sur `genomique-network`, qui atteint `postgres` et `minio`. Reporté :
-      outil lancé à la main, rarement ; à faire avant E2. Fait en E2b (réseau `rag-export`,
-      4 Gio).
-- [x] **Monter `./data/models` en lecture seule dans les services Airflow** : ils y ont
-      aujourd'hui l'écriture (via `./data`), donc une tâche compromise pourrait empoisonner le
-      modèle servi. Reporté : demande de redécouper le montage de `./data` ; à faire avant E2.
-      Fait en E2b (montage `:ro` superposé à `./data`).
+- **Mesure E2a** (20/11/2026) : `groq-gpt-oss-20b` retenu comme modèle d'analyse
+  (`reference/mesure_recherche_e2a.md`).
+- Bascule atomique de l'index RAG déployée (19/11) : sauvegarde, migration (2,4 s), R3 89/89 questions
+  identiques, R4 p95 +2,3 % après correction d'une régression de +126 % (vue non parallélisée), 31 tests
+  d'intégration verts sur la pile, restauration conforme. Détail : `reference/bascule_index_rag.md`.
+- pyright bloquant en CI sur le RAG aussi (19/11) : 78 erreurs → 0, sans changement de comportement.
+- `explode` de Polars avec `empty_as_null=True` explicite (19/11) : comportement actuel figé avant Polars 2.0,
+  qui changera la valeur par défaut.
 
-- [x] **Proxy sortant filtrant (squid/tinyproxy, `openrouter.ai:443` seulement) sur
-      `rag-egress`**, `rag-search` sur réseau interne + `HTTPS_PROXY` — avant E2b.
-      Fait en E2b (rag-proxy, docker/rag-api/requirements.lock) : Squid, seul service sur
-      `rag-egress`, n'autorise que `CONNECT` vers `openrouter.ai:443` et `api.groq.com:443` ;
-      `rag-api` / `rag-search` sont sur le réseau interne `rag-proxy-net`.
-- [x] **Verrouiller par empreinte les dépendances de l'image `rag-search`**, comme l'image
-      d'export : versions épinglées aujourd'hui, sans empreintes. À faire avant que le service
-      devienne l'API (E2b). Fait en E2b (rag-proxy, docker/rag-api/requirements.lock) : image
-      commune `docker/rag-api/Dockerfile`, `pip install --require-hashes`.
-
-### Robustesse — avant la mise en service régulière
-
-- [ ] **`connect_timeout` et `statement_timeout`** sur la connexion PostgreSQL. Reporté : seul
-      le délai de 6 h de la tâche borne aujourd'hui une base qui ne répond plus.
-- [ ] **Fermer la connexion si `register_vector` échoue** dans `__enter__`. Reporté : fuite
-      d'une connexion par échec, sans effet sur l'index.
-- [ ] **Ne pas masquer l'erreur d'origine dans `finally: unlock`** quand la connexion tombe.
-      Reporté : le diagnostic est plus difficile, l'issue (échec puis relance) reste juste.
-- [ ] **Importer le RAG dans le corps de la tâche Airflow** plutôt qu'au niveau du module : une
-      dépendance RAG manquante casse aujourd'hui l'analyse de tous les DAGs. Reporté : les
-      dépendances sont dans l'image ; à faire au prochain changement du DAG de panel.
-
-### Exploitation
-
-- [ ] **Supprimer la fenêtre sans modèle de `export_model.py --force`** (`rmtree` puis
-      `rename`). Reporté : réexport rare ; d'ici là, arrêter `rag-embeddings` avant un `--force`.
-- [ ] **Verrou de l'image d'export pour une autre architecture que x86_64.** Reporté : la
-      machine de développement est x86_64 ; à faire si l'export doit tourner ailleurs.
-- [ ] **Séparer les tests d'intégration de la base de production** : ils écrivent dans
-      `rag-postgres` sous le panel `test_integration`. Reporté : panel isolé et nettoyé par les
-      tests ; **E2 doit filtrer `panel IN ('brca','sickle')`**.
-- [ ] **Automatiser l'aller-retour complet indexation + rejeu** prévu par la spec §7.3.
-      Reporté : prouvé en conditions réelles le 04/10/2026 (RAG/README.md §6), non
-      automatisé ; à faire avec E3.
-- [ ] **Corriger l'avertissement de dépréciation Polars `is_in`** dans
-      `RAG/experiments/comparaison_embeddings.py`. Reporté : script de mesure déjà exécuté,
-      sans effet sur l'indexation ; à faire avant de le relancer.
-
----
-
-## 7. E2b — reste à faire (revues de la branche `rag/e2b-generation`)
-
-Écarts de sécurité relevés en revue et volontairement différés (aucun n'est exploitable depuis
-l'extérieur de la machine de développement) :
-
-- [x] **`SET log_min_error_statement = panic`** en tête de `RAG/sql/001_schema.sql` : si un
-      `ALTER ROLE … PASSWORD` échoue, l'instruction (donc le mot de passe) peut apparaître dans le
-      journal du serveur. Fait (vague finale E2b ; journaux vérifiés sans mot de passe).
-- [x] **`BEGIN` / `COMMIT` autour des `REVOKE ALL` / `GRANT`** : un arrêt entre les deux laisse
-      brièvement les rôles sans aucun droit (ou, dans l'ordre inverse, avec trop). Fait.
-- [x] **`REVOKE CONNECT, TEMPORARY ON DATABASE postgres, template1 FROM PUBLIC`** : les bases
-      système restent ouvertes à tout rôle. Fait, vérifié par `RAG/tests/test_hardening_integration.py`.
-- [x] **Garder synchronisé le sous-réseau du proxy** (`172.31.250.0/24`) entre
-      `docker/rag-proxy/squid.conf` et le réseau `rag-proxy-net` de `docker-compose.yml`. Fait : test
-      de logique `RAG/tests/test_compose_security.py`.
-- [x] Droits d'écriture de l'indexeur exercés après durcissement (test d'intégration, transaction
-      annulée) et « seul le scheduler voit les secrets `RAG_*` » automatisé (test de logique sur
-      `docker-compose.yml`). Fait.
-- [x] Relance bornée 502/503 (et 429 pour OpenRouter) côté clients LLM, fermeture des sessions HTTP,
-      `text/plain` refusé sur `/v1/questions` (415), résultat tardif journalisé (`late_result`). Fait.
-- [ ] Journaliser l'issue d'un fil quand le **client se déconnecte** avant la réponse (seul le délai
-      dépassé est journalisé : `late_error`, `late_result`).
+- Monitoring au run du 10/11 : les métriques de tâches existent (40 séries `airflow_task_duration`).
+  Pic du scheduler sur 15 jours : 1,96 Go sur 3 Go (65 %), sous le seuil d'alerte de 90 % : pas de
+  recalibrage nécessaire.
+- D-E3b-4 appliqué au Gold RAG par le run du 10/11 (20 824 documents BRCA re-vectorisés pour ce seul motif).
+- Pipeline : reclassifications, historique RAG, P19 et typage Silver (14/11), maladies désalignées
+  comptées (17/11, `29bc7dd`).
+- `ruff` bloquant depuis le 26/10.
+- Niveau 1 de l'audit DevOps (18/11) : Airflow ne lit plus `.env`, secrets des tâches au seul scheduler,
+  sauvegarde en lecture seule avec les modèles, restauration vérifiée.
+- Scan Trivy des images en CI (18/11) : bloquant pour `rag-api` (`certifi` corrigé), informatif pour
+  Airflow et MinIO (`reference/scan_images.md`).
+- pyright bloquant en CI sur le pipeline (18/11) : 112 erreurs → 0, sans changement de comportement hormis
+  deux échecs devenus explicites (expéditeur SMTP absent, XML VCV sans `VariationID`).
+- Tableau Grafana « exécution » (18/11) : ses quatre panneaux de tâches lisaient des compteurs StatsD
+  nés à 1, que `increase()` ignore (0, `NaN`, `+Inf`), et remis à zéro à chaque redémarrage de
+  `statsd-exporter`. Ils lisent désormais le dernier run de chaque DAG dans la base d'Airflow
+  (`genomics_last_run_*`, `monitoring-exporter`).

@@ -7,7 +7,11 @@ import responses
 from RAG.src.llm.groq import GROQ_BASE_URL, GroqClient, build_payload, parse_duration, rate_limit_wait
 from RAG.src.utils.config import LlmProfile
 from RAG.src.utils.errors import (
-    LlmPermanentError, LlmQuotaExhaustedError, LlmTruncatedError, LlmUnavailableError, RagConfigurationError,
+    LlmPermanentError,
+    LlmQuotaExhaustedError,
+    LlmTruncatedError,
+    LlmUnavailableError,
+    RagConfigurationError,
 )
 
 TRIAL = LlmProfile("essai-groq-gpt-oss-120b", "openai/gpt-oss-120b", "groq", "Groq", None, backend="groq")
@@ -44,7 +48,7 @@ def _chat_ok(content='{"a": 1}', finish_reason="stop"):
     })
 
 
-def test_payload_uses_reasoning_effort_and_never_the_openrouter_only_parameters():
+def test_payload_uses_reasoning_effort_and_a_strict_schema():
     payload = build_payload(TRIAL, system="sys", user="usr", schema_name="s", schema=SCHEMA, max_tokens=2000)
 
     assert payload == {
@@ -57,9 +61,8 @@ def test_payload_uses_reasoning_effort_and_never_the_openrouter_only_parameters(
 
 
 @pytest.mark.parametrize("profile", [
-    LlmProfile("x", "openai/gpt-oss-120b", "deepinfra/bf16", "DeepInfra", "bf16", backend="openrouter"),
     LlmProfile("x", "openai/gpt-oss-120b", "groq", "DeepInfra", None, backend="groq"),
-    LlmProfile("x", "openai/gpt-oss-120b", "groq", "Groq", None, backend="openrouter"),
+    LlmProfile("x", "openai/gpt-oss-120b", "groq", "Groq", None, backend="gemini"),
     LlmProfile("x", "openai/gpt-oss-120b", "groq", "Groq", "bf16", backend="groq"),
 ])
 def test_a_profile_that_groq_cannot_honour_is_refused_before_any_call(profile):
@@ -79,6 +82,7 @@ def test_successful_call_is_served_by_groq_at_no_cost():
     request = responses.calls[0].request
     assert request.headers["Authorization"] == "Bearer gsk_secret"
     assert request.url == CHAT and len(responses.calls) == 1
+    assert isinstance(request.body, (bytes, str))
     assert json.loads(request.body)["reasoning_effort"] == "low"
 
 
@@ -282,7 +286,7 @@ def test_connection_error_is_not_retried():
 def test_close_closes_the_session():
     closed = []
 
-    class Session:
+    class Session(requests.Session):
         def close(self):
             closed.append(1)
 

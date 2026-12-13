@@ -3,7 +3,13 @@ import pytest
 
 from ingestion.config import BREAST_CANCER_GENES, SICKLE_CELL_GENES
 from transformations.bronze_to_silver import _write_clinvar_variant, _write_silver_snapshot
-from transformations.quality_check_silver import SilverQualityError, quality_check_silver
+from transformations.quality_check_silver import (
+    SilverQualityError,
+    find_disease_alignment_error,
+    find_retirement_error,
+    find_silver_errors,
+    quality_check_silver,
+)
 
 ALL_TABLES = [
     "clinvar_variant", "clinvar_variant_gene", "clinvar_variant_disease", "ncbi_gene",
@@ -175,33 +181,72 @@ def _seed_variants_and_snapshot(lake, courants, dans_instantane, panel="brca"):
     )
 
 
-def test_quality_check_silver_accepts_a_handful_of_retired_variants(tmp_path):
-    """Quelques variants retirés par ClinVar d'un mois sur l'autre sont normaux :
-    le contrôle ne doit pas bloquer un run légitime."""
+def test_quality_check_silver_rejects_a_current_variant_absent_from_the_month(tmp_path):
+    """La fusion SCD2 ferme les variants absents du mois (P19) : un variant encore courant
+    hors de l'instantané signale une fusion qui n'a pas eu lieu."""
     lake = f"file://{tmp_path}/lake"
-    _seed_variants_and_snapshot(lake, courants=100, dans_instantane=98)
+    _seed_variants_and_snapshot(lake, courants=100, dans_instantane=99)
 
-    quality_check_silver("2026-09-01", "brca", lake_uri=lake)  # ne lève pas
-
-
-def test_quality_check_silver_rejects_a_truncated_clinvar_archive(tmp_path):
-    """Angle mort documenté : le MERGE SCD2 ne clôture jamais un variant absent du
-    nouveau lot, donc `clinvar_variant` ne rétrécit pas tandis que les instantanés
-    rétrécissent. Sans ce contrôle, une archive tronquée laisserait tous les autres
-    contrôles verts pendant que le Silver diverge de sa source."""
-    lake = f"file://{tmp_path}/lake"
-    _seed_variants_and_snapshot(lake, courants=100, dans_instantane=40)
-
-    with pytest.raises(SilverQualityError, match="clinvar_variant"):
+    with pytest.raises(SilverQualityError, match="1 variant\\(s\\) courant\\(s\\) absent\\(s\\)"):
         quality_check_silver("2026-09-01", "brca", lake_uri=lake)
 
 
-def test_quality_check_silver_names_the_proportion_of_retired_variants(tmp_path):
-    lake = f"file://{tmp_path}/lake"
-    _seed_variants_and_snapshot(lake, courants=100, dans_instantane=40)
+def _candidate(current: int, in_snapshot: int, gene: str = "HBB") -> dict[str, pl.DataFrame | None]:
+    """Tables du panel sickle telles qu'elles seraient publiées : `current` variants courants,
+    un instantané du mois qui n'en couvre que `in_snapshot`."""
+    snapshot_ids = [str(i) for i in range(in_snapshot)]
+    one_row = pl.DataFrame({"panel": ["sickle"]})
+    tables: dict[str, pl.DataFrame | None] = {table: one_row for table in ALL_TABLES}
+    tables["clinvar_variant"] = pl.DataFrame({
+        "alleleid": [str(i) for i in range(current)], "is_current": [True] * current,
+    })
+    tables["clinvar_variant_gene"] = pl.DataFrame({
+        "alleleid": snapshot_ids, "gene_symbol": [gene] * in_snapshot,
+    })
+    tables["clinvar_variant_disease"] = pl.DataFrame({"alleleid": snapshot_ids})
+    return tables
 
-    with pytest.raises(SilverQualityError) as raised:
-        quality_check_silver("2026-09-01", "brca", lake_uri=lake)
 
-    message = str(raised.value)
-    assert "60" in message and "%" in message
+def test_find_silver_errors_accepts_consistent_tables():
+    assert find_silver_errors(_candidate(100, 100), "sickle") == []
+
+
+def test_find_silver_errors_names_current_variants_absent_from_the_snapshot():
+    [error] = find_silver_errors(_candidate(100, 98), "sickle")
+    assert "2 variant(s) courant(s) absent(s)" in error
+
+
+@pytest.mark.parametrize("previous_current", [0, 100])
+def test_find_retirement_error_accepts_up_to_the_threshold(previous_current):
+    """Premier mois (rien de courant avant) ou 5 % de retraits : un mois ordinaire."""
+    assert find_retirement_error(previous_current, previous_current // 20) is None
+
+
+def test_find_retirement_error_names_the_proportion_of_a_truncated_archive():
+    error = find_retirement_error(100, 60)
+    assert error is not None
+    assert "60 variant(s) courant(s) sur 100" in error and "60%" in error
+
+
+@pytest.mark.parametrize(("panel_variants", "misaligned"), [(0, 0), (100, 0), (100, 1)])
+def test_find_disease_alignment_error_accepts_up_to_the_threshold(panel_variants, misaligned):
+    """Aucun variant, aucun désalignement, ou 1 % : anomalies isolées de ClinVar, journalisées seulement."""
+    assert find_disease_alignment_error(panel_variants, misaligned) is None
+
+
+def test_find_disease_alignment_error_names_the_proportion_beyond_the_threshold():
+    error = find_disease_alignment_error(100, 2)
+    assert error is not None
+    assert "2 variant(s) sur 100" in error and "2%" in error
+
+
+def test_find_silver_errors_reports_an_absent_table():
+    tables = _candidate(10, 10)
+    tables["medgen_mim"] = None
+    assert find_silver_errors(tables, "sickle") == ["medgen_mim : table absente"]
+
+
+def test_find_silver_errors_reports_a_gene_outside_the_panel():
+    [error] = find_silver_errors(_candidate(10, 10, gene="BRCA1"), "sickle")
+    assert "gènes hors panel 'sickle'" in error
+

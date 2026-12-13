@@ -31,8 +31,8 @@ def test_trace_is_only_exposed_on_request():
 
 
 def test_history_is_exposed_next_to_the_answer():
-    history = ("Historique ClinVar (clinvar:32716) : classé « signification incertaine » jusqu'au 2015-01, "
-               "avant la classification actuelle.",)
+    history = (("Historique ClinVar (clinvar:32716) : classé « signification incertaine » jusqu'au 2015-01, "
+               "avant la classification actuelle."),)
     out = answer_question("q ?", search=lambda q: result(),
                           generate=lambda q, r: Answer("answered", "ok", (), "a", None, None, "Groq", "m", 0.0, 1.0,
                                                        True, history=history),
@@ -42,7 +42,7 @@ def test_history_is_exposed_next_to_the_answer():
 
 class _FakeSearcher:
     opened, closed, sessions_closed = 0, 0, 0
-    fail_enter_on = None
+    fail_enter_on: int | None = None
     fail_exit = False
 
     def __init__(self, **kwargs):
@@ -85,7 +85,7 @@ class _FakeClient:
 
 
 def _wire(monkeypatch, fail_on_client=None):
-    import RAG.src.generation.pipeline as pipeline
+    from RAG.src.generation import pipeline
     from RAG.src.utils.config import GenerationConfig
     from RAG.tests.test_generation_answer import PROFILE
 
@@ -119,9 +119,8 @@ def test_a_failed_opening_closes_what_was_already_opened(monkeypatch):
     import pytest
 
     pipeline = _wire(monkeypatch, fail_on_client=2)
-    with pytest.raises(RuntimeError):
-        with pipeline.QuestionPipeline(3):
-            pass
+    with pytest.raises(RuntimeError), pipeline.QuestionPipeline(3):
+        pass
     assert (_FakeSearcher.opened, _FakeSearcher.closed, _FakeClient.closed) == (2, 2, 1)
 
 
@@ -130,9 +129,8 @@ def test_a_failed_database_opening_closes_the_http_sessions(monkeypatch):
 
     pipeline = _wire(monkeypatch)
     _FakeSearcher.fail_enter_on = 2
-    with pytest.raises(ConnectionError):
-        with pipeline.QuestionPipeline(2):
-            pass
+    with pytest.raises(ConnectionError), pipeline.QuestionPipeline(2):
+        pass
     # Emplacement 1 fermé par __exit__ ; le Searcher 2, jamais entré, ferme ses sessions HTTP.
     assert (_FakeSearcher.closed, _FakeSearcher.sessions_closed, _FakeClient.closed) == (1, 1, 1)
 
@@ -142,9 +140,8 @@ def test_a_cleanup_error_does_not_mask_the_opening_error(monkeypatch):
 
     pipeline = _wire(monkeypatch, fail_on_client=2)
     _FakeSearcher.fail_exit = True
-    with pytest.raises(RuntimeError, match="clé absente"):
-        with pipeline.QuestionPipeline(2):
-            pass
+    with pytest.raises(RuntimeError, match="clé absente"), pipeline.QuestionPipeline(2):
+        pass
 
 
 def test_the_analysis_cache_allows_a_single_slot(monkeypatch, tmp_path):
@@ -162,6 +159,7 @@ def test_a_slot_cannot_be_released_twice(monkeypatch):
     pipeline = _wire(monkeypatch)
     with pipeline.QuestionPipeline(2) as qp:
         slot = qp.acquire()
+        assert slot is not None
         qp.release(slot)
         with pytest.raises(RuntimeError):
             qp.release(slot)
@@ -172,8 +170,42 @@ def test_ask_uses_the_slot_generator_and_the_configured_max_tokens(monkeypatch):
     pipeline = _wire(monkeypatch)
     with pipeline.QuestionPipeline(2) as qp:
         mine, other = qp.acquire(), qp.acquire()
+        assert mine is not None and other is not None
         out = qp.ask(mine, "Que sait-on de rs80357906 ?")
 
     assert out.answer.status == "answered"
+    assert isinstance(mine.searcher, _FakeSearcher) and isinstance(other.searcher, _FakeSearcher)
+    assert isinstance(mine.generator, _FakeClient) and isinstance(other.generator, _FakeClient)
     assert mine.searcher.questions == ["Que sait-on de rs80357906 ?"] and other.searcher.questions == []
     assert [c["max_tokens"] for c in mine.generator.calls] == [3000] and other.generator.calls == []
+
+
+class _ReadyConn:
+    def __init__(self, indexed):
+        self.indexed = indexed
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc_info):
+        pass
+
+    def execute(self, sql, params=None):
+        indexed = self.indexed
+
+        class _Cursor:
+            def fetchone(self):
+                return (indexed,)
+        return _Cursor()
+
+
+def test_ready_reports_whether_the_index_holds_documents(monkeypatch):
+    from types import SimpleNamespace
+
+    pipeline = _wire(monkeypatch)
+    monkeypatch.setattr(pipeline, "load_service_settings",
+                        lambda env: SimpleNamespace(pg_conninfo="postgresql://x", embeddings_url="http://e"))
+    monkeypatch.setattr(pipeline.requests, "get", lambda *a, **k: SimpleNamespace(status_code=200))
+    for indexed in (False, True):
+        monkeypatch.setattr(pipeline.psycopg, "connect", lambda *a, _i=indexed, **k: _ReadyConn(_i))
+        assert pipeline.QuestionPipeline(1).ready() == {"database": True, "embeddings": True, "index": indexed}

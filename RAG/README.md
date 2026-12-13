@@ -24,8 +24,11 @@ gold/rag/documents (MinIO, Delta)
         ▼
 RAG/src/ingestion/indexer.py ── canari ──► rag-embeddings (TEI, /embed, /tokenize)
         │
-        ▼  une transaction par lot de 32
+        ▼  génération suivante construite à côté (une transaction par lot de 32), puis publiée d'un bloc
 rag-postgres : table rag_documents (vector(768), index HNSW cosinus)
+        │  vue rag_documents_live : la génération publiée de chaque panel, seule lue par l'API
+        ▼
+rag-search / rag-api (rag_reader)
 ```
 
 | Service | Rôle | Exposition |
@@ -43,8 +46,8 @@ Comptes PostgreSQL :
 | Compte | Utilisé par | Droits |
 |---|---|---|
 | `rag_owner` | `rag-postgres-init` | superutilisateur d'amorçage créé par l'image PostgreSQL, propriétaire du schéma |
-| `rag_indexer` | Airflow | lecture et écriture de `rag_documents` uniquement |
-| `rag_reader` | API de E2 | lecture seule |
+| `rag_indexer` | Airflow | lecture et écriture de `rag_documents`, publication dans `rag_index_generation` |
+| `rag_reader` | API de E2 | lecture seule de la vue `rag_documents_live`, pas de la table |
 
 **Le Gold est la source de vérité.** La base vectorielle se reconstruit entièrement depuis
 lui : environ 9 minutes sur GPU, environ 4 heures sur CPU (§6).
@@ -120,12 +123,14 @@ from RAG.src.ingestion.indexer import run_index
 for panel in ('brca', 'sickle'): print(run_index(panel))"
 ```
 
-**Sur GPU**, pour une réindexation complète rapide : démarrer le service avec la variante GPU,
-indexer, puis revenir au CPU.
+**Sur GPU**, pour une réindexation complète rapide : remplacer le service CPU par le service
+`rag-embeddings-gpu` (profil `gpu`, même nom réseau), indexer, puis revenir au CPU.
 
 ```bash
-docker compose --env-file .env -f docker-compose.yml -f docker-compose.gpu.yml up -d rag-embeddings
+docker compose --env-file .env stop rag-embeddings
+docker compose --env-file .env --profile gpu up -d --no-deps rag-embeddings-gpu
 # … run_index …
+docker compose --env-file .env --profile gpu stop rag-embeddings-gpu
 docker compose --env-file .env up -d rag-embeddings
 ```
 
@@ -142,12 +147,45 @@ CPU.
 | Un document dépasse 512 tokens | échec définitif, avec la liste des `doc_id` |
 | Gold vide pour le panel | refus d'écrire, même forcé |
 | Plus de 5 % de l'index à supprimer | refus d'écrire (voir ci-dessous) |
-| Index différent du Gold après écriture | échec, avec le détail de l'écart |
+| Index différent du Gold après écriture | échec, avec le détail de l'écart ; rien n'est publié |
 | Service d'embedding injoignable | relances Airflow ; la reprise ne refait que le reste |
+
+Dans tous ces cas, l'API continue de servir la génération précédente, entière.
 
 **Retrait massif légitime.** Si un mois retire réellement plus de 5 % des variants d'un panel,
 vérifier d'abord le Gold, puis relancer à la main avec
 `run_index(panel, force_deletions=True)`.
+
+### Générations : bascule atomique et retour arrière
+
+Décision, règles fixées avant la mesure et résultats (dont la régression de latence trouvée et corrigée) :
+`reference/bascule_index_rag.md`. Déployée le 19/11/2026.
+
+Chaque ligne de `rag_documents` vaut de la génération `generation_from` à `generation_to` exclue
+(`NULL` : toujours valide). `rag_index_generation` donne la génération publiée de chaque panel, et
+l'API ne lit que la vue `rag_documents_live`. Une indexation construit la génération suivante à côté
+de celle servie : elle retire les documents supprimés ou modifiés (`generation_to`), insère les
+nouvelles versions, vérifie l'égalité au Gold, puis publie en une transaction. Avant cette bascule,
+l'API ne voit rien de la nouvelle génération, même après un échec.
+
+- **Reprise** : les lignes d'une tentative échouée restent dans la génération en cours ; la relance
+  ne refait que le reste.
+- **Rejeu sans écart** : aucune génération n'est créée ; l'e-mail de succès dit « index servi inchangé ».
+- **Purge** : à chaque publication, seules la génération servie et la précédente sont gardées.
+- **Changement de modèle** : l'ancien modèle reste servi jusqu'à la bascule ; la table contient les
+  deux jeux de vecteurs le temps de la réindexation.
+
+**Revenir à la génération précédente** (après une publication fautive, avant le run suivant), avec
+le compte propriétaire :
+
+```bash
+docker compose --env-file .env exec rag-postgres psql -U rag_owner -d rag -c \
+  "UPDATE rag_index_generation SET published = published - 1 WHERE panel = 'brca' AND published > 1"
+```
+
+L'API lit l'ancienne génération dès la requête suivante. Un seul pas en arrière est possible :
+les générations plus anciennes sont purgées. Le run suivant repart de là : il traite
+les lignes de la génération écartée comme une tentative inachevée et les aligne sur le Gold du mois.
 
 ## 5. Changer de modèle
 
@@ -156,7 +194,7 @@ vérifier d'abord le Gold, puis relancer à la main avec
    `RAG/config.yaml`.
 3. Redémarrer `rag-embeddings`, puis régénérer `RAG/canari.json`.
 4. Indexer. Tous les documents sont recalculés automatiquement, puisque l'empreinte a changé :
-   des vecteurs issus de deux modèles ne cohabitent jamais dans l'index.
+   des vecteurs issus de deux modèles ne cohabitent jamais dans la génération servie.
 
 ## 6. Mesures de référence (4 octobre 2026, i9-10885H, Quadro RTX 3000)
 
@@ -178,7 +216,8 @@ pytest tests_airflow -q   # structure des DAGs, dont la tâche index_rag_documen
 ```
 
 Tests d'intégration contre le vrai `rag-postgres` : schéma, droits de chaque compte, écriture
-tout-ou-rien, verrou. Ils se lancent depuis un conteneur du réseau interne, et seulement sur ce
+tout-ou-rien, verrou, générations (dont une indexation réelle interrompue : l'API lit l'index
+précédent jusqu'à la bascule). Ils se lancent depuis un conteneur du réseau interne, et seulement sur ce
 fichier : les autres tests du RAG demandent `responses`, une dépendance de développement
 absente de l'image Airflow. `-e RAG_READER_PASSWORD`, sans valeur, reprend la variable
 exportée dans le shell : le secret n'apparaît pas dans les arguments du processus de l'hôte.
@@ -224,10 +263,10 @@ Outil à la demande (profil `outils`), conservé à côté de l'API (`rag-api`, 
 (`docker/rag-api/`), mêmes réglages. Utilisateur non root, racine en lecture seule,
 `no-new-privileges`, `cap_drop: ALL`, compte PostgreSQL `rag_reader`. Réseaux : `rag-network` (base,
 embedding) et `rag-proxy-net` (interne) ; sa seule sortie Internet passe par le proxy filtrant
-`rag-proxy` (§9.7), variables `HTTPS_PROXY` / `NO_PROXY`. Seuls `data/experiments/e2a` et
-`data/experiments/e2a-essai` y sont montés en écriture : les créer sur l'hôte avant la première
-mesure (`mkdir -p data/experiments/e2a data/experiments/e2a-essai`), sinon Docker les crée au nom de
-root.
+`rag-proxy` (§9.7), variables `HTTPS_PROXY` / `NO_PROXY`. Seuls `data/experiments/e2a`,
+`e2a-essai`, `e2a-groq`, `e2b-recette` et `e3a-groq` y sont montés en écriture : les créer sur l'hôte
+avant la première mesure (`mkdir -p data/experiments/{e2a,e2a-essai,e2a-groq,e2b-recette,e3a-groq}`),
+sinon Docker les crée au nom de root.
 
 Au démarrage, la recherche vérifie que le service d'embedding sert le modèle de l'index (empreinte,
 canari) et que toutes les lignes de l'index portent cette empreinte.
@@ -236,12 +275,18 @@ canari) et que toutes les lignes de l'index portent cette empreinte.
 
 Dans le `.env` de la racine, facultatives pour le pipeline :
 
-- `OPENROUTER_API_KEY` : profils officiels (`llm.profiles` de `RAG/config.yaml`), chacun figé sur
-  un point d'accès OpenRouter sans basculement, en zéro rétention, sortie JSON stricte. Le
-  fournisseur servi (champ `provider` de la réponse) et le coût (`usage.cost`) sont contrôlés ; une
-  réponse d'un autre fournisseur est rejetée.
-- `GROQ_API_KEY` : profil d'essai gratuit (`llm.trial_profiles`), zéro rétention à activer dans
-  *Data Controls* de la console Groq. Il valide la chaîne ; il ne sert jamais au choix du modèle.
+- `GROQ_API_KEY` : depuis le 20/10/2026 (spec E2a §10), profils officiels (`llm.profiles` de `RAG/config.yaml`,
+  candidats de E2a et E3a) et profil d'essai (`llm.trial_profiles`), offre gratuite, zéro rétention
+  à activer dans *Data Controls* de la console Groq. Ni quantification ni fournisseur figés : Groq
+  sert lui-même ses modèles.
+- `GEMINI_API_KEY` : juge de E3a seulement (`RAG/experiments/evaluation_e3a.yaml`), offre gratuite
+  de l'API Gemini, appelée **depuis l'hôte**, jamais depuis un conteneur. Google réutilise les
+  requêtes et réponses de l'offre gratuite, et des personnes peuvent les relire
+  ([conditions](https://ai.google.dev/gemini-api/terms)) : seules des questions de test et des
+  fiches ClinVar publiques y partent. `config.yaml` refuse tout profil Gemini.
+
+OpenRouter est retiré depuis le 20/11/2026 (client, profils, clé et sortie du proxy) : budget nul,
+toutes les mesures passent par les offres gratuites (`reference/fournisseurs_llm.md`).
 
 ### 8.4 Essayer une question
 
@@ -265,7 +310,7 @@ venv/bin/python -m RAG.experiments.mesure_recherche verite-terrain
 
 # 2. Séries, dans rag-search (le cache évite de repayer une analyse déjà faite)
 R="docker compose --env-file .env --profile outils run --rm rag-search -m RAG.experiments.mesure_recherche"
-for p in claude-opus-5.5 mistral-medium gpt-oss-120b; do $R mesurer --profile $p --mode full; done
+for p in groq-gpt-oss-120b groq-qwen3.8-27b groq-gpt-oss-20b; do $R mesurer --profile $p --mode full; done
 venv/bin/python -m RAG.experiments.mesure_recherche evaluer        # désigne le profil retenu
 for m in similarity filters; do $R mesurer --profile <retenu> --mode $m; done
 $R mesurer --profile <retenu> --mode similarity --approx           # diagnostic de l'index HNSW
@@ -274,8 +319,13 @@ venv/bin/python -m RAG.experiments.mesure_recherche evaluer
 ```
 
 `evaluer` refuse de conclure si une série diverge (questions, prompt, configuration, corpus indexé,
-modèle d'embedding), si un candidat manque, ou si les questions à identifiants ne sont pas réussies
-à 100 %.
+modèle d'embedding, fournisseur), si un candidat manque, ou si les questions à identifiants ne sont
+pas réussies à 100 %.
+
+Campagne (spec E2a §10, 20/10/2026) : candidats Groq, séries dans `data/experiments/e2a-groq/` ;
+`e2a/` ne garde que la vérité terrain, commune aux campagnes. Le dossier suit le
+fournisseur des profils officiels (`backend`, consigné dans chaque manifeste). Les coûts valent tous
+0 $ : parmi les modèles indistinguables du meilleur, la **latence médiane d'analyse** départage.
 
 Répétition générale du 5 octobre 2026 (essai Groq, gpt-oss-120b, recherche exacte) :
 
@@ -288,8 +338,11 @@ Répétition générale du 5 octobre 2026 (essai Groq, gpt-oss-120b, recherche e
 
 Signification extraite juste dans 94 % des cas ; latence médiane : analyse 2,2 s, vectorisation
 0,14 s, base 0,17 s (maximum 1,1 s). Rappel de l'index HNSW (`ef_search` 40) par rapport à la
-recherche exacte : 0,515 — d'où la recherche toujours exacte. La mesure officielle (choix du modèle
-d'analyse) sera consignée dans `reference/mesure_recherche_e2a.md`.
+recherche exacte : 0,515 — d'où la recherche toujours exacte.
+
+**Mesure officielle du 20/11/2026** (`reference/mesure_recherche_e2a.md`) : les trois candidats sont
+indistinguables (score moyen 0,815 à 0,833, partie 2 à 20/20) ; le départage par la latence médiane
+d'analyse retient `groq-gpt-oss-20b` (1,6 s).
 
 ### 8.6 Tests d'intégration de la recherche
 
@@ -305,9 +358,10 @@ questions en clair.
 ## 9. Génération et API (E2b)
 
 Spec : `docs/superpowers/specs/2026-10-08-sous-projet-e2b-generation-api-design.md` (amendements au
-§10). L'API prend une question en français et renvoie une réponse **vérifiée** : le texte du LLM
+§10). L'API prend une question en français ou en anglais (depuis le 01/12/2026, §9.5) et renvoie une
+réponse **vérifiée**, dans la langue de la question : le texte du LLM
 n'est montré que s'il passe des contrôles faits par le code. Le modèle de génération est
-**provisoire** (§9.3) ; le choix officiel relève de la mesure E2a puis de RAGAS en E3.
+`groq-gpt-oss-120b`, choisi par la mesure E3a le 06/12/2026 (§9.3, §10).
 
 ### 9.1 Architecture
 
@@ -315,7 +369,7 @@ n'est montré que s'il passe des contrôles faits par le code. Le modèle de gé
 hôte (127.0.0.1:8090)
   └─ rag-gateway (nginx, sans secret) ── rag-gateway-net ──► rag-api (Litestar, uvicorn)
                                                                ├─ rag-network ─► rag-postgres (rag_reader), rag-embeddings
-                                                               └─ rag-proxy-net ─► rag-proxy (Squid) ─ rag-egress ─► OpenRouter / Groq
+                                                               └─ rag-proxy-net ─► rag-proxy (Squid) ─ rag-egress ─► Groq
 
 question ─► analyse (E2a) ─► recherche (E2a, 10 documents) ─► génération (LLM, JSON strict)
          ─► contrôles du code ─► réponse + sources + avertissement
@@ -325,7 +379,7 @@ question ─► analyse (E2a) ─► recherche (E2a, 10 documents) ─► géné
 |---|---|---|
 | `rag-gateway` | seul point d'entrée : relaie `GET /health`, `GET /ready`, `POST /v1/questions` | `127.0.0.1:8090` ; nginx non privilégié, racine en lecture seule, aucun secret |
 | `rag-api` | API Litestar : analyse, recherche, génération, contrôles | aucun port publié (réseaux internes seulement) ; compte `rag_reader` |
-| `rag-proxy` | Squid : seule sortie Internet du RAG | `CONNECT` vers `openrouter.ai:443` et `api.groq.com:443` seulement |
+| `rag-proxy` | Squid : seule sortie Internet du RAG | `CONNECT` vers `api.groq.com:443` seulement |
 | `rag-search`, `rag-api-test` | outils à la demande (profil `outils`) : mesures, tests | même image que `rag-api` |
 
 Pourquoi une passerelle : Docker ne publie aucun port pour un conteneur relié seulement à des
@@ -486,13 +540,14 @@ Un LLM injoignable ou hors quota, une sortie hors schéma ou une génération co
 jetons ne produisent pas de statut : l'API répond 503 (§9.5). La recette (§9.10) enregistre ce cas
 sous le nom `generation_unavailable`.
 
-### 9.3 Profils LLM provisoires
+### 9.3 Profils LLM
 
 `RAG/config.yaml`, section `llm` :
 
-- `analysis_profile` et `generation_profile` valent `essai-groq-gpt-oss-120b` (API Groq, offre
-  gratuite, zéro rétention à activer dans *Data Controls*). **Provisoires** : le profil d'analyse
-  sera désigné par la mesure officielle de E2a (crédits OpenRouter), celui de génération par RAGAS en E3.
+- `analysis_profile` vaut `groq-gpt-oss-20b`, choisi par la mesure officielle de E2a le 20/11/2026.
+  `generation_profile` vaut `groq-gpt-oss-120b`, choisi par la mesure officielle de E3a le 06/12/2026 sur la
+  fidélité humaine (`reference/resultats_e3a.md` §2.1). API Groq, offre gratuite, zéro rétention à activer
+  dans *Data Controls*.
 - Chaque réponse porte le modèle, le fournisseur et le coût réellement observés.
 - Le quota gratuit de Groq est quotidien : la recette (§9.10) est reprenable sur plusieurs jours.
 
@@ -520,15 +575,42 @@ La clé est lue dans l'environnement du shell, jamais tapée en clair dans la co
 ```bash
 set -a; . ./.env; set +a
 curl -s http://127.0.0.1:8090/health                                   # {"status":"ok"}, sans clé
-curl -s -H "X-API-Key: $RAG_API_KEY" http://127.0.0.1:8090/ready       # modèle d'embedding, base
+curl -s -H "X-API-Key: $RAG_API_KEY" http://127.0.0.1:8090/ready       # {"database", "embeddings", "index"} : base, embedding, index non vide
 curl -s -H "X-API-Key: $RAG_API_KEY" -H 'Content-Type: application/json' \
   -d '{"question": "Le variant rs80357906 sur BRCA1 est-il pathogène ?"}' \
   http://127.0.0.1:8090/v1/questions
 # "trace": true dans le corps ajoute la trace de recherche (§8.1)
+# "lang": "fr" | "en" : langue de l'interface, utilisée seulement si celle de la question ne se dégage pas
 ```
 
-La réponse contient `status`, `answer`, `sources`, `disclaimer`, `request_id`, et les durées par
-étape. Elle ne contient jamais de clé. Erreurs (corps fixe `{"error", "message", "request_id"}`) :
+La réponse contient `status`, `language`, `answer`, `sources`, `disclaimer`, `request_id`, et les
+durées par étape. Chaque source porte `clinvar_url` et, pour une fiche variant, `refseq_url` (page
+`nuccore` du transcrit RefSeq, version courante). Elle ne contient jamais de clé.
+
+**Langue (depuis le 01/12/2026, `reference/regle_mesure_bilingue.md`).** La langue de la réponse est
+celle de la question, détectée par le code d'après ses mots-outils (`RAG/src/generation/language.py`,
+sans LLM) ; à défaut, celle de l'interface (`lang`), puis le français. En anglais, le prompt
+`generation-v7` garde les termes ClinVar d'origine (Pathogenic, Likely benign…) et les contrôles
+appliquent des règles anglaises (négation, atténuation, passé, qualificatifs hors table). Le prompt
+français et les contrôles français sont inchangés : même empreinte qu'en `generation-v6`, et mêmes
+verdicts sur les 329 réponses françaises de E3a (comparaison ancien/nouveau module). Le prompt
+d'analyse reste `analysis-v1`, qui accepte déjà une question anglaise.
+
+**Mesure bilingue, après la ré-indexation du 10/12/2026** (`RAG/experiments/mesure_bilingue.py`, sorties
+dans `data/experiments/bilingue`). Jeu anglais : `questions_recherche_en.yaml`, mêmes id et même vérité
+terrain que le français (partie 1 : questions d'origine de E1 ; parties 2 et 3 : traduites le 02/12/2026).
+
+```bash
+# 1. Vérité terrain, sur l'hôte, avec les variables de la mesure E2a (§8.5, étape 1)
+venv/bin/python -m RAG.experiments.mesure_bilingue verite-terrain
+# 2. Recherche puis réponses, dans rag-search (Groq, offre gratuite ; repondre est reprenable)
+B="docker compose --env-file .env --profile outils run --rm rag-search -m RAG.experiments.mesure_bilingue"
+for L in fr en; do $B mesurer --langue $L && $B repondre --langue $L; done
+# 3. Règle F1, F2, E1, E2, E3 (reference/regle_mesure_bilingue.md)
+venv/bin/python -m RAG.experiments.mesure_bilingue evaluer
+```
+
+Erreurs de l'API (corps fixe `{"error", "message", "request_id"}`) :
 
 | Code | `error` | Cause |
 |---|---|---|
@@ -539,6 +621,7 @@ La réponse contient `status`, `answer`, `sources`, `disclaimer`, `request_id`, 
 | 422 | `invalid_question` | JSON illisible, champ inconnu, question vide ou de plus de 1 000 caractères |
 | 429 | `busy` | 4 questions déjà en cours ; **ou, par la passerelle, plus de 30 questions par minute** : la passerelle répond alors par une page HTML de nginx, pas du JSON |
 | 503 | `unavailable` / `timeout` | LLM, embedding ou base injoignable, quota épuisé (en-tête `Retry-After`), ou délai de 120 s dépassé |
+| 503 | `index_empty` | index encore vide (installation neuve) : l'API démarre quand même, pour que `compose up` lance Airflow ; elle répond dès la première indexation (§4), sans redémarrage. Un index construit par un autre modèle empêche toujours le démarrage |
 | 500 | `internal` | erreur interne, journalisée avec le seul nom de la classe d'exception |
 
 ### 9.6 Journaux
@@ -561,7 +644,7 @@ pourraient citer un extrait de la requête).
 ### 9.7 Architecture de sécurité
 
 - **Proxy sortant** (`docker/rag-proxy/squid.conf`) : seuls clients admis, ceux du sous-réseau de
-  `rag-proxy-net` ; seule méthode `CONNECT`, port 443, vers `openrouter.ai` et `api.groq.com`. L'option
+  `rag-proxy-net` ; seule méthode `CONNECT`, port 443, vers `api.groq.com` seulement. L'option
   `-n` compare au nom demandé seul (pas de résolution inverse), et toute destination en IP littérale
   est refusée. Aucun cache, aucune inspection du contenu. **Le sous-réseau fixe `172.31.250.0/24` est
   écrit dans `squid.conf` ET dans `docker-compose.yml` (réseau `rag-proxy-net`) : les deux doivent
@@ -580,7 +663,7 @@ pourraient citer un extrait de la requête).
   4. remplacer l'empreinte (et la version vérifiée dans le commentaire) dans `docker-compose.yml`,
      puis `docker compose --env-file .env up -d rag-proxy` ;
   5. relancer les tests d'intégration du proxy (§9.9, `test_hardening_integration.py`) : domaine hors
-     liste, autre port, HTTP clair et IP littérale toujours refusés, Groq et OpenRouter joignables.
+     liste (dont OpenRouter), autre port, HTTP clair et IP littérale toujours refusés, Groq joignable.
 - **Passerelle sans secret, mais sur un pont non interne** (`rag-api-ingress`, nécessaire à la
   publication du port) : elle voit donc la clé et les questions en transit, **et elle a une sortie
   Internet** (ce pont n'est pas interne ; nginx n'y ouvre aucune connexion de lui-même). Risque
@@ -654,7 +737,7 @@ docker compose --env-file .env --profile outils run --rm rag-search -m RAG.exper
 venv/bin/python -m RAG.experiments.recette_generation evaluer    # résumé et critères
 ```
 
-`rag-search` monte `data/experiments/e2b-recette` en écriture (avec `e2a` et `e2a-essai`). `lancer`
+`rag-search` monte `data/experiments/e2b-recette` en écriture (avec les dossiers de E2a et E3a, §8.2). `lancer`
 enregistre chaque réponse (avec la version du prompt) dans `records.json` et reprend où il s'est
 arrêté. Le quota quotidien de Groq peut l'interrompre : relancer le lendemain. Un changement de prompt
 purge les enregistrements antérieurs, pour que tous aient la même version. Une génération
@@ -673,7 +756,7 @@ obtenue dans la chaîne actuelle, **sans aucun appel au LLM**, et écrit `record
 
 ```bash
 docker compose --env-file .env --profile outils run --rm --no-deps \
-  -e GROQ_API_KEY= -e OPENROUTER_API_KEY= -e HTTPS_PROXY=http://127.0.0.1:9 -e HTTP_PROXY=http://127.0.0.1:9 \
+  -e GROQ_API_KEY= -e HTTPS_PROXY=http://127.0.0.1:9 -e HTTP_PROXY=http://127.0.0.1:9 \
   rag-search -m RAG.experiments.recette_generation rejouer
 venv/bin/python -m RAG.experiments.recette_generation evaluer --fichier records_v2.json
 ```
@@ -761,9 +844,13 @@ documents** (recherche faite une fois, puis refaite et comparée avant chaque g�
 | Abstention à tort | `not_in_sources` / `out_of_scope` du modèle alors qu'un document pertinent est transmis |
 | Recherche | précision, rappel@k par strate, contre la vérité terrain par règles (sans LLM) |
 
-Juge : `google/gemini-3.8-flash` (`google-vertex/global`, zéro rétention, sorties structurées),
-famille distincte des candidats, **sans température envoyée** (recommandation de Google pour
-Gemini 3). Il est validé contre une **annotation humaine en aveugle** de 40 réponses : kappa de
+Candidats (spec E3a §16, décidé le 20/10/2026, budget nul) : `groq-gpt-oss-120b`,
+`groq-qwen3.8-27b`, `groq-gpt-oss-20b`, tous servis par Groq (coût nul, départage par la latence).
+Sorties dans `data/experiments/e3a-groq/`.
+Juge : `gemini-3.5-flash-lite` en appel direct (offre gratuite de l'API Gemini, interface compatible
+OpenAI), famille distincte des candidats. Il remplace depuis le 22/11/2026 `gemini-3.8-flash`, dont l'offre
+gratuite plafonne à 20 requêtes par jour (environ 50 jours pour tout juger). Le juge est appelé **sans
+température envoyée** (recommandation de Google pour Gemini 3). Pas de zéro rétention : voir §8.3. Il est validé contre une **annotation humaine en aveugle** de 40 réponses : kappa de
 Cohen ≥ 0,6 pour la fidélité, kappa pondéré ≥ 0,6 pour la pertinence. Sans cela, ses scores sont
 indicatifs et `evaluer` n'applique pas la règle.
 
@@ -775,25 +862,35 @@ latence.
 ### 10.2 Commandes, dans l'ordre
 
 À lancer **après** la mesure officielle de E2a (qui fixe `llm.analysis_profile`) et **après** la fin
-de la recette E2b. Les commandes payantes sont plafonnées à 25 $ au total (`depenses.json`) et ne
-peuvent pas tourner en même temps.
+de la recette E2b. Les offres gratuites coûtent 0 $ ; le plafond de 25 $ (`depenses.json`) reste
+actif comme garde-fou contre tout appel facturé. Les commandes ne peuvent pas tourner en
+même temps. Les quotas gratuits sont quotidiens (Groq ; Gemini : remise à zéro à minuit, heure du
+Pacifique) : un quota épuisé arrête la commande, qui reprend le lendemain là où elle s'est arrêtée.
+Gemini répond souvent « 503, forte demande » : la question est retentée au `juger` suivant.
 
 ```bash
-mkdir -p data/experiments/e3a
+mkdir -p data/experiments/e3a-groq
 # 1. Vérité terrain, sur l'hôte (variables MinIO comme au §8.5)
 venv/bin/python -m RAG.experiments.evaluation_generation verite-terrain
 # 2. Recherches figées, puis les trois candidats (passage 1 = 70 questions ; 2 et 3 = 20 reprises)
 R="docker compose --env-file .env --profile outils run --rm rag-search -m RAG.experiments.evaluation_generation"
 $R rechercher
-for p in gpt-oss-120b mistral-medium claude-opus-5.5; do for n in 1 2 3; do $R lancer --profil $p --passage $n; done; done
-# 3. Jugement, échantillon aveugle, annotation humaine, rejugement de l'échantillon (stabilité)
-$R juger
+for p in groq-gpt-oss-120b groq-qwen3.8-27b groq-gpt-oss-20b; do for n in 1 2 3; do $R lancer --profil $p --passage $n; done; done
+# 3. Jugement (sur l'hôte : la clé Gemini n'entre dans aucun conteneur, le proxy du RAG reste fermé à
+#    Google), échantillon aveugle, annotation humaine, rejugement de l'échantillon (stabilité)
+# Sous-shell : la clé est lue dans .env sans apparaître dans la ligne de commande ni rester dans le shell.
+H() { ( set -a; . ./.env; set +a; PYTHONPATH=src:. venv/bin/python -m RAG.experiments.evaluation_generation "$@" ); }
+H juger
 PYTHONPATH=src:. venv/bin/python -m RAG.experiments.evaluation_generation echantillonner
 PYTHONPATH=src:. venv/bin/python -m RAG.experiments.evaluation_generation annoter   # ne pas ouvrir echantillon.json avant la fin
-$R juger --rejuger-echantillon
-# 4. Conclusion
+H juger --rejuger-echantillon
+# 4. Conclusion (--indicatif : sans annotation humaine, scores indicatifs, règle non appliquée)
 PYTHONPATH=src:. venv/bin/python -m RAG.experiments.evaluation_generation evaluer
 ```
+
+Résultats : `reference/resultats_e3a.md`. Annotation humaine des 40 réponses le 06/12/2026 : kappa de fidélité
+0,28 < 0,6, le juge n'est pas validé ; décision sur la fidélité humaine, comme prévu d'avance :
+**`groq-gpt-oss-120b`**, seul candidat à passer tous les seuils.
 
 Toutes les commandes reprennent là où elles se sont arrêtées (caches et écritures atomiques).
 `tirer` a servi une seule fois à produire `questions_evaluation_e3a.yaml` et refuse d'écraser un
@@ -805,7 +902,9 @@ fichier existant.
   `recherches.json`, ou si l'index a changé ; il n'appelle jamais le LLM d'analyse (cache seul).
 - Chaque série porte un manifeste (questions, index, prompts de génération et du juge, profils,
   réglages) ; `evaluer` refuse de conclure si deux séries divergent, s'il manque une génération, un
-  jugement ou une annotation.
+  jugement ou une annotation. L'empreinte des réglages exclut le juge, décrit à part dans
+  `jugements.json` (depuis le 30/11/2026 : le changement de juge du 22/11 bloquait à tort les
+  générations ; les manifestes existants ont été migrés après vérification que seul le juge différait).
 - Une sortie du juge incohérente (verdicts en nombre faux, note hors grille) n'est **jamais** un
   score : elle quitte le cache et sera redemandée.
 - Données envoyées au juge : question, réponse et fiches ClinVar publiques, échappées et balisées
@@ -817,8 +916,9 @@ fichier existant.
 - L'aveugle de l'annotation est procédural (`echantillon.json` contient la correspondance).
 - La fidélité dépend du découpage en affirmations par le juge ; les découpages fautifs signalés par
   l'annotateur sont comptés, pas corrigés.
-- Un appel rejeté par le client après facturation (fournisseur inattendu, coût absent) n'a pas de
-  coût lisible : la réserve par appel (0,25 $) le couvre.
+- Offres gratuites : Groq ne permet pas de figer la quantification ; le juge Gemini n'est pas en zéro
+  rétention ; les trois candidats sont des modèles ouverts de taille moyenne, sans modèle de pointe
+  fermé (écart au protocole d'origine, imposé par le budget).
 - 70 questions écrites à partir d'un tirage : les noms de maladie tirés au hasard sont parfois
   inattendus (variants listés pour de nombreuses affections) ; c'est le prix d'un tirage sans choix
   humain.

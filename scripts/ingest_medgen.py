@@ -1,5 +1,4 @@
 """Ingestion des concepts MedGen par panel dans la couche raw."""
-
 from __future__ import annotations
 
 import argparse
@@ -9,6 +8,7 @@ import io
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).parent.parent))
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
 from ingestion.config import RAW
@@ -32,29 +32,23 @@ BULK_OBJECT = "variant_summary.txt.gz"
 def cuis_from_raw_clinvar(
     clinvar_partition: str, genes: list[str], client=None
 ) -> list[str]:
-    """Extrait les CUI MedGen du bulk ClinVar brut, pour les gènes du panel.
-
-    MedGen a une dépendance de données sur ClinVar : les CUI viennent du champ
-    `PhenotypeIDS`. Cette lecture pilote les appels d'API et ne persiste rien.
-
-    Le bulk est parcouru en flux : 442 Mo compressés, ~4 Go décompressés. La chaîne
-    `open_stream` -> `GzipFile` -> `TextIOWrapper` -> `DictReader` ne tient qu'une
-    ligne à la fois en mémoire.
-    """
+    """Extrait en flux, ligne à ligne, les CUI MedGen du bulk ClinVar brut pour les gènes du panel."""
     genes_set = set(genes)
     cuis: list[str] = []
 
-    with open_stream(f"{clinvar_partition}/{BULK_OBJECT}", client=client) as raw:
-        with gzip.GzipFile(fileobj=raw, mode="rb") as decompressed:
-            reader = csv.DictReader(
-                io.TextIOWrapper(decompressed, encoding="utf-8"), delimiter="\t"
-            )
-            for row in reader:
-                if row.get("GeneSymbol") not in genes_set:
-                    continue
-                for cui in extract_medgen_cuis(row.get("PhenotypeIDS") or ""):
-                    if cui not in cuis:
-                        cuis.append(cui)
+    with (
+        open_stream(f"{clinvar_partition}/{BULK_OBJECT}", client=client) as raw,
+        gzip.GzipFile(fileobj=raw, mode="rb") as decompressed,
+    ):
+        reader = csv.DictReader(
+            io.TextIOWrapper(decompressed, encoding="utf-8"), delimiter="\t"
+        )
+        for row in reader:
+            if row.get("GeneSymbol") not in genes_set:
+                continue
+            for cui in extract_medgen_cuis(row.get("PhenotypeIDS") or ""):
+                if cui not in cuis:
+                    cuis.append(cui)
     return cuis
 
 

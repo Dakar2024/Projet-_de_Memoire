@@ -1,6 +1,4 @@
-"""Journal de l'API : une ligne JSON par événement, sur la sortie standard. Seuls des
-champs choisis y entrent ; jamais le texte de la question, de la réponse, ni la clé."""
-
+"""Journal JSON de l'API : champs autorisés seulement, jamais la question, la réponse ni la clé."""
 from __future__ import annotations
 
 import json
@@ -8,21 +6,22 @@ import logging
 import sys
 
 LOGGER = logging.getLogger("rag.api")
+# Nom du gestionnaire : le reconnaître évite d'en poser un second si l'application est recréée.
+_HANDLER_NAME = "rag.api.stdout"
 _ALLOWED = {"event", "request_id", "status", "http_status", "error", "timings_ms", "cost_usd", "model",
             "provider_name", "flags", "rejected", "scope_reason", "sources", "exception"}
 
 
 def configure_logging() -> None:
-    """Un gestionnaire sur la sortie standard pour `rag.api`, posé une seule fois. Litestar ne
-    configure pas la journalisation (`logging_config=None`) : il ne touche pas au journal racine
-    et ne journalise aucune trace d'exception (qui pourrait citer la requête)."""
+    """Pose une seule fois le gestionnaire de `rag.api` sur la sortie standard."""
     LOGGER.setLevel(logging.INFO)
-    if not any(getattr(h, "_rag_api", False) for h in LOGGER.handlers):
+    if not any(h.get_name() == _HANDLER_NAME for h in LOGGER.handlers):
         handler = logging.StreamHandler(sys.stdout)
         handler.setFormatter(logging.Formatter("%(message)s"))
-        handler._rag_api = True
+        handler.set_name(_HANDLER_NAME)
         LOGGER.addHandler(handler)
 
 
 def log_event(**fields) -> None:
+    """Écrit un événement en JSON, limité aux champs autorisés."""
     LOGGER.info(json.dumps({k: v for k, v in fields.items() if k in _ALLOWED}, ensure_ascii=False, default=str))

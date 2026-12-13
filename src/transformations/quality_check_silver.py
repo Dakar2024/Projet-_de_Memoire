@@ -1,7 +1,7 @@
-"""Contrôle qualité de la couche Silver : bloque la propagation vers le Gold en cas
-d'échec, comme `assert_partitions_complete` le fait pour raw/bronze."""
-
+"""Contrôle qualité de la couche Silver : avant sa publication (dans `bronze_to_silver`), puis avant le Gold."""
 from __future__ import annotations
+
+from collections.abc import Mapping
 
 import polars as pl
 from deltalake.exceptions import TableNotFoundError
@@ -9,50 +9,48 @@ from deltalake.exceptions import TableNotFoundError
 from ingestion.config import PANEL_GENES, SILVER_TABLES
 from transformations.silver_io import read_silver
 
-# hpo_gene_phenotype peut être vide (HBS1L, MYB : loci GWAS absents des annotations
-# HPO) — déjà légitime en raw/bronze, ne pas le traiter comme un échec ici.
+# Vide légitimement pour HBS1L et MYB (loci GWAS absents de HPO).
 _TABLES_ALLOWED_EMPTY = {"hpo_gene_phenotype"}
 
-# Proportion maximale de variants encore `is_current` mais absents de l'instantané
-# du mois. ClinVar en retire quelques-uns d'un mois sur l'autre : c'est normal. Une
-# proportion massive ne l'est pas — elle signale une archive tronquée ou une
-# conversion partielle. Le seuil vaut parce que le `MERGE` SCD2 ne clôture jamais un
-# variant absent du nouveau lot : sans ce contrôle, `clinvar_variant` conserverait
-# des variants périmés pendant que les tables instantanées rétréciraient, et tous
-# les autres contrôles resteraient verts.
+# Au-delà de 5 % de variants courants fermés en un mois, l'archive est probablement tronquée.
 MAX_RETIRED_VARIANT_RATIO = 0.05
+
+# Fixé le 17/11/2026 avant mesure (0 cas sur 98 000) : au-delà, ClinVar a changé de format.
+MAX_MISALIGNED_DISEASE_RATIO = 0.01
 
 
 class SilverQualityError(RuntimeError):
     """Un ou plusieurs contrôles qualité Silver ont échoué."""
 
 
-def quality_check_silver(logical_date: str, panel: str, lake_uri: str | None = None) -> None:
-    """Vérifie la complétude et la cohérence des neuf tables Silver pour ce panel.
+def find_silver_errors(tables: Mapping[str, pl.DataFrame | None], panel: str) -> list[str]:
+    """Contrôles de complétude et de cohérence, sur les tables du panel telles qu'elles sont ou seront publiées.
 
-    Toutes les erreurs sont rassemblées avant de lever, comme
-    `assert_partitions_complete` le fait déjà pour raw/bronze — un message qui n'en
-    citerait qu'une obligerait à relancer pour découvrir la suivante.
+    `tables` : chaque table Silver, `None` si absente ; `clinvar_variant` porte au moins `alleleid`
+    et `is_current`. Pur : `bronze_to_silver` l'applique aux tables candidates avant d'écrire,
+    `quality_check_silver` aux tables publiées.
     """
     errors: list[str] = []
-
     for table in SILVER_TABLES:
-        try:
-            df = read_silver(table, panel, lake_uri=lake_uri)
-        except TableNotFoundError:
+        df = tables.get(table)
+        if df is None:
             errors.append(f"{table} : table absente")
-            continue
-        if len(df) == 0 and table not in _TABLES_ALLOWED_EMPTY:
+        elif len(df) == 0 and table not in _TABLES_ALLOWED_EMPTY:
             errors.append(f"{table} : aucune ligne pour le panel {panel!r}")
 
-    variant_gene = read_silver("clinvar_variant_gene", panel, lake_uri=lake_uri)
+    all_variants = tables.get("clinvar_variant")
+    variant_gene = tables.get("clinvar_variant_gene")
+    variant_disease = tables.get("clinvar_variant_disease")
+    if all_variants is None or variant_gene is None or variant_disease is None:
+        return errors
+
     unknown_genes = set(variant_gene["gene_symbol"].to_list()) - set(PANEL_GENES[panel])
     if unknown_genes:
         errors.append(
             f"clinvar_variant_gene : gènes hors panel {panel!r} : {sorted(unknown_genes)}"
         )
 
-    variant = read_silver("clinvar_variant", panel, lake_uri=lake_uri).filter(pl.col("is_current"))
+    variant = all_variants.filter(pl.col("is_current"))
     duplicated = (
         variant.group_by("alleleid").agg(pl.len().alias("n")).filter(pl.col("n") > 1)
     )
@@ -62,21 +60,14 @@ def quality_check_silver(logical_date: str, panel: str, lake_uri: str | None = N
             f"{duplicated['alleleid'].to_list()}"
         )
 
-    # Intégrité référentielle C4 : tout alleleid présent dans clinvar_variant_gene
-    # (la table qui décide l'appartenance au panel) doit avoir une ligne
-    # correspondante dans clinvar_variant (courante ou historique), sans quoi une
-    # jointure en aval produirait une référence pendante.
-    known_alleleids = set(
-        read_silver("clinvar_variant", panel, lake_uri=lake_uri)["alleleid"].to_list()
-    )
-    dangling = set(variant_gene["alleleid"].to_list()) - known_alleleids
+    # Intégrité référentielle : chaque variant du panel existe dans clinvar_variant.
+    dangling = set(variant_gene["alleleid"].to_list()) - set(all_variants["alleleid"].to_list())
     if dangling:
         errors.append(
             f"clinvar_variant_gene : alleleid sans ligne correspondante dans clinvar_variant : "
             f"{sorted(dangling)}"
         )
 
-    variant_disease = read_silver("clinvar_variant_disease", panel, lake_uri=lake_uri)
     dangling_disease = set(variant_disease["alleleid"].to_list()) - set(
         variant["alleleid"].to_list()
     )
@@ -86,20 +77,59 @@ def quality_check_silver(logical_date: str, panel: str, lake_uri: str | None = N
             f"clinvar_variant : {sorted(dangling_disease)}"
         )
 
-    # Plausibilité d'un mois sur l'autre : les variants encore courants que
-    # l'instantané du mois ne mentionne plus. `variant` ne contient que les lignes
-    # courantes du panel, `variant_gene` est réécrit intégralement à chaque run.
-    courants = set(variant["alleleid"].to_list())
-    if courants:
-        retires = courants - set(variant_gene["alleleid"].to_list())
-        proportion = len(retires) / len(courants)
-        if proportion > MAX_RETIRED_VARIANT_RATIO:
-            errors.append(
-                f"clinvar_variant : {len(retires)} variant(s) courant(s) sur {len(courants)} "
-                f"absent(s) de l'instantané du mois, soit {proportion:.0%} — au-delà du seuil "
-                f"de {MAX_RETIRED_VARIANT_RATIO:.0%}, cela signale une archive ClinVar "
-                f"tronquée ou une conversion partielle, pas des retraits ordinaires"
-            )
+    # La fusion SCD2 ferme les variants absents du mois (P19) : il n'en reste aucun de courant.
+    absents = set(variant["alleleid"].to_list()) - set(variant_gene["alleleid"].to_list())
+    if absents:
+        errors.append(
+            f"clinvar_variant : {len(absents)} variant(s) courant(s) absent(s) de l'instantané du mois, "
+            f"que la fusion SCD2 aurait dû fermer : {sorted(absents)[:5]}"
+        )
+    return errors
 
+
+def find_retirement_error(previous_current: int, retired: int) -> str | None:
+    """Refuse un mois fermant plus de 5 % des variants courants (archive tronquée) ; mesurable avant la fusion seulement."""
+    if previous_current == 0:
+        return None
+    proportion = retired / previous_current
+    if proportion <= MAX_RETIRED_VARIANT_RATIO:
+        return None
+    return (
+        f"clinvar_variant : {retired} variant(s) courant(s) sur {previous_current} absent(s) de "
+        f"l'instantané du mois, soit {proportion:.0%} — au-delà du seuil de {MAX_RETIRED_VARIANT_RATIO:.0%}, "
+        "cela signale une archive ClinVar tronquée ou une conversion partielle, pas des retraits ordinaires"
+    )
+
+
+def find_disease_alignment_error(panel_variants: int, misaligned: int) -> str | None:
+    """Refuse un mois où plus de 1 % des variants ont noms et identifiants de maladie désalignés."""
+    if panel_variants == 0:
+        return None
+    proportion = misaligned / panel_variants
+    if proportion <= MAX_MISALIGNED_DISEASE_RATIO:
+        return None
+    return (
+        f"clinvar_variant_disease : {misaligned} variant(s) sur {panel_variants} ont des noms et des "
+        f"identifiants de maladie désalignés, soit {proportion:.0%} — au-delà du seuil de "
+        f"{MAX_MISALIGNED_DISEASE_RATIO:.0%}, cela signale un changement de format de `phenotypelist` "
+        "ou `phenotypeids`, pas des anomalies isolées"
+    )
+
+
+def _read_or_none(table: str, panel: str, lake_uri: str | None) -> pl.DataFrame | None:
+    try:
+        return read_silver(table, panel, lake_uri=lake_uri)
+    except TableNotFoundError:
+        return None
+
+
+def quality_check_silver(logical_date: str, panel: str, lake_uri: str | None = None) -> None:
+    """Revérifie les tables Silver publiées du panel, en levant toutes les erreurs à la fois.
+
+    `bronze_to_silver` a déjà contrôlé ses tables avant de les écrire ; ce contrôle-ci attrape ce
+    que l'écriture elle-même aurait cassé (écriture interrompue entre deux tables).
+    """
+    tables = {table: _read_or_none(table, panel, lake_uri) for table in SILVER_TABLES}
+    errors = find_silver_errors(tables, panel)
     if errors:
         raise SilverQualityError("; ".join(errors))
