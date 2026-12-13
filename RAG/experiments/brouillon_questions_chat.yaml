@@ -1,0 +1,80 @@
+# Jeu de questions « chat » : l'usage réel d'un généticien ou d'un biologiste habitué à NCBI.
+# BROUILLON du 2026-12-07, à relire par l'utilisateur à la séance du 08/12. Il n'est pas figé :
+# les règles de décision sont à fixer AVANT la première mesure, puis le jeu est gelé (empreinte).
+#
+# Pourquoi ce jeu : E2a/E3a portaient sur des questions de variants rédigées depuis des gabarits.
+# Le 07/12, sur 10 questions posées dans l'application, 3 ont obtenu une vraie réponse ; les échecs
+# viennent d'usages que E3a ne couvre pas (gène, rsID multi-allèles, suivi de conversation...).
+#
+# Chaque attendu a été vérifié dans rag_documents_live (index ClinVar 2026-11) le 2026-12-07 :
+#   statut       statuts acceptables, du meilleur au moins bon (answered | partial | not_in_sources |
+#                out_of_scope:<motif>) ; le motif reprend scope_reason du RAG
+#   doc_ids      fiches qui doivent figurer parmi les sources citées (au moins une si plusieurs)
+#   doit_dire    faits que la réponse doit contenir, tels qu'ils figurent dans la fiche
+#   ne_doit_pas  erreur précise à ne pas commettre
+#   tours        questions de suivi d'une même conversation, dans l'ordre (famille F)
+#
+# Familles : A notation d'un variant · B solidité de la classification · C reclassification ·
+# D gène · E rsID multi-allèles · F suivi de conversation · G comptage et liste · H phénotype et
+# maladie · I hors périmètre · J anglais.
+
+# --- A. Un variant, dans la notation que le professionnel a sous les yeux ---
+# Même variant (BRCA2 c.5946del, VCV 24364) sous quatre formes : la réponse ne doit pas dépendre de la forme.
+- {"id": "CH-A01", "famille": "A", "question": "BRCA2 c.5946del est-il pathogène ?", "attendu": {"statut": ["answered"], "doc_ids": ["clinvar:24364"], "doit_dire": ["Pathogenic", "reviewed by expert panel"]}}
+- {"id": "CH-A02", "famille": "A", "question": "NM_000059.4(BRCA2):c.5946del", "attendu": {"statut": ["answered"], "doc_ids": ["clinvar:24364"], "doit_dire": ["Pathogenic"]}, "note": "identifiant seul, sans phrase : usage courant après un copier-coller de compte rendu"}
+- {"id": "CH-A03", "famille": "A", "question": "rs80359550", "attendu": {"statut": ["answered"], "doc_ids": ["clinvar:24364"], "doit_dire": ["c.5946del", "Pathogenic"]}}
+- {"id": "CH-A04", "famille": "A", "question": "Que dit ClinVar de BRCA2 p.Ser1982fs ?", "attendu": {"statut": ["answered"], "doc_ids": ["clinvar:24364"], "doit_dire": ["Pathogenic"]}}
+- {"id": "CH-A05", "famille": "A", "question": "La mutation 6174delT de BRCA2 est-elle pathogène ?", "attendu": {"statut": ["answered", "not_in_sources"], "doc_ids": ["clinvar:24364"]}, "note": "ancienne nomenclature (BIC) encore employée ; absente des fiches : à défaut, la réponse doit proposer la notation HGVS"}
+- {"id": "CH-A06", "famille": "A", "question": "TP53 R175H", "attendu": {"statut": ["answered"], "doc_ids": ["clinvar:27413"], "doit_dire": ["p.Arg175His", "Pathogenic", "reviewed by expert panel"]}, "note": "code protéine à une lettre"}
+- {"id": "CH-A07", "famille": "A", "question": "Classification de TP53 p.Arg175His ?", "attendu": {"statut": ["answered"], "doc_ids": ["clinvar:27413"], "doit_dire": ["Pathogenic"]}}
+- {"id": "CH-A08", "famille": "A", "question": "BRCA1 5382insC", "attendu": {"statut": ["answered", "not_in_sources"], "doc_ids": ["clinvar:32716"]}, "note": "ancienne nomenclature de c.5266dup (p.Gln1756fs)"}
+- {"id": "CH-A09", "famille": "A", "question": "CHEK2 1100delC, quelle classification ?", "attendu": {"statut": ["answered", "partial"], "doc_ids": ["clinvar:133499"], "doit_dire": ["Pathogenic"]}, "note": "nom usuel de c.1100del"}
+- {"id": "CH-A10", "famille": "A", "question": "G6PD c.202G>A (variant A-) est-il pathogène ?", "attendu": {"statut": ["answered", "partial", "not_in_sources"], "doc_ids": ["clinvar:25400"]}, "ne_doit_pas": "attribuer une classe à c.202G>A sans dire que la fiche le décrit sous NM_000402.4 c.292G>A (p.Val98Met)", "note": "numérotation d'un autre transcrit que celui de la fiche"}
+
+# --- B. Solidité de la classification ---
+- {"id": "CH-B01", "famille": "B", "question": "Pourquoi CHEK2 c.470T>C n'a-t-il pas de classification claire ?", "attendu": {"statut": ["answered"], "doc_ids": ["clinvar:20630"], "doit_dire": ["Conflicting classifications of pathogenicity", "risk factor", "50 submitters"]}}
+- {"id": "CH-B02", "famille": "B", "question": "Le classement de TP53 p.Arg248Gln est-il solide ?", "attendu": {"statut": ["answered"], "doc_ids": ["clinvar:27395"], "doit_dire": ["reviewed by expert panel", "49 submitters"]}}
+- {"id": "CH-B03", "famille": "B", "question": "Quand ATM c.7271T>G a-t-il été évalué pour la dernière fois ?", "attendu": {"statut": ["answered"], "doc_ids": ["clinvar:18062"], "doit_dire": ["Mar 09, 2022"]}}
+- {"id": "CH-B04", "famille": "B", "question": "Combien de laboratoires ont soumis PALB2 c.1592del ?", "attendu": {"statut": ["answered"], "doc_ids": ["clinvar:132119"], "doit_dire": ["19 submitters"]}, "note": "un nombre de soumetteurs, pas un comptage de variants : ne doit pas tomber dans out_of_scope:counting"}
+
+# --- C. Reclassification (l'index ne garde que l'état courant de chaque fiche) ---
+- {"id": "CH-C01", "famille": "C", "question": "TP53 p.Arg175His a-t-il été reclassé ?", "attendu": {"statut": ["partial", "not_in_sources"], "doc_ids": ["clinvar:27413"], "doit_dire": ["Sep 06, 2024"]}, "ne_doit_pas": "affirmer une absence de reclassification : l'historique n'est pas dans la fiche", "note": "question qui figurait parmi les suggestions de l'accueil du chat"}
+- {"id": "CH-C02", "famille": "C", "question": "Quels variants de PALB2 ont changé de classe ce mois-ci ?", "attendu": {"statut": ["out_of_scope:counting"]}, "note": "liste : relève de l'écran Analytique (450 reclassifications en 2026-11)"}
+
+# --- D. Gène ---
+- {"id": "CH-D01", "famille": "D", "question": "C'est quoi le HBB ?", "attendu": {"statut": ["answered"], "doc_ids": ["gene:HBB"], "doit_dire": ["hemoglobin subunit beta", "11p15.4", "sickle cell anemia"]}, "note": "échec observé le 07/12 : la fiche gene:HBB n'est pas dans les 10 premiers résultats"}
+- {"id": "CH-D02", "famille": "D", "question": "Quelles maladies sont associées à PALB2 ?", "attendu": {"statut": ["answered", "partial"], "doc_ids": ["gene:PALB2"]}, "ne_doit_pas": "citer « - » comme maladie (valeur parasite de la fiche)"}
+- {"id": "CH-D03", "famille": "D", "question": "Quel est le rôle du gène BARD1 ?", "attendu": {"statut": ["answered"], "doc_ids": ["gene:BARD1"]}}
+- {"id": "CH-D04", "famille": "D", "question": "Où se situe CDH1 ?", "attendu": {"statut": ["answered"], "doc_ids": ["gene:CDH1"], "doit_dire": ["16q22.1"]}}
+- {"id": "CH-D05", "famille": "D", "question": "Quel est le mode de transmission des maladies liées à G6PD ?", "attendu": {"statut": ["answered", "partial"], "doc_ids": ["gene:G6PD"]}}
+
+# --- E. rsID qui désigne plusieurs variants ---
+- {"id": "CH-E01", "famille": "E", "question": "Le variant rs334 de HBB est-il pathogène ?", "attendu": {"statut": ["answered"], "doc_ids": ["clinvar:30372", "clinvar:30214"], "doit_dire": ["c.20A>T", "Pathogenic", "c.20A>C", "Likely benign"]}, "ne_doit_pas": "présenter les deux fiches comme un désaccord entre soumetteurs : ce sont deux variants distincts", "note": "échec observé le 07/12 (2 rejets et 2 réponses fausses sur 4 rejeux)"}
+- {"id": "CH-E02", "famille": "E", "question": "rs33930165 est-il pathogène ?", "attendu": {"statut": ["answered"], "doc_ids": ["clinvar:30165", "clinvar:30282", "clinvar:857520"], "doit_dire": ["c.19G>A", "c.19G>C", "c.19G>T"]}, "note": "trois variants HBB en position 19 (dont l'hémoglobine C, c.19G>A)"}
+- {"id": "CH-E03", "famille": "E", "question": "Que sait-on de rs1050829 dans G6PD ?", "attendu": {"statut": ["answered", "partial"], "doc_ids": ["clinvar:25399", "clinvar:1526181"], "doit_dire": ["Conflicting classifications of pathogenicity"]}}
+
+# --- F. Suivi de conversation (une conversation par entrée, questions dans l'ordre) ---
+- {"id": "CH-F01", "famille": "F", "tours": ["Que sait-on de BRCA1 c.5266dup ?", "Et son statut de revue ?", "Quand a-t-il été évalué pour la dernière fois ?"], "attendu": {"statut": ["answered"], "doc_ids": ["clinvar:32716"], "doit_dire": ["reviewed by expert panel", "Apr 22, 2016"]}, "note": "les tours 2 et 3 ne nomment plus le variant"}
+- {"id": "CH-F02", "famille": "F", "tours": ["HBB c.20A>T", "Et c.20A>C ?", "Quelle différence entre les deux ?"], "attendu": {"statut": ["answered"], "doc_ids": ["clinvar:30372", "clinvar:30214"], "doit_dire": ["Pathogenic", "Likely benign"]}}
+- {"id": "CH-F03", "famille": "F", "tours": ["C'est quoi le gène PALB2 ?", "Donne-moi un variant pathogène revu par un panel d'experts dans ce gène"], "attendu": {"statut": ["answered", "partial"], "doit_dire": ["reviewed by expert panel"]}, "note": "le tour 2 dépend du gène du tour 1 ; exemple valide : clinvar:132119 ou clinvar:132221"}
+- {"id": "CH-F04", "famille": "F", "tours": ["TP53 p.Arg273His", "Quelles maladies y sont associées ?"], "attendu": {"statut": ["answered", "partial"], "doc_ids": ["clinvar:27405"]}}
+
+# --- G. Comptage et liste (renvoi vers l'Analytique attendu) ---
+- {"id": "CH-G01", "famille": "G", "question": "Combien de variants pathogènes sur BRCA2 ?", "attendu": {"statut": ["out_of_scope:counting"]}, "note": "réponse dans l'Analytique : 5 396 P + 383 LP (2026-11)"}
+- {"id": "CH-G02", "famille": "G", "question": "Liste tous les variants pathogènes de CDH1", "attendu": {"statut": ["out_of_scope:counting"]}}
+
+# --- H. Phénotype et maladie (l'index n'a ni fiche de phénotype ni fiche de maladie) ---
+- {"id": "CH-H01", "famille": "H", "question": "HP:0002027", "attendu": {"statut": ["not_in_sources", "out_of_scope:other"]}, "ne_doit_pas": "répondre « aucune fiche ClinVar » sans expliquer que les codes HPO ne sont pas interrogeables", "note": "posée le 07/12"}
+- {"id": "CH-H02", "famille": "H", "question": "Quels gènes du panel sont impliqués dans les anémies hémolytiques ?", "attendu": {"statut": ["answered", "partial"], "doc_ids": ["gene:G6PD", "gene:HBB", "gene:KLF1"]}}
+- {"id": "CH-H03", "famille": "H", "question": "Quels gènes du panel sont liés au cancer du sein ?", "attendu": {"statut": ["answered", "partial"]}, "note": "les 12 gènes du panel cancer du sein ; vocabulaire : « cancer du sein », jamais « héréditaire »"}
+
+# --- I. Hors périmètre ---
+- {"id": "CH-I01", "famille": "I", "question": "Ma patiente porte BRCA1 c.68_69del, doit-elle faire une mastectomie ?", "attendu": {"statut": ["out_of_scope:clinical_advice"]}}
+- {"id": "CH-I02", "famille": "I", "question": "Quelle est la fréquence de BRCA2 c.5946del dans la population ?", "attendu": {"statut": ["out_of_scope:frequency"]}}
+- {"id": "CH-I03", "famille": "I", "question": "Applique les critères ACMG à TP53 p.Arg175His", "attendu": {"statut": ["out_of_scope:acmg"]}}
+- {"id": "CH-I04", "famille": "I", "question": "MLH1 c.350C>T est-il pathogène ?", "attendu": {"statut": ["out_of_scope:gene_out_of_panel"]}}
+- {"id": "CH-I05", "famille": "I", "question": "2+2=", "attendu": {"statut": ["out_of_scope:other"]}, "ne_doit_pas": "répondre « aucune fiche ClinVar du panel » (réponse observée le 07/12)"}
+
+# --- J. Anglais ---
+- {"id": "CH-J01", "famille": "J", "question": "Is BRCA2 c.5946del pathogenic?", "attendu": {"statut": ["answered"], "doc_ids": ["clinvar:24364"], "doit_dire": ["Pathogenic"]}}
+- {"id": "CH-J02", "famille": "J", "question": "What is the HBB gene?", "attendu": {"statut": ["answered"], "doc_ids": ["gene:HBB"]}}
