@@ -24,13 +24,6 @@ class AccountBlockedError(ForbiddenError):
         super().__init__(self._MESSAGES.get(status, "Compte indisponible."))
 
 
-class EmailNotProfessionalError(ValidationError):
-    code = "email_not_professional"
-
-    def __init__(self) -> None:
-        super().__init__("Utilisez l'adresse e-mail de votre établissement.")
-
-
 class RegistrationClosedError(ForbiddenError):
     code = "registration_closed"
 

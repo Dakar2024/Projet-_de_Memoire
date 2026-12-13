@@ -1,15 +1,13 @@
 from datetime import date, datetime
 from decimal import Decimal
-from re import fullmatch
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import ConfigDict, Field, computed_field, field_validator, model_validator
+from pydantic import ConfigDict, Field, model_validator
 
 from core.exceptions import ValidationError
 from core.schemas import CamelModel
 from features.app_settings.service import RegistrationMode
-from features.auth.email_domains import is_professional_email
 from features.auth.schemas import Profession
 from features.auth.status import AccountStatus
 
@@ -17,9 +15,8 @@ AdminDays = 30
 # Same choices as PeriodDays in apps/frontend/src/features/admin/hooks.ts; 1 means today.
 ADMIN_PERIOD_DAYS = (1, 7, 30, 90, 365)
 AdminUserStatus = Literal["active", "inactive", "pending", "suspended", "rejected"]
-# Personal = consumer mailbox (gmail.com…), only possible while the admin listed its domain.
-MailboxKind = Literal["personal", "institutional"]
-DOMAIN_PATTERN = r"^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$"
+# List filters: the display statuses, plus presence among active accounts.
+USER_LIST_FILTERS = ("active", "inactive", "online", "offline", "pending", "suspended", "rejected")
 
 
 class UserSummary(CamelModel):
@@ -33,14 +30,11 @@ class UserSummary(CamelModel):
     organization: str | None
     created_at: datetime
     last_login_at: datetime | None
+    last_activity_at: datetime | None  # latest sign-in, question or sign-out
+    online: bool  # a request in the last few minutes (features/auth/presence.py)
     login_count: int
+    recent_question_count: int  # questions over the last 30 days
     daily_quota_override: int | None
-
-    @computed_field
-    @property
-    def personal_email(self) -> bool:
-        """Shown as a badge: these accounts exist because a consumer domain was opened by the admin."""
-        return not is_professional_email(self.email)
 
 
 class UserDetail(UserSummary):
@@ -50,19 +44,6 @@ class UserDetail(UserSummary):
     approved_by: UUID | None
     rejection_reason: str | None
     avatar: str | None = None  # preset icon id or photo data URL, chosen by the user
-
-
-class DomainAccounts(CamelModel):
-    """Accounts of one personal mailbox domain, asked when the admin closes that domain."""
-
-    domain: str
-    active: int
-    pending: int
-
-
-class DomainSuspension(CamelModel):
-    domain: str
-    suspended: int
 
 
 class UserPage(CamelModel):
@@ -99,9 +80,13 @@ class AuditPage(CamelModel):
 
 
 class DashboardUserCounts(CamelModel):
+    """Regular users only: the admin is a system account."""
+
     total: int
     active: int
     inactive: int
+    online: int
+    offline: int
     pending: int
     suspended: int
 
@@ -126,8 +111,14 @@ class ActivityItem(CamelModel):
     occurred_at: datetime
 
 
+class ProfessionCount(CamelModel):
+    profession: Profession | None  # None: not filled in yet
+    count: int
+
+
 class AdminDashboard(CamelModel):
     users: DashboardUserCounts
+    professions: list[ProfessionCount]
     registrations: list[RegistrationDay]
     activity: list[ActivityDay]
     recent_activities: list[AuditEntry]
@@ -143,6 +134,27 @@ class ActivitySummary(CamelModel):
     session_count: int
     active_users: int
     inactive_users: int
+    questioning_users: int  # asked at least one question in the period
+    median_session_minutes: float | None
+
+
+class HeatCell(CamelModel):
+    """Questions on one ISO weekday (1 = Monday) at one hour, UTC."""
+
+    weekday: int
+    hour: int
+    questions: int
+
+
+class SessionItem(CamelModel):
+    """From a sign-in to the next one; it ends with the last question or the sign-out."""
+
+    user_id: UUID
+    email: str
+    full_name: str
+    started_at: datetime
+    questions: int
+    duration_minutes: float | None  # None: nothing happened after the sign-in
 
 
 class ActivityPage(CamelModel):
@@ -150,6 +162,8 @@ class ActivityPage(CamelModel):
     summary: ActivitySummary
     items: list[ActivityItem]
     inactive_users: list[UserSummary]
+    heatmap: list[HeatCell]
+    sessions: list[SessionItem]
 
 
 class AnalyticsDay(CamelModel):
@@ -172,35 +186,30 @@ class AdminAnalytics(CamelModel):
     requests: int
     success_rate: float
     average_latency_ms: float | None
+    p95_latency_ms: float | None
     total_cost_usd: float
     by_day: list[AnalyticsDay]
     by_model: list[AnalyticsModel]
 
 
+PresencePeriod = Literal["day", "week", "month"]
+
+
+class PresencePoint(CamelModel):
+    at: datetime  # start of the hour (day) or of the day (week, month)
+    users: int  # distinct users with any activity in that slot
+
+
+class PresenceSeries(CamelModel):
+    period: PresencePeriod
+    points: list[PresencePoint]
+
+
 class SettingsPatch(CamelModel):
     registration_mode: RegistrationMode | None = None
-    allowed_email_domains: list[str] | None = None
     default_daily_quota: int | None = Field(default=None, ge=0, le=100_000)
     monthly_budget_usd: Decimal | None = Field(default=None, ge=0, le=1_000_000)
     conversation_retention_days: int | None = Field(default=None, ge=1, le=36_500)
-    banner_message: str | None = Field(default=None, max_length=1000)
-
-    @field_validator("allowed_email_domains")
-    @classmethod
-    def normalize_domains(cls, value: list[str] | None) -> list[str] | None:
-        if value is None:
-            return None
-        domains = [domain.strip().lower().lstrip("@") for domain in value]
-        if len(domains) > 100:
-            raise ValueError("At most 100 email domains may be configured")
-        if any(
-            not domain
-            or len(domain) > 255
-            or fullmatch(r"(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}", domain) is None
-            for domain in domains
-        ):
-            raise ValueError("Email domains must be host names")
-        return list(dict.fromkeys(domains))
 
     @model_validator(mode="after")
     def require_changes(self) -> "SettingsPatch":
@@ -208,7 +217,6 @@ class SettingsPatch(CamelModel):
             raise ValueError("At least one field must be provided")
         non_nullable = {
             "registration_mode",
-            "allowed_email_domains",
             "default_daily_quota",
             "monthly_budget_usd",
         }
@@ -219,11 +227,9 @@ class SettingsPatch(CamelModel):
 
 class SettingsResponse(CamelModel):
     registration_mode: RegistrationMode
-    allowed_email_domains: list[str]
     default_daily_quota: int
     monthly_budget_usd: float
     conversation_retention_days: int | None
-    banner_message: str
     updated_at: datetime
     updated_by: UUID | None
 
@@ -235,7 +241,6 @@ def validate_admin_days(days: int) -> int:
 
 
 def validate_account_status(status: str | None) -> str | None:
-    allowed = {"active", "inactive", "pending", "suspended", "rejected"}
-    if status is not None and status not in allowed:
-        raise ValidationError(f"status must be one of: {', '.join(sorted(allowed))}")
+    if status is not None and status not in USER_LIST_FILTERS:
+        raise ValidationError(f"status must be one of: {', '.join(sorted(USER_LIST_FILTERS))}")
     return status

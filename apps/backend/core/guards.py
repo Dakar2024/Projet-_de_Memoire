@@ -11,6 +11,7 @@ from litestar.handlers import BaseRouteHandler
 
 from core.exceptions import UnauthorizedError
 from features.auth.helpers import decode_token
+from features.auth.presence import mark_seen
 from features.auth.status import LOGIN_STATUSES, AccountStatus
 from features.auth.tables import User
 
@@ -37,6 +38,7 @@ async def _session_user(connection: ASGIConnection) -> User:
     # An admin session exists only after the second factor: a token from the user page is not enough.
     if user.role == "admin" and not claims.mfa:
         raise NotAuthorizedException("Session administrateur à rouvrir avec le second facteur")
+    await mark_seen(user)
     connection.state.user = user
     return user
 

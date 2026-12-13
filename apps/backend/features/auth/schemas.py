@@ -19,17 +19,25 @@ Role = Literal["user", "admin"]
 Profession = Literal[
     "medical_biologist",
     "clinical_geneticist",
-    "bioinformatician",
     "genetic_counselor",
+    "oncologist",
+    "hematologist",
+    "pediatrician",
+    "bioinformatician",
     "researcher",
-    "oncology_hematology_pediatrics",
-    "student_teacher",
-    "lab_intern_technician",
+    "lab_technician",
+    "intern",
+    "teacher",
+    "student",
     "other",
 ]
 
 
 class RegisterRequest(CamelModel):
+    # Who is asking: what the admin reads in the notification e-mail before deciding.
+    full_name:              ShortText
+    profession:             Profession
+    organization:           ShortText
     email:                  EmailStr
     password:               Password
     # One checkbox on the form; both dates are stored as proof.

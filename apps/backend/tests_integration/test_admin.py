@@ -1,3 +1,4 @@
+from datetime import timedelta
 from uuid import UUID
 
 import pytest
@@ -6,8 +7,8 @@ from tests_integration.conftest import (
     ADMIN_EMAIL,
     active_user,
     admin_login,
+    login,
     register,
-    set_registration,
     sql,
 )
 
@@ -44,10 +45,11 @@ def test_settings_edits_are_audited_without_values_or_pii(client):
 
     response = client.patch(
         "/api/admin/settings",
-        json={"bannerMessage": "Maintenance notice", "defaultDailyQuota": 42},
+        json={"monthlyBudgetUsd": 75, "defaultDailyQuota": 42},
     )
     assert response.status_code == 200
-    assert response.json()["bannerMessage"] == "Maintenance notice"
+    assert response.json()["monthlyBudgetUsd"] == 75
+    assert "bannerMessage" not in response.json()
     assert response.json()["defaultDailyQuota"] == 42
     assert "updatedAt" in response.json()
     assert "updatedBy" in response.json()
@@ -55,8 +57,8 @@ def test_settings_edits_are_audited_without_values_or_pii(client):
     audit_response = client.get("/api/admin/audit")
     entry = next(item for item in audit_response.json()["items"] if item["action"] == "settings.update")
     assert entry["actorEmail"] == ADMIN_EMAIL
-    assert entry["details"] == {"fields": ["banner_message", "default_daily_quota"]}
-    assert "Maintenance notice" not in str(entry["details"])
+    assert entry["details"] == {"fields": ["default_daily_quota", "monthly_budget_usd"]}
+    assert "75" not in str(entry["details"])
 
 
 def test_analytics_aggregates_usage_events_only(client):
@@ -81,14 +83,16 @@ def test_analytics_aggregates_usage_events_only(client):
     assert "content" not in str(result).lower()
 
 
-def test_activity_counts_logins_questions_and_sessions(client):
-    admin_id = _admin_login(client)
+def test_activity_counts_logins_questions_and_sessions(client, mailer):
+    active_user(client, mailer, "doctor@chu-fann.sn")  # one sign-in
+    user_id = sql("SELECT id FROM users WHERE email = $1", "doctor@chu-fann.sn")[0]["id"]
     sql(
         "INSERT INTO user_activity (id, \"user\", event_type, occurred_at) "
         "VALUES (gen_random_uuid(), $1, 'logout', NOW()), "
         "(gen_random_uuid(), $1, 'question', NOW())",
-        admin_id,
+        user_id,
     )
+    _admin_login(client)  # the admin's own sign-in is not user activity
 
     response = client.get("/api/admin/activity?days=30")
     assert response.status_code == 200
@@ -100,6 +104,8 @@ def test_activity_counts_logins_questions_and_sessions(client):
         "sessionCount",
         "activeUsers",
         "inactiveUsers",
+        "questioningUsers",
+        "medianSessionMinutes",
     }
     assert result["summary"]["loginCount"] == 1
     assert result["summary"]["questionCount"] == 1
@@ -168,7 +174,6 @@ def test_admin_can_update_suspend_reactivate_and_delete_users(client, mailer):
 
 def test_admin_sees_the_exact_step_of_a_waiting_account(client, mailer):
     email = "tester@gmail.com"
-    set_registration("admin_review", ["gmail.com"])
     assert register(client, email).status_code == 202
     user_id = sql("SELECT id FROM users WHERE email = $1", email)[0]["id"]
     _admin_login(client)
@@ -206,61 +211,40 @@ def test_last_active_admin_cannot_be_suspended_or_deleted(client):
 
 
 
-def _personal_tester(client, mailer, email: str) -> UUID:
-    """A Gmail account approved while gmail.com was listed by the admin."""
-    set_registration("admin_review", ["gmail.com"])
-    active_user(client, mailer, email)
-    return sql("SELECT id FROM users WHERE email = $1", email)[0]["id"]
-
-
-def test_personal_mailboxes_are_flagged_and_filterable(client, mailer):
-    _personal_tester(client, mailer, "tester@gmail.com")
+def test_the_admin_is_a_system_account_outside_user_lists_and_counts(client, mailer):
     active_user(client, mailer, "doctor@chu-fann.sn")
     _admin_login(client)
 
-    personal = client.get("/api/admin/users?mailbox=personal").json()["items"]
-    assert [(u["email"], u["personalEmail"]) for u in personal] == [("tester@gmail.com", True)]
-    listed = client.get("/api/admin/users?mailbox=institutional").json()["items"]
-    institutional = {u["email"]: u["personalEmail"] for u in listed}
-    assert institutional["doctor@chu-fann.sn"] is False
-    assert "tester@gmail.com" not in institutional
-    assert client.get("/api/admin/users?mailbox=other").status_code == 422
+    listed = [item["email"] for item in client.get("/api/admin/users").json()["items"]]
+    assert listed == ["doctor@chu-fann.sn"]
+    counts = client.get("/api/admin/dashboard?days=1").json()["users"]
+    assert counts["total"] == 1
+    activity = client.get("/api/admin/activity?days=1").json()
+    assert all(item["email"] != ADMIN_EMAIL for item in activity["items"])
 
 
-def test_closing_a_domain_keeps_accounts_until_the_admin_suspends_them(client, mailer):
-    tester_id = _personal_tester(client, mailer, "tester@gmail.com")
-    active_user(client, mailer, "doctor@chu-fann.sn")
-    admin_id = _admin_login(client)
-
-    # Still listed: suspending in bulk is refused, the domain must be closed first.
-    assert client.post("/api/admin/domains/gmail.com/suspend").json()["error"] == "domain_still_allowed"
-
-    set_registration("admin_review", [])  # domain closed: new Gmail requests are refused...
-    assert client.get("/api/admin/domains/gmail.com/accounts").json() == {
-        "domain": "gmail.com",
-        "active": 1,
-        "pending": 0,
-    }
-    # ...but the existing account keeps working until the admin decides otherwise.
-    assert sql("SELECT status FROM users WHERE id = $1", tester_id)[0]["status"] == "active"
-
-    assert client.post("/api/admin/domains/gmail.com/suspend").json() == {"domain": "gmail.com", "suspended": 1}
-    statuses = {r["email"]: r["status"] for r in sql("SELECT email, status FROM users")}
-    assert statuses["tester@gmail.com"] == "suspended"
-    assert statuses["doctor@chu-fann.sn"] == "active"
-    assert statuses[ADMIN_EMAIL] == "active"
-    entry = sql("SELECT actor, details FROM audit_log WHERE action = 'user.suspend'")[0]
-    assert entry["actor"] == admin_id and entry["details"] == '{"closed_domain": "gmail.com"}'
-
-
-@pytest.mark.parametrize(
-    ("domain", "status"),
-    [("chu-fann.sn", 422), ("not_a_domain", 422)],
-    ids=["institutional", "malformed"],
-)
-def test_bulk_suspension_is_limited_to_personal_mailbox_domains(client, domain: str, status: int):
+def test_presence_follows_requests_and_sign_out(client, mailer):
+    email = "doctor@chu-fann.sn"
+    active_user(client, mailer, email)  # left signed in
+    assert client.get("/api/auth/me").status_code == 200  # an authenticated request marks the user online
     _admin_login(client)
-    assert client.post(f"/api/admin/domains/{domain}/suspend").status_code == status
+
+    online = client.get("/api/admin/users?status=online").json()["items"]
+    assert [(item["email"], item["online"]) for item in online] == [(email, True)]
+    counts = client.get("/api/admin/dashboard?days=1").json()["users"]
+    assert (counts["online"], counts["offline"]) == (1, 0)
+
+    sql("UPDATE users SET last_seen_at = NOW() - INTERVAL '6 minutes' WHERE email = $1", email)
+    assert client.get("/api/admin/users?status=online").json()["items"] == []
+
+    assert login(client, email).status_code == 200
+    assert client.delete("/api/auth/logout").status_code == 200
+    assert sql("SELECT last_seen_at FROM users WHERE email = $1", email)[0]["last_seen_at"] is None
+    _admin_login(client)
+    offline = client.get("/api/admin/users?status=offline").json()["items"]
+    assert [(item["email"], item["online"], item["lastActivityAt"] is not None) for item in offline] == [
+        (email, False, True)
+    ]
 
 
 def test_the_journal_can_be_read_for_one_user(client, mailer):
@@ -275,3 +259,65 @@ def test_the_journal_can_be_read_for_one_user(client, mailer):
     assert [item["action"] for item in page["items"]] == ["user.approve", "user.register"]
     assert page["total"] == 2
     assert client.get("/api/admin/audit?target=not-a-uuid").status_code == 422
+
+
+def _events(user_id, *events: tuple[str, timedelta]) -> None:
+    """Inserts (event_type, time ago) activity rows for one user."""
+    for event_type, ago in events:
+        sql(
+            'INSERT INTO user_activity (id, "user", event_type, occurred_at) '
+            "VALUES (gen_random_uuid(), $1, $2, NOW() - $3::interval)",
+            user_id,
+            event_type,
+            ago,
+        )
+
+
+def test_sessions_run_from_one_sign_in_to_the_next(client, mailer):
+    active_user(client, mailer, "doctor@chu-fann.sn")  # one sign-in, just now
+    user_id = sql("SELECT id FROM users WHERE email = $1", "doctor@chu-fann.sn")[0]["id"]
+    sql("DELETE FROM user_activity WHERE \"user\" = $1", user_id)
+    _events(
+        user_id,
+        ("login", timedelta(hours=3)),
+        ("question", timedelta(minutes=170)),
+        ("question", timedelta(minutes=160)),
+        ("logout", timedelta(minutes=150)),
+        ("login", timedelta(hours=1)),
+    )
+    _admin_login(client)
+
+    result = client.get("/api/admin/activity?days=7").json()
+    sessions = result["sessions"]
+    assert [(s["questions"], s["durationMinutes"]) for s in sessions] == [(0, None), (2, 30.0)]
+    assert result["summary"]["medianSessionMinutes"] == 30.0
+    assert result["summary"]["questioningUsers"] == 1
+    assert sum(cell["questions"] for cell in result["heatmap"]) == 2
+    assert all(1 <= cell["weekday"] <= 7 and 0 <= cell["hour"] <= 23 for cell in result["heatmap"])
+
+    listed = client.get("/api/admin/users").json()["items"]
+    assert [(u["email"], u["recentQuestionCount"]) for u in listed] == [("doctor@chu-fann.sn", 2)]
+
+
+def test_presence_series_counts_distinct_users_per_slot(client, mailer):
+    active_user(client, mailer, "doctor@chu-fann.sn")
+    user_id = sql("SELECT id FROM users WHERE email = $1", "doctor@chu-fann.sn")[0]["id"]
+    _events(user_id, ("question", timedelta(minutes=1)), ("question", timedelta(minutes=2)))
+    _admin_login(client)  # the admin's own sign-in is never counted
+
+    day = client.get("/api/admin/presence?period=day").json()
+    assert day["period"] == "day" and len(day["points"]) == 24
+    assert day["points"][-1]["users"] == 1
+    assert len(client.get("/api/admin/presence?period=month").json()["points"]) == 30
+    assert client.get("/api/admin/presence?period=year").status_code == 422
+
+
+def test_dashboard_counts_users_by_profession(client, mailer):
+    active_user(client, mailer, "doctor@chu-fann.sn")
+    register(client, "student@ucad.edu.sn")
+    # Accounts created before the sign-up asked for a profession have none.
+    sql("UPDATE users SET profession = NULL WHERE email = $1", "student@ucad.edu.sn")
+    _admin_login(client)
+
+    professions = client.get("/api/admin/dashboard?days=1").json()["professions"]
+    assert {(p["profession"], p["count"]) for p in professions} == {("medical_biologist", 1), (None, 1)}

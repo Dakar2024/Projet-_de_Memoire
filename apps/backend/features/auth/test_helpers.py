@@ -11,6 +11,7 @@ from features.auth.helpers import (
     create_mfa_challenge,
     decode_mfa_challenge,
     decode_token,
+    normalize_email,
     session_lifetime,
 )
 
@@ -68,3 +69,7 @@ def test_a_session_is_not_an_admin_challenge():
 def test_the_second_factor_mark_survives_the_round_trip():
     assert decode_token(create_access_token(uuid4(), 0, mfa=True)).mfa is True
     assert decode_token(create_access_token(uuid4(), 0)).mfa is False
+
+
+def test_addresses_are_compared_lower_case_without_spaces():
+    assert normalize_email("  Jane.Doe@APHP.fr ") == "jane.doe@aphp.fr"

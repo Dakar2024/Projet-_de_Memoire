@@ -5,7 +5,7 @@ from uuid import UUID
 
 from piccolo.columns import Column
 
-from core.exceptions import AlreadyExistsError, ForbiddenError, ValidationError
+from core.exceptions import ForbiddenError
 from features.admin.schemas import (
     ActivityDay,
     ActivityPage,
@@ -18,10 +18,13 @@ from features.admin.schemas import (
     AuditEntry,
     AuditPage,
     DashboardUserCounts,
-    DomainAccounts,
-    DomainSuspension,
-    MailboxKind,
+    HeatCell,
+    PresencePeriod,
+    PresencePoint,
+    PresenceSeries,
+    ProfessionCount,
     RegistrationDay,
+    SessionItem,
     SettingsPatch,
     SettingsResponse,
     UserDetail,
@@ -39,9 +42,9 @@ from features.audit import service as audit
 from features.audit.tables import AuditLog
 from features.auth import emails
 from features.auth.avatar import avatar_value
-from features.auth.email_domains import CONSUMER_DOMAINS
 from features.auth.emails import Mailer
 from features.auth.exceptions import LastAdminError, UserNotFoundError
+from features.auth.presence import is_online, online_since
 from features.auth.schemas import Profession, Role
 from features.auth.service import AuthService
 from features.auth.status import AccountStatus
@@ -49,15 +52,6 @@ from features.auth.tables import User
 from features.usage.tables import UsageEvent, UserActivity
 
 ACTIVE_DAYS = 30
-_DOMAIN_SQL = "split_part(u.email, '@', 2)"
-_CONSUMER_DOMAINS = sorted(CONSUMER_DOMAINS)
-
-
-class DomainStillAllowedError(AlreadyExistsError):
-    code = "domain_still_allowed"
-
-    def __init__(self) -> None:
-        super().__init__("Retirez d'abord ce domaine de la liste des domaines autorisés")
 
 
 def _now() -> datetime:
@@ -104,6 +98,30 @@ def _display_status(
     return cast(AdminUserStatus, status)
 
 
+# The admin is a system account: lists and counters describe the people who use Genomica.
+_USERS_ONLY = "u.role = 'user'"
+_USER_ROWS_SQL = (
+    "SELECT u.id, u.email, u.full_name, u.role, u.status, u.profession, u.organization, "
+    "u.created_at, u.last_login_at, u.last_seen_at, u.daily_quota_override, "
+    "COALESCE(a.login_count, 0) AS login_count, COALESCE(a.recent_question_count, 0) AS recent_question_count, "
+    "a.last_activity_at FROM users u "
+    "LEFT JOIN (SELECT \"user\", COUNT(*) FILTER (WHERE event_type = 'login') AS login_count, "
+    "COUNT(*) FILTER (WHERE event_type = 'question' AND occurred_at >= NOW() - INTERVAL '30 days') "
+    "AS recent_question_count, MAX(occurred_at) AS last_activity_at FROM user_activity GROUP BY \"user\") a "
+    "ON a.\"user\" = u.id"
+)
+
+
+def _user_summary(row: dict, now: datetime, status: AdminUserStatus | None = None) -> UserSummary:
+    fields = {key: value for key, value in row.items() if key not in ("status", "last_seen_at")}
+    return UserSummary(
+        **fields,
+        status=status or _display_status(row["status"], row["last_login_at"], now),
+        account_status=row["status"],
+        online=is_online(row["last_seen_at"], now),
+    )
+
+
 async def _audit_rows(limit: int, offset: int = 0, target: UUID | None = None) -> list[AuditEntry]:
     # The target filter feeds the history tab of a user page; without it, the whole journal.
     where, args = ("WHERE a.target_id = {} ", [str(target)]) if target else ("", [])
@@ -120,22 +138,53 @@ async def _audit_rows(limit: int, offset: int = 0, target: UUID | None = None) -
 
 
 async def _user_counts(now: datetime | None = None) -> dict[str, int]:
+    now = now or _now()
     cutoff = _cutoff(ACTIVE_DAYS, now=now)
+    online = online_since(now)
     rows = await User.raw(
         "SELECT COUNT(*) AS total, "
         "COUNT(*) FILTER (WHERE status = 'active' AND last_login_at >= {}) AS active, "
         "COUNT(*) FILTER (WHERE status = 'active' AND (last_login_at IS NULL OR last_login_at < {})) AS inactive, "
+        "COUNT(*) FILTER (WHERE status = 'active' AND last_seen_at >= {}) AS online, "
+        "COUNT(*) FILTER (WHERE status = 'active' AND (last_seen_at IS NULL OR last_seen_at < {})) AS offline, "
         "COUNT(*) FILTER (WHERE status = 'pending_review') AS pending, "
-        "COUNT(*) FILTER (WHERE status = 'suspended') AS suspended FROM users",
+        "COUNT(*) FILTER (WHERE status = 'suspended') AS suspended FROM users u WHERE " + _USERS_ONLY,
         cutoff,
         cutoff,
+        online,
+        online,
     )
-    return {key: int(rows[0][key]) for key in ("total", "active", "inactive", "pending", "suspended")}
+    return {key: int(value) for key, value in rows[0].items()}
 
 
 async def _active_counts(now: datetime | None = None) -> tuple[int, int]:
     counts = await _user_counts(now)
     return counts["active"], counts["inactive"]
+
+
+# A session runs from a sign-in to the user's next sign-in; it ends with its last question or sign-out.
+# LEAD runs over every sign-in so a session that started before the period still bounds the next one.
+_SESSIONS_SQL = (
+    "WITH logins AS (SELECT a.\"user\", a.occurred_at AS started_at, "
+    "LEAD(a.occurred_at) OVER (PARTITION BY a.\"user\" ORDER BY a.occurred_at) AS next_login "
+    "FROM user_activity a JOIN users u ON u.id = a.\"user\" WHERE a.event_type = 'login' AND " + _USERS_ONLY + "), "
+    "sessions AS (SELECT l.\"user\", l.started_at, "
+    "COUNT(e.id) FILTER (WHERE e.event_type = 'question') AS questions, MAX(e.occurred_at) AS ended_at "
+    "FROM logins l LEFT JOIN user_activity e ON e.\"user\" = l.\"user\" AND e.event_type <> 'login' "
+    "AND e.occurred_at >= l.started_at AND (l.next_login IS NULL OR e.occurred_at < l.next_login) "
+    "WHERE l.started_at >= {} GROUP BY l.\"user\", l.started_at) "
+)
+_RECENT_SESSIONS = 20
+# Presence chart: hourly slots over the last day, daily slots over a week or a month.
+_PRESENCE_SLOTS: dict[str, tuple[timedelta, int]] = {
+    "day": (timedelta(hours=1), 24),
+    "week": (timedelta(days=1), 7),
+    "month": (timedelta(days=1), 30),
+}
+
+
+def _minutes(start: datetime, end: datetime | None) -> float | None:
+    return None if end is None else round((end - start).total_seconds() / 60, 1)
 
 
 class AdminService:
@@ -148,8 +197,8 @@ class AdminService:
         start = _period_start(days, now=now)
         counts = await _user_counts(now)
         registration_rows = await User.raw(
-            "SELECT created_at::date AS day, COUNT(*) AS count FROM users "
-            "WHERE created_at >= {} GROUP BY created_at::date ORDER BY day",
+            "SELECT created_at::date AS day, COUNT(*) AS count FROM users u "
+            "WHERE created_at >= {} AND " + _USERS_ONLY + " GROUP BY created_at::date ORDER BY day",
             start,
         )
         registrations = {row["day"]: int(row["count"]) for row in registration_rows}
@@ -157,19 +206,27 @@ class AdminService:
             "SELECT occurred_at::date AS day, "
             "COUNT(*) FILTER (WHERE event_type = 'login') AS logins, "
             "COUNT(*) FILTER (WHERE event_type = 'question') AS questions "
-            "FROM user_activity WHERE occurred_at >= {} GROUP BY occurred_at::date ORDER BY day",
+            'FROM user_activity a JOIN users u ON u.id = a."user" '
+            "WHERE a.occurred_at >= {} AND " + _USERS_ONLY + " GROUP BY occurred_at::date ORDER BY day",
             start,
         )
         activity_by_day = {row["day"]: row for row in event_rows}
         recent_activity_rows = await UserActivity.raw(
             'SELECT a.id, a."user" AS user_id, u.email, u.full_name, a.event_type, a.occurred_at '
             'FROM user_activity a JOIN users u ON u.id = a."user" '
-            "ORDER BY a.occurred_at DESC, a.id DESC LIMIT 10"
+            "WHERE " + _USERS_ONLY + " ORDER BY a.occurred_at DESC, a.id DESC LIMIT 10"
+        )
+        profession_rows = await User.raw(
+            "SELECT u.profession, COUNT(*) AS count FROM users u WHERE " + _USERS_ONLY
+            + " GROUP BY u.profession ORDER BY count DESC, u.profession"
         )
         today = now.date()
         dates = [today - timedelta(days=days - index - 1) for index in range(days)]
         return AdminDashboard(
             users=DashboardUserCounts.model_validate(counts),
+            professions=[
+                ProfessionCount(profession=row["profession"], count=int(row["count"])) for row in profession_rows
+            ],
             registrations=[
                 RegistrationDay(date=day, count=registrations.get(day, 0)) for day in dates
             ],
@@ -187,12 +244,11 @@ class AdminService:
             active_within_days=ACTIVE_DAYS,
         )
 
-    async def list_users(
-        self, query: str | None, status: str | None, limit: int, offset: int, mailbox: MailboxKind | None = None
-    ) -> UserPage:
+    async def list_users(self, query: str | None, status: str | None, limit: int, offset: int) -> UserPage:
         status = validate_account_status(status)
-        cutoff = _cutoff(ACTIVE_DAYS)
-        clauses: list[str] = []
+        now = _now()
+        cutoff = _cutoff(ACTIVE_DAYS, now=now)
+        clauses: list[str] = [_USERS_ONLY]
         args: list[object] = []
         if query and query.strip():
             pattern = f"%{escape_like(query.strip())}%"
@@ -206,39 +262,33 @@ class AdminService:
         elif status == "inactive":
             args.append(cutoff)
             clauses.append("(u.status = 'active' AND (u.last_login_at IS NULL OR u.last_login_at < {}))")
+        elif status == "online":
+            args.append(online_since(now))
+            clauses.append("(u.status = 'active' AND u.last_seen_at >= {})")
+        elif status == "offline":
+            args.append(online_since(now))
+            clauses.append("(u.status = 'active' AND (u.last_seen_at IS NULL OR u.last_seen_at < {}))")
         elif status == "pending":
             clauses.append("u.status IN ('pending_review', 'pending_activation')")
         elif status == "suspended":
             clauses.append("u.status = 'suspended'")
         elif status == "rejected":
             clauses.append("u.status = 'rejected'")
-        if mailbox is not None:
-            args.append(_CONSUMER_DOMAINS)
-            match = f"{_DOMAIN_SQL} = ANY({{}})"
-            clauses.append(match if mailbox == "personal" else f"NOT {match}")
-        where_sql = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+        where_sql = f" WHERE {' AND '.join(clauses)}"
         count_rows = await User.raw(f"SELECT COUNT(*) AS total FROM users u{where_sql}", *args)
-        page_args = [*args, limit, offset]
+        # Presence lists by most recent activity (latest first); everyone else in sign-up order.
+        order = {
+            "online": "u.last_seen_at DESC",
+            "offline": "a.last_activity_at DESC NULLS LAST",
+        }.get(status or "", "u.created_at DESC")
         rows = await User.raw(
-            "SELECT u.id, u.email, u.full_name, u.role, u.status, u.profession, u.organization, "
-            "u.created_at, u.last_login_at, u.daily_quota_override, "
-            "COALESCE(a.login_count, 0) AS login_count FROM users u "
-            "LEFT JOIN (SELECT \"user\", COUNT(*) AS login_count FROM user_activity "
-            "WHERE event_type = 'login' GROUP BY \"user\") a ON a.\"user\" = u.id"
-            f"{where_sql} ORDER BY u.created_at DESC, u.id LIMIT {{}} OFFSET {{}}",
-            *page_args,
+            f"{_USER_ROWS_SQL}{where_sql} ORDER BY {order}, u.id LIMIT {{}} OFFSET {{}}",
+            *args,
+            limit,
+            offset,
         )
         return UserPage(
-            items=[
-                UserSummary(
-                    **{
-                        **row,
-                        "status": _display_status(row["status"], row["last_login_at"]),
-                        "account_status": row["status"],
-                    }
-                )
-                for row in rows
-            ],
+            items=[_user_summary(row, now) for row in rows],
             total=int(count_rows[0]["total"]),
             limit=limit,
             offset=offset,
@@ -249,21 +299,27 @@ class AdminService:
         if user is None:
             raise UserNotFoundError(str(user_id))
         counts = await UserActivity.raw(
-            "SELECT COUNT(*) AS login_count FROM user_activity WHERE \"user\" = {} AND event_type = 'login'",
+            "SELECT COUNT(*) FILTER (WHERE event_type = 'login') AS login_count, MAX(occurred_at) AS last_activity_at, "
+            "COUNT(*) FILTER (WHERE event_type = 'question' AND occurred_at >= NOW() - INTERVAL '30 days') "
+            'AS recent_question_count FROM user_activity WHERE "user" = {}',
             user.id,
         )
+        now = _now()
         return UserDetail(
             id=user.id,
             email=user.email,
             full_name=user.full_name,
             role=cast(Role, user.role),
-            status=_display_status(user.status, user.last_login_at),
+            status=_display_status(user.status, user.last_login_at, now),
             account_status=AccountStatus(user.status),
             profession=cast(Profession | None, user.profession),
             organization=user.organization,
             created_at=user.created_at,
             last_login_at=user.last_login_at,
             login_count=int(counts[0]["login_count"]),
+            recent_question_count=int(counts[0]["recent_question_count"]),
+            last_activity_at=counts[0]["last_activity_at"],
+            online=is_online(user.last_seen_at, now),
             daily_quota_override=user.daily_quota_override,
             intended_use=user.intended_use,
             email_verified_at=user.email_verified_at,
@@ -331,61 +387,54 @@ class AdminService:
             )
             await User.delete().where(User.id == user.id).run()
 
-    async def domain_accounts(self, domain: str) -> DomainAccounts:
-        """Accounts left on a personal domain; asked before the admin decides to keep or suspend them."""
-        rows = await User.raw(
-            f"SELECT COUNT(*) FILTER (WHERE u.status = 'active') AS active, "
-            f"COUNT(*) FILTER (WHERE u.status IN ('pending_review', 'pending_activation')) AS pending "
-            f"FROM users u WHERE u.role = 'user' AND {_DOMAIN_SQL} = {{}}",
-            domain,
-        )
-        return DomainAccounts(domain=domain, active=int(rows[0]["active"]), pending=int(rows[0]["pending"]))
-
-    async def suspend_domain(self, actor: User, domain: str) -> DomainSuspension:
-        """Suspend the active user accounts of a closed personal domain; each one is audited like a manual suspension.
-
-        Never automatic: closing a domain keeps existing accounts, this runs only when the admin asks for it.
-        """
-        if domain not in CONSUMER_DOMAINS:
-            raise ValidationError("Seuls les domaines de messagerie personnelle peuvent être suspendus en bloc")
-        if domain in (await current_settings()).allowed_email_domains:
-            raise DomainStillAllowedError()
-        users = await User.objects().where(
-            (User.role == "user") & (User.status == AccountStatus.ACTIVE.value) & User.email.like(f"%@{domain}")
-        )
-        for user in users:
-            await self._auth.transition(
-                user, AccountStatus.SUSPENDED, actor_id=actor.id, by_admin=True, details={"closed_domain": domain}
-            )
-        return DomainSuspension(domain=domain, suspended=len(users))
-
     async def activity(self, days: int) -> ActivityPage:
         days = validate_admin_days(days)
-        start = _period_start(days)
+        now = _now()
+        start = _period_start(days, now=now)
         counts = await UserActivity.raw(
             "SELECT COUNT(*) AS total_events, "
             "COUNT(*) FILTER (WHERE event_type = 'login') AS login_count, "
             "COUNT(*) FILTER (WHERE event_type = 'question') AS question_count "
-            "FROM user_activity WHERE occurred_at >= {}",
+            'FROM user_activity a JOIN users u ON u.id = a."user" WHERE a.occurred_at >= {} AND ' + _USERS_ONLY,
             start,
         )
-        active, inactive = await _active_counts()
+        active, inactive = await _active_counts(now)
         rows = await UserActivity.raw(
             'SELECT a.id, a."user" AS user_id, u.email, u.full_name, a.event_type, a.occurred_at '
-            "FROM user_activity a JOIN users u ON u.id = a.\"user\" "
-            "WHERE a.occurred_at >= {} ORDER BY a.occurred_at DESC, a.id DESC LIMIT 100",
+            'FROM user_activity a JOIN users u ON u.id = a."user" '
+            "WHERE a.occurred_at >= {} AND " + _USERS_ONLY + " ORDER BY a.occurred_at DESC, a.id DESC LIMIT 100",
             start,
         )
-        cutoff = _cutoff(ACTIVE_DAYS)
+        questioning = await UserActivity.raw(
+            'SELECT COUNT(DISTINCT a."user") AS users FROM user_activity a JOIN users u ON u.id = a."user" '
+            "WHERE a.event_type = 'question' AND a.occurred_at >= {} AND " + _USERS_ONLY,
+            start,
+        )
+        heat_rows = await UserActivity.raw(
+            "SELECT EXTRACT(ISODOW FROM a.occurred_at AT TIME ZONE 'UTC')::int AS weekday, "
+            "EXTRACT(HOUR FROM a.occurred_at AT TIME ZONE 'UTC')::int AS hour, COUNT(*) AS questions "
+            'FROM user_activity a JOIN users u ON u.id = a."user" '
+            "WHERE a.event_type = 'question' AND a.occurred_at >= {} AND " + _USERS_ONLY
+            + " GROUP BY 1, 2 ORDER BY 1, 2",
+            start,
+        )
+        median_rows = await UserActivity.raw(
+            _SESSIONS_SQL + "SELECT percentile_cont(0.5) WITHIN GROUP "
+            "(ORDER BY EXTRACT(EPOCH FROM ended_at - started_at) / 60) AS minutes "
+            "FROM sessions WHERE ended_at IS NOT NULL",
+            start,
+        )
+        session_rows = await UserActivity.raw(
+            _SESSIONS_SQL + 'SELECT s."user" AS user_id, u.email, u.full_name, s.started_at, s.questions, s.ended_at '
+            'FROM sessions s JOIN users u ON u.id = s."user" ORDER BY s.started_at DESC LIMIT {}',
+            start,
+            _RECENT_SESSIONS,
+        )
         inactive_rows = await User.raw(
-            "SELECT u.id, u.email, u.full_name, u.role, u.status, u.profession, u.organization, "
-            "u.created_at, u.last_login_at, u.daily_quota_override, "
-            "COALESCE(a.login_count, 0) AS login_count FROM users u "
-            "LEFT JOIN (SELECT \"user\", COUNT(*) AS login_count FROM user_activity "
-            "WHERE event_type = 'login' GROUP BY \"user\") a ON a.\"user\" = u.id "
-            "WHERE u.status = 'active' AND (u.last_login_at IS NULL OR u.last_login_at < {}) "
+            f"{_USER_ROWS_SQL} WHERE {_USERS_ONLY} AND u.status = 'active' "
+            "AND (u.last_login_at IS NULL OR u.last_login_at < {}) "
             "ORDER BY u.last_login_at ASC NULLS FIRST, u.id LIMIT 100",
-            cutoff,
+            _cutoff(ACTIVE_DAYS, now=now),
         )
         summary = counts[0]
         return ActivityPage(
@@ -397,13 +446,48 @@ class AdminService:
                 session_count=int(summary["login_count"]),
                 active_users=active,
                 inactive_users=inactive,
+                questioning_users=int(questioning[0]["users"]),
+                median_session_minutes=(
+                    round(float(median_rows[0]["minutes"]), 1) if median_rows[0]["minutes"] is not None else None
+                ),
             ),
             items=rows,
-            inactive_users=[
-                UserSummary(**{**row, "status": "inactive", "account_status": AccountStatus.ACTIVE})
-                for row in inactive_rows
+            inactive_users=[_user_summary(row, now, status="inactive") for row in inactive_rows],
+            heatmap=[HeatCell(**row) for row in heat_rows],
+            sessions=[
+                SessionItem(
+                    user_id=row["user_id"],
+                    email=row["email"],
+                    full_name=row["full_name"],
+                    started_at=row["started_at"],
+                    questions=int(row["questions"]),
+                    duration_minutes=_minutes(row["started_at"], row["ended_at"]),
+                )
+                for row in session_rows
             ],
         )
+
+    async def presence(self, period: PresencePeriod) -> PresenceSeries:
+        """Distinct users active in each slot: the overview's "connected users" chart (admin excluded)."""
+        step, count = _PRESENCE_SLOTS[period]
+        now = _now()
+        last = now.replace(minute=0, second=0, microsecond=0)
+        if step == timedelta(days=1):
+            last = last.replace(hour=0)
+        first = last - step * (count - 1)
+        rows = await UserActivity.raw(
+            'SELECT g.slot AS at, COUNT(DISTINCT a."user") AS users '
+            "FROM generate_series({}::timestamptz, {}::timestamptz, {}::interval) AS g(slot) "
+            'LEFT JOIN (user_activity a JOIN users u ON u.id = a."user" AND ' + _USERS_ONLY + ") "
+            "ON a.occurred_at >= g.slot AND a.occurred_at < g.slot + {}::interval "
+            "GROUP BY g.slot ORDER BY g.slot",
+            first,
+            last,
+            step,
+            step,
+        )
+        points = [PresencePoint(at=row["at"], users=int(row["users"])) for row in rows]
+        return PresenceSeries(period=period, points=points)
 
     async def analytics(self, days: int) -> AdminAnalytics:
         days = validate_admin_days(days)
@@ -413,7 +497,9 @@ class AdminService:
             "SELECT COUNT(*) AS requests, "
             "COUNT(*) FILTER (WHERE http_status >= 400) AS errors, "
             "COUNT(*) FILTER (WHERE http_status < 400) AS successes, "
-            "AVG(latency_ms) AS average_latency_ms, COALESCE(SUM(cost_usd), 0) AS total_cost_usd "
+            "AVG(latency_ms) AS average_latency_ms, "
+            "percentile_cont(0.95) WITHIN GROUP (ORDER BY latency_ms) AS p95_latency_ms, "
+            "COALESCE(SUM(cost_usd), 0) AS total_cost_usd "
             "FROM usage_events WHERE created_at >= {}",
             start,
         )
@@ -442,6 +528,7 @@ class AdminService:
             average_latency_ms=(
                 float(summary["average_latency_ms"]) if summary["average_latency_ms"] is not None else None
             ),
+            p95_latency_ms=float(summary["p95_latency_ms"]) if summary["p95_latency_ms"] is not None else None,
             total_cost_usd=summary["total_cost_usd"],
             by_day=[
                 AnalyticsDay.model_validate({
@@ -488,11 +575,9 @@ class AdminService:
             raise RuntimeError("Global settings row is missing after initialization")
         return SettingsResponse(
             registration_mode=cast(RegistrationMode, row.registration_mode),
-            allowed_email_domains=row.allowed_email_domains,
             default_daily_quota=row.default_daily_quota,
             monthly_budget_usd=float(row.monthly_budget_usd),
             conversation_retention_days=row.conversation_retention_days,
-            banner_message=row.banner_message or "",
             updated_at=row.updated_at,
             updated_by=row.updated_by,
         )
@@ -500,11 +585,9 @@ class AdminService:
     async def update_settings(self, actor: User, data: SettingsPatch) -> SettingsResponse:
         column_map = {
             "registration_mode": AppSettings.registration_mode,
-            "allowed_email_domains": AppSettings.allowed_email_domains,
             "default_daily_quota": AppSettings.default_daily_quota,
             "monthly_budget_usd": AppSettings.monthly_budget_usd,
             "conversation_retention_days": AppSettings.conversation_retention_days,
-            "banner_message": AppSettings.banner_message,
         }
         await self.get_settings()
         async with AppSettings._meta.db.transaction():

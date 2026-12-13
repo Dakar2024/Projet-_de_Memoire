@@ -20,6 +20,8 @@ class User(Table, tablename="users"):
     approved_at               = Timestamptz(null=True, default=None)
     approved_by               = ForeignKey(references="self", null=True, default=None, on_delete=OnDelete.set_null)
     last_login_at             = Timestamptz(null=True, default=None)
+    # Presence (features/auth/presence.py): last request of the open session, cleared on sign-out.
+    last_seen_at              = Timestamptz(null=True, default=None)
     rejection_reason          = Text(null=True, default=None)
     terms_accepted_at         = Timestamptz(null=True, default=None)
     no_patient_data_pledge_at = Timestamptz(null=True, default=None)

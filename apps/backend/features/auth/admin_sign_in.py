@@ -12,7 +12,6 @@ from uuid import UUID
 
 from features.audit.service import record
 from features.auth import mfa
-from features.auth.email_domains import normalize_email
 from features.auth.exceptions import (
     InvalidCredentialsError,
     InvalidMfaCodeError,
@@ -25,6 +24,7 @@ from features.auth.helpers import (
     create_mfa_challenge,
     decode_mfa_challenge,
     hash_password,
+    normalize_email,
     password_needs_rehash,
     verify_password,
 )

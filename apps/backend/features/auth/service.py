@@ -12,12 +12,10 @@ from features.app_settings.service import RegistrationMode, get_settings
 from features.audit.service import record
 from features.auth import emails
 from features.auth.avatar import avatar_value, normalize_photo
-from features.auth.email_domains import may_register, may_skip_review, normalize_email
 from features.auth.emails import Mailer
 from features.auth.exceptions import (
     AccountBlockedError,
     AdminSignInRequiredError,
-    EmailNotProfessionalError,
     InvalidCredentialsError,
     InvalidTokenError,
     LastAdminError,
@@ -27,6 +25,7 @@ from features.auth.helpers import (
     burn_password_check,
     create_access_token,
     hash_password,
+    normalize_email,
     password_needs_rehash,
     verify_password,
 )
@@ -119,15 +118,12 @@ class AuthService:
     # ── Registration ─────────────────────────────────────────────────────────
 
     async def register(self, data: RegisterRequest) -> None:
-        """File an access request and e-mail the admins; a listed institution gets its activation link at once.
+        """File an access request and e-mail the admins: any address may ask, an admin reviews every account.
 
         Same outcome whether the address is new or known: nobody learns who has an account.
         """
         email = normalize_email(data.email)
-        config = await get_settings()
-        if not may_register(email, config.allowed_email_domains):
-            raise EmailNotProfessionalError()
-        if config.registration_mode is RegistrationMode.INVITE_ONLY:
+        if (await get_settings()).registration_mode is RegistrationMode.INVITE_ONLY:
             raise RegistrationClosedError()
 
         # Hashed before the lookup, for a known address too: both answers take the same time.
@@ -138,14 +134,13 @@ class AuthService:
             return
 
         now = _now()
-        auto = config.registration_mode is RegistrationMode.OPEN_DOMAINS and may_skip_review(
-            email, config.allowed_email_domains
-        )
         user = User(
             email=email,
             hashed_password=hashed,
-            status=(AccountStatus.PENDING_ACTIVATION if auto else AccountStatus.PENDING_REVIEW).value,
-            approved_at=now if auto else None,
+            full_name=data.full_name,
+            profession=data.profession,
+            organization=data.organization,
+            status=AccountStatus.PENDING_REVIEW.value,
             terms_accepted_at=now,
             no_patient_data_pledge_at=now,
         )
@@ -161,12 +156,14 @@ class AuthService:
             action="user.register",
             target_type="user",
             target_id=user.id,
-            details={"auto_approved": auto},
         )
-        if auto:
-            await self.send_activation(user)
-            return
-        message = emails.access_request_email(user.email)
+        message = emails.access_request_email(
+            user_id=str(user.id),
+            full_name=data.full_name,
+            email=user.email,
+            profession=data.profession,
+            organization=data.organization,
+        )
         for admin_email in await self._active_admin_emails():
             await self._mailer.send(admin_email, message)
 

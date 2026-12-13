@@ -8,8 +8,7 @@ from features.app_settings.tables import SINGLETON_ID, AppSettings
 
 
 class RegistrationMode(StrEnum):
-    ADMIN_REVIEW = "admin_review"  # every completed profile goes to an admin
-    OPEN_DOMAINS = "open_domains"  # allowed domains are activated at once, the others reviewed
+    ADMIN_REVIEW = "admin_review"  # any address may ask, an admin reviews every account
     INVITE_ONLY  = "invite_only"   # registration closed (invitations are not built yet)
 
 
@@ -17,12 +16,10 @@ class SettingsSnapshot(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     registration_mode:           RegistrationMode
-    allowed_email_domains:       list[str]
     default_daily_quota:         int
     monthly_budget_usd:          Decimal
     conversation_retention_days: int | None
     admin_trace_visible:         bool
-    banner_message:              str | None
 
 
 async def get_settings() -> SettingsSnapshot:
