@@ -428,6 +428,7 @@ pyright bloquants, backend (ruff, pyright, tests), frontend (tsc, vitest), audit
 
 | Besoin | Où regarder |
 |---|---|
+| Mettre en ligne (déploiement automatique à chaque push sur `main`) | `deploy/README.md` |
 | Sauvegarder le lac, Airflow et la base vectorielle | `./scripts/sauvegarde.sh` (rotation des 4 dernières copies) |
 | Vérifier qu'une sauvegarde se restaure | `./scripts/verifier_restauration_rag.sh`, `./scripts/verifier_restauration_lac_airflow.sh` |
 | Tout restaurer | `./scripts/restaurer.sh` |

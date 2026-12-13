@@ -1,0 +1,123 @@
+# Genomica en production : images publiées par la CI (.github/workflows/deploy.yml), lancées par
+# deploy/deploy.sh. Seul le frontend est publié, sur 127.0.0.1 : nginx de l'hôte le sert en HTTPS.
+# Le backend n'est joignable que par le frontend, sur le réseau interne du projet.
+# Interpolation (${POSTGRES_*}) : --env-file apps/backend/.env, passé par deploy.sh.
+name: genomica-apps
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+x-backend: &backend
+  image: ghcr.io/dakar2024/genomica-backend:${IMAGE_TAG:?IMAGE_TAG manquant (SHA du commit déployé)}
+  env_file:
+    - backend/.env
+  environment:
+    POSTGRES_HOST: db
+    POSTGRES_PORT: 5432
+    REDIS_URL: redis://redis:6379/0
+  security_opt:
+    - no-new-privileges:true
+  logging: *logging
+  restart: unless-stopped
+
+services:
+
+  # Applique les migrations au démarrage (CMD de l'image), puis sert l'API.
+  api:
+    <<: *backend
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+    networks:
+      - default
+      - rag-api-ingress
+      - lake-app-ingress
+
+  # Attend l'API : les migrations doivent être appliquées avant le premier job.
+  worker:
+    <<: *backend
+    command: huey_consumer core.tasks.huey -w 2 -k thread
+    depends_on:
+      api:
+        condition: service_healthy
+
+  frontend:
+    image: ghcr.io/dakar2024/genomica-frontend:${IMAGE_TAG:?IMAGE_TAG manquant (SHA du commit déployé)}
+    environment:
+      API_INTERNAL_URL: http://api:8000
+      # nginx réécrit X-Forwarded-For avec l'adresse du visiteur : sans cela, tous partageraient une limite de débit.
+      TRUST_PROXY: "true"
+    ports:
+      - "127.0.0.1:3001:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    # « / » redirige sans appeler le backend : la sonde ne mesure que le serveur du frontend.
+    healthcheck:
+      test: ["CMD", "bun", "-e", "fetch('http://127.0.0.1:3000/',{redirect:'manual'}).then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    logging: *logging
+    restart: unless-stopped
+
+  # Aucun port publié : maintenance par `docker compose exec db psql`.
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: ${POSTGRES_DB:?}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    # Laisse PostgreSQL terminer proprement au lieu d'un arrêt brutal après 10 s.
+    stop_grace_period: 60s
+    logging: *logging
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    logging: *logging
+    restart: unless-stopped
+
+networks:
+  # Créés par la pile données/RAG (docker-compose.yml), qui doit tourner avant celle-ci.
+  rag-api-ingress:
+    external: true
+    name: genomique_rag-api-ingress
+  lake-app-ingress:
+    external: true
+    name: genomique_lake-app-ingress
+
+volumes:
+  postgres_data:
+  redis_data:
