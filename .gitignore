@@ -30,3 +30,9 @@ data/e3b/
 
 # Réglages d’éditeur personnels (les racines des sources sont dans pyproject.toml)
 .vscode/
+
+# Dossier de rédaction du mémoire : local uniquement, jamais suivi par Git.
+redaction_memoire/
+
+# Documents de candidature personnels
+candidature/
