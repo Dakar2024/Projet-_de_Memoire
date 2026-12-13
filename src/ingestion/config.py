@@ -13,7 +13,6 @@ TOOL_NAME = "rag-genomique-ingestion"
 # Chemins ancrés sur la racine du dépôt, indépendants du répertoire courant.
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DATA_EXTERNAL_DIR = PROJECT_ROOT / "data" / "external"
-DATA_RAW_DIR = PROJECT_ROOT / "data" / "raw"
 
 # Couches du médaillon : un bucket MinIO chacune, ou un sous-dossier de DEFAULT_LAKE_DIR en local.
 RAW = "raw"

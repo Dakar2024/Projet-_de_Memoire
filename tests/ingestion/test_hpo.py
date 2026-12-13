@@ -107,44 +107,6 @@ def test_fetch_hpo_term_details_makes_no_request_for_empty_list():
     assert fetch_hpo_term_details([]) == {}
 
 
-def test_enrich_hpo_rows_adds_definition_synonyms_xrefs():
-    from ingestion.hpo import enrich_hpo_rows
-
-    rows = [{"gene_symbol": "HBB", "hpo_id": "HP:0001878", "hpo_name": "Hemolytic anemia"}]
-    term_details = {
-        "HP:0001878": {
-            "definition": "A type of anemia caused by hemolysis.",
-            "synonyms": ["Haemolytic anaemia"],
-            "xrefs": ["UMLS:C0002878"],
-        }
-    }
-
-    result = enrich_hpo_rows(rows, term_details)
-
-    assert result == [
-        {
-            "gene_symbol": "HBB",
-            "hpo_id": "HP:0001878",
-            "hpo_name": "Hemolytic anemia",
-            "definition": "A type of anemia caused by hemolysis.",
-            "synonyms": ["Haemolytic anaemia"],
-            "xrefs": ["UMLS:C0002878"],
-        }
-    ]
-
-
-def test_enrich_hpo_rows_defaults_to_empty_when_term_missing():
-    from ingestion.hpo import enrich_hpo_rows
-
-    rows = [{"gene_symbol": "HBS1L", "hpo_id": "HP:9999999", "hpo_name": "Unknown"}]
-
-    result = enrich_hpo_rows(rows, term_details={})
-
-    assert result[0]["definition"] == ""
-    assert result[0]["synonyms"] == []
-    assert result[0]["xrefs"] == []
-
-
 def test_release_url_for_builds_a_tagged_download_url():
     assert release_url_for("v2026-09-01") == (
         "https://github.com/obophenotype/human-phenotype-ontology/releases/"

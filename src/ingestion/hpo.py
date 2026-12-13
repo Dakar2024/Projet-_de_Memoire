@@ -87,22 +87,6 @@ def fetch_hpo_term_details(
     return details
 
 
-def enrich_hpo_rows(rows: list[dict], term_details: dict[str, dict]) -> list[dict]:
-    """Ajoute definition/synonyms/xrefs à chaque ligne HPO ; champs vides si le terme est inconnu."""
-    enriched = []
-    for row in rows:
-        details = term_details.get(row["hpo_id"], {})
-        enriched.append(
-            {
-                **row,
-                "definition": details.get("definition", ""),
-                "synonyms": details.get("synonyms", []),
-                "xrefs": details.get("xrefs", []),
-            }
-        )
-    return enriched
-
-
 def download_file(url: str, destination: Path, force: bool = False) -> Path:
     """Télécharge un fichier public HPO (pas de clé, pas de rate limit)."""
     return download_to_file(url, destination, force=force)
