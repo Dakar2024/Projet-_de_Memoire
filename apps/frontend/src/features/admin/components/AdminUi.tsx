@@ -104,24 +104,6 @@ export function MetricCard({
   )
 }
 
-export function StatusBadge({ status }: { status: AccountStatus }) {
-  const label: Record<AccountStatus, React.ReactNode> = {
-    pending_review: <Trans>En attente</Trans>,
-    pending_activation: <Trans>Activation en attente</Trans>,
-    active: <Trans>Actif</Trans>,
-    rejected: <Trans>Refusé</Trans>,
-    suspended: <Trans>Suspendu</Trans>,
-  }
-  const tone: Record<AccountStatus, string> = {
-    pending_review: 'border-warning/30 text-warning',
-    pending_activation: 'border-warning/30 text-warning',
-    active: 'border-success/30 text-success',
-    rejected: 'border-destructive/30 text-destructive',
-    suspended: 'border-destructive/30 text-destructive',
-  }
-  return <span className={cn('inline-flex whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium', tone[status])}>{label[status]}</span>
-}
-
 /** "Pending" alone hides who must act: the step (admin decides, user clicks the activation link) is shown instead. */
 const PENDING_STEP: Partial<Record<AccountStatus, React.ReactNode>> = {
   pending_review: <Trans>À valider</Trans>,

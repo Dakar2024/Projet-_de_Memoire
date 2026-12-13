@@ -120,7 +120,6 @@ api = Router(
         UsageController,
         AnalyticsController,
         list_panels,
-        # Ajouter ici les controllers des nouvelles features
     ],
 )
 

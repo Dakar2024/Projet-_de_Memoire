@@ -1,6 +1,5 @@
 import { createServerFn } from '@tanstack/react-start'
-import { getCookie, setCookie } from '@tanstack/react-start/server'
-import * as z from 'zod'
+import { getCookie } from '@tanstack/react-start/server'
 
 export const ACCENTS = ['helix', 'indigo', 'ocean', 'graphite'] as const
 export type Accent = (typeof ACCENTS)[number]
@@ -16,10 +15,3 @@ function parseAccent(value: string | undefined): Accent {
 export const getAccentFn = createServerFn({ method: 'GET' }).handler(async () =>
   parseAccent(getCookie(ACCENT_COOKIE)),
 )
-
-export const setAccentFn = createServerFn({ method: 'POST' })
-  .inputValidator(z.enum(ACCENTS))
-  .handler(async ({ data }) => {
-    setCookie(ACCENT_COOKIE, data, { path: '/', sameSite: 'lax', maxAge: 60 * 60 * 24 * 365 })
-    return data
-  })
