@@ -24,9 +24,9 @@ bun-debug.log*
 .idea
 .vscode
 
-# VCS
+# VCS — .gitignore stays: Tailwind skips the paths it lists, dist/ included, so the client and
+# server builds generate the same stylesheet (otherwise the page links a CSS file that does not exist).
 .git
-.gitignore
 
 # Env
 .env
