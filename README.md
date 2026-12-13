@@ -380,6 +380,10 @@ active ; celles de `/admin` exigent le rôle administrateur.
 | `dag_genomic_pipeline_brca` / `_sickle` | Un DAG par panel, généré depuis la configuration : sources NCBI, raw → bronze → silver → gold, contrôles, indexation RAG | À la fin de l'acquisition |
 | `dag_rappel_acquisition` | Rappels e-mail avant le run mensuel | Planifié |
 
+| Liste des DAG | Un DAG de panel : ses 16 tâches et ses derniers runs |
+|---|---|
+| ![Airflow : liste des DAG](.github/images/airflow-dags.png) | ![Airflow : DAG du panel cancer du sein](.github/images/airflow-dag.png) |
+
 Guide de prise en main (lancer un run, lire un échec, relancer une tâche) : `reference/guide_airflow.md`.
 
 ## Monitoring
