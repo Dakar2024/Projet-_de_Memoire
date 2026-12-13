@@ -7,7 +7,7 @@ push sur main ──> CI (tests, lint, scans) ──> deploy.yml : images backen
                                                          └─> SSH : deploy/deploy.sh <sha> sur le serveur
                                                                     ├─ git checkout <sha> (code de la pile données)
                                                                     ├─ docker compose up -d --build (pile données, depuis le cache)
-                                                                    └─ apps/compose.prod.yml : pull + up --wait
+                                                                    └─ apps/compose.prod.yml : pull (3 essais) + up --wait
                                                              └─> vérification de https://genomica.mantsouaka.tech
 ```
 
@@ -19,7 +19,7 @@ rouge. Une autre branche que `main` n'est jamais déployée.
 | Serveur | `deploy@vps.mantsouaka.tech` (Ubuntu 24.04, Docker, pare-feu : 22, 80, 443) |
 | Dépôt sur le serveur | `/mnt/genomica/Projet-_de_Memoire` |
 | Site public | `https://genomica.mantsouaka.tech` : nginx de l'hôte → frontend `127.0.0.1:3001` |
-| Images | `ghcr.io/dakar2024/genomica-{backend,frontend}:<sha>`, privées |
+| Images | `ghcr.io/dakar2024/genomica-{backend,frontend}:<sha>`, publiques (aucun identifiant sur le serveur) |
 | Dernier commit déployé | `~/.genomica-deployed` sur le serveur |
 
 Airflow, Grafana et la console MinIO ne sont jamais publics. On les ouvre par un tunnel SSH, par exemple :
