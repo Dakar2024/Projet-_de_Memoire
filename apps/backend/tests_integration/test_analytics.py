@@ -32,13 +32,13 @@ def test_panels_are_public(gold_client: TestClient):
 
 
 def test_figures_need_a_session(gold_client: TestClient):
-    assert gold_client.get("/api/analytics/overview").status_code == 401
+    assert gold_client.get("/api/analytics/explorer").status_code == 401
 
 
 def test_a_user_reads_every_screen(gold_client: TestClient, mailer: RecordingMailer):
     active_user(gold_client, mailer, EMAIL)
-    for route in ("overview", "genes", "review-status", "variant-types", "diseases", "reclassifications"):
-        assert gold_client.get(f"/api/analytics/{route}", params={"panel": "breast_cancer"}).status_code == 200
+    assert gold_client.get("/api/analytics/explorer").status_code == 200
+    assert gold_client.get("/api/analytics/reclassifications", params={"panel": "breast_cancer"}).status_code == 200
     latest = gold_client.get("/api/analytics/reclassifications").json()["latest"][0]
     assert latest["from"] == "B" and "from_class" not in latest
     assert gold_client.get("/api/analytics/genes/BRCA1").json()["panel"] == "breast_cancer"
@@ -46,12 +46,12 @@ def test_a_user_reads_every_screen(gold_client: TestClient, mailer: RecordingMai
 
 def test_the_admin_reads_them_too(gold_client: TestClient):
     admin_login(gold_client)
-    assert gold_client.get("/api/analytics/overview").json()["total_variants"] == 7
+    assert sum(cell[-1] for cell in gold_client.get("/api/analytics/explorer").json()["cells"]) == 7
 
 
 def test_bad_filters_are_refused(gold_client: TestClient, mailer: RecordingMailer):
     active_user(gold_client, mailer, EMAIL)
-    assert gold_client.get("/api/analytics/overview", params={"panel": "lung"}).status_code == 422
-    assert gold_client.get("/api/analytics/overview", params={"archive": "2026-10"}).status_code == 404
-    assert gold_client.get("/api/analytics/overview", params={"archive": "../x"}).status_code == 422
+    assert gold_client.get("/api/analytics/reclassifications", params={"panel": "lung"}).status_code == 422
+    assert gold_client.get("/api/analytics/explorer", params={"archive": "2026-10"}).status_code == 404
+    assert gold_client.get("/api/analytics/explorer", params={"archive": "../x"}).status_code == 422
     assert gold_client.get("/api/analytics/genes/EGFR").status_code == 404

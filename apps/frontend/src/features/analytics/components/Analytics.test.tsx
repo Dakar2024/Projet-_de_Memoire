@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { I18nProvider } from '@lingui/react'
 import { i18n } from '@lingui/core'
-import { fireEvent, render, screen } from '@testing-library/react'
-import { mockAnalyticsOverview, mockAnalyticsReclassifications, mockAnalyticsReviewStatus } from '@/shared/mocks/analytics-store'
-import { KpiCards } from './KpiCards'
+import { render, screen } from '@testing-library/react'
+import { mockAnalyticsReclassifications, mockGeneDetail } from '@/shared/mocks/analytics-store'
 import { ReclassificationChart } from './ReclassificationChart'
 import { ReviewStars } from './ReviewStars'
 
@@ -16,21 +15,6 @@ function wrap(ui: React.ReactNode) {
 }
 
 describe('Analytics components', () => {
-  it('renders KPI cards, disclaimer, skeleton, and error retry', () => {
-    const onRetry = vi.fn()
-    const { rerender } = render(wrap(<KpiCards isPending isError={false} onRetry={onRetry} />))
-    expect(screen.getByLabelText('Chargement des indicateurs')).toBeTruthy()
-
-    rerender(wrap(<KpiCards isPending={false} isError onRetry={onRetry} />))
-    const retryButton = screen.getByRole('button', { name: /Réessayer/i })
-    fireEvent.click(retryButton)
-    expect(onRetry).toHaveBeenCalledTimes(1)
-
-    const overview = mockAnalyticsOverview(undefined, '2026-10')
-    rerender(wrap(<KpiCards data={overview} isPending={false} isError={false} onRetry={onRetry} />))
-    expect(screen.getByText(/Données issues de ClinVar/)).toBeTruthy()
-  })
-
   it('renders empty message for reclassifications', () => {
     render(
       wrap(
@@ -46,8 +30,8 @@ describe('Analytics components', () => {
   })
 
   it('renders review stars highlights', () => {
-    const stars = mockAnalyticsReviewStatus()
-    render(wrap(<ReviewStars items={stars.items} />))
+    const stars = mockGeneDetail('BRCA1')?.review_stars ?? []
+    render(wrap(<ReviewStars items={stars} />))
     expect(screen.getByText('Revus par experts (3–4 étoiles)')).toBeTruthy()
     expect(screen.getByText('Sans critères (0 étoile)')).toBeTruthy()
   })

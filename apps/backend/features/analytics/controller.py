@@ -6,13 +6,9 @@ from core.guards import active_user_guard
 from features.analytics import service
 from features.analytics.lake import GoldCache, GoldSnapshot
 from features.analytics.schemas import (
-    AnalyticsDiseasesResponse,
-    AnalyticsGenesResponse,
-    AnalyticsOverview,
+    AnalyticsExplorerResponse,
     AnalyticsPanel,
     AnalyticsReclassificationsResponse,
-    AnalyticsReviewStatusResponse,
-    AnalyticsVariantTypesResponse,
     GeneDetailResponse,
     PanelsResponse,
 )
@@ -35,17 +31,9 @@ class AnalyticsController(Controller):
     tags = ["Analytics"]
     guards = [active_user_guard]
 
-    @get("/overview")
-    async def overview(
-        self, request: Request, panel: AnalyticsPanel | None = None, archive: str | None = ArchiveParam
-    ) -> AnalyticsOverview:
-        return service.overview(await _snapshot(request, archive), panel)
-
-    @get("/genes")
-    async def genes(
-        self, request: Request, panel: AnalyticsPanel | None = None, archive: str | None = ArchiveParam
-    ) -> AnalyticsGenesResponse:
-        return service.genes(await _snapshot(request, archive), panel)
+    @get("/explorer")
+    async def explorer(self, request: Request, archive: str | None = ArchiveParam) -> AnalyticsExplorerResponse:
+        return service.explorer(await _snapshot(request, archive))
 
     @get("/genes/{symbol:str}")
     async def gene_detail(
@@ -57,24 +45,6 @@ class AnalyticsController(Controller):
         if detail is None:
             raise NotFoundError("Ce gène ne fait pas partie des panels.")
         return detail
-
-    @get("/review-status")
-    async def review_status(
-        self, request: Request, panel: AnalyticsPanel | None = None, archive: str | None = ArchiveParam
-    ) -> AnalyticsReviewStatusResponse:
-        return service.review_status(await _snapshot(request, archive), panel)
-
-    @get("/variant-types")
-    async def variant_types(
-        self, request: Request, panel: AnalyticsPanel | None = None, archive: str | None = ArchiveParam
-    ) -> AnalyticsVariantTypesResponse:
-        return service.variant_types(await _snapshot(request, archive), panel)
-
-    @get("/diseases")
-    async def diseases(
-        self, request: Request, panel: AnalyticsPanel | None = None, archive: str | None = ArchiveParam
-    ) -> AnalyticsDiseasesResponse:
-        return service.diseases(await _snapshot(request, archive), panel)
 
     @get("/reclassifications")
     async def reclassifications(

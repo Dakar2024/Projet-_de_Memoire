@@ -1,21 +1,13 @@
 import { SIGNIFICANCE_CLASS_ORDER } from '@/features/assistant/significance'
+import type { AnalyticsExplorerResponse, ExplorerCell } from '@/features/analytics/explorer'
 import type {
-  AnalyticsDiseasesResponse,
-  AnalyticsGenesResponse,
-  AnalyticsOverview,
   AnalyticsPanel,
   AnalyticsReclassificationsResponse,
-  AnalyticsReviewStatusResponse,
-  AnalyticsVariantTypesResponse,
   ByClassCounts,
-  ChromosomeItem,
-  DiseaseItem,
-  GeneAnalyticsItem,
   GeneDetailResponse,
   GeneDiseaseDetail,
   GenePhenotypeDetail,
   ReviewStarItem,
-  VariantTypeItem,
 } from '@/features/analytics/schemas'
 
 type GeneSeed = {
@@ -519,56 +511,6 @@ function filterGenes(panel?: AnalyticsPanel): GeneSeed[] {
   return panel ? GENE_SEEDS.filter((gene) => gene.panel === panel) : GENE_SEEDS
 }
 
-function aggregateByClass(genes: GeneSeed[]): ByClassCounts {
-  const result: ByClassCounts = {
-    P: 0,
-    LP: 0,
-    VUS: 0,
-    LB: 0,
-    B: 0,
-    conflicting: 0,
-    other: 0,
-  }
-  for (const gene of genes) {
-    for (const key of SIGNIFICANCE_CLASS_ORDER) {
-      result[key] += gene.by_class[key]
-    }
-  }
-  return result
-}
-
-const DISEASE_COUNT_BY_PANEL: Record<'all' | AnalyticsPanel, number> = {
-  all: 442,
-  breast_cancer: 318,
-  sickle_cell: 124,
-}
-
-export function mockAnalyticsOverview(panel?: AnalyticsPanel, archive = '2026-10'): AnalyticsOverview {
-  const genes = filterGenes(panel)
-  const byClass = aggregateByClass(genes)
-  return {
-    archive,
-    panel: panel ?? null,
-    total_variants: sumClasses(byClass),
-    by_class: byClass,
-    gene_count: genes.length,
-    disease_count: DISEASE_COUNT_BY_PANEL[panel ?? 'all'],
-  }
-}
-
-export function mockAnalyticsGenes(panel?: AnalyticsPanel, archive = '2026-10'): AnalyticsGenesResponse {
-  const items: GeneAnalyticsItem[] = filterGenes(panel)
-    .map((gene) => ({
-      symbol: gene.symbol,
-      panel: gene.panel,
-      total: sumClasses(gene.by_class),
-      by_class: gene.by_class,
-    }))
-    .sort((a, b) => b.total - a.total)
-
-  return { archive, items }
-}
-
 const STAR_RATIOS: Record<0 | 1 | 2 | 3 | 4, number> = {
   0: 0.085,
   1: 0.445,
@@ -586,82 +528,6 @@ function distributeReviewStars(total: number): ReviewStarItem[] {
   const diff = total - items.reduce((sum, item) => sum + item.count, 0)
   items[1].count += diff
   return items
-}
-
-export function mockAnalyticsReviewStatus(panel?: AnalyticsPanel): AnalyticsReviewStatusResponse {
-  const total = filterGenes(panel).reduce((sum, gene) => sum + sumClasses(gene.by_class), 0)
-  return { items: distributeReviewStars(total) }
-}
-
-const VARIANT_TYPE_SHARES: Array<{ type: string; ratio: number }> = [
-  { type: 'single nucleotide variant', ratio: 0.742 },
-  { type: 'Deletion', ratio: 0.145 },
-  { type: 'Duplication', ratio: 0.056 },
-  { type: 'Insertion', ratio: 0.031 },
-  { type: 'Indel', ratio: 0.017 },
-  { type: 'Microsatellite', ratio: 0.009 },
-]
-
-export function mockAnalyticsVariantTypes(panel?: AnalyticsPanel): AnalyticsVariantTypesResponse {
-  const genes = filterGenes(panel)
-  const total = genes.reduce((sum, gene) => sum + sumClasses(gene.by_class), 0)
-
-  const byType: VariantTypeItem[] = VARIANT_TYPE_SHARES.map((entry) => ({
-    type: entry.type,
-    count: Math.round(total * entry.ratio),
-  }))
-  const typeDiff = total - byType.reduce((sum, item) => sum + item.count, 0)
-  if (byType[0]) byType[0].count += typeDiff
-
-  const chrMap = new Map<string, number>()
-  for (const gene of genes) {
-    chrMap.set(gene.chromosome, (chrMap.get(gene.chromosome) ?? 0) + sumClasses(gene.by_class))
-  }
-
-  const byChromosome: ChromosomeItem[] = Array.from(chrMap.entries())
-    .map(([chromosome, count]) => ({ chromosome, count }))
-    .sort((a, b) => {
-      const aNum = Number(a.chromosome)
-      const bNum = Number(b.chromosome)
-      if (!Number.isNaN(aNum) && !Number.isNaN(bNum)) return aNum - bNum
-      if (!Number.isNaN(aNum)) return -1
-      if (!Number.isNaN(bNum)) return 1
-      return a.chromosome.localeCompare(b.chromosome)
-    })
-
-  return { by_type: byType, by_chromosome: byChromosome }
-}
-
-const DISEASES_BREAST: DiseaseItem[] = [
-  { name: 'Hereditary breast and ovarian cancer syndrome', medgen_cui: 'C0677776', variant_count: 40280 },
-  { name: 'Hereditary breast carcinoma', medgen_cui: 'C0346153', variant_count: 15800 },
-  { name: 'Ataxia-telangiectasia', medgen_cui: 'C0004135', variant_count: 6820 },
-  { name: 'Li-Fraumeni syndrome', medgen_cui: 'C0085390', variant_count: 3980 },
-  { name: 'Hereditary diffuse gastric cancer', medgen_cui: 'C1856969', variant_count: 2340 },
-  { name: 'Cowden syndrome 1', medgen_cui: 'C0018553', variant_count: 1920 },
-  { name: 'Fanconi anemia complementation group D1', medgen_cui: 'C1842619', variant_count: 1420 },
-  { name: 'Peutz-Jeghers syndrome', medgen_cui: 'C0031269', variant_count: 1410 },
-  { name: 'Fanconi anemia complementation group S', medgen_cui: 'C4551595', variant_count: 410 },
-  { name: 'Fanconi anemia complementation group N', medgen_cui: 'C1864920', variant_count: 340 },
-]
-
-const DISEASES_SICKLE: DiseaseItem[] = [
-  { name: 'Sickle cell anemia', medgen_cui: 'C0002895', variant_count: 680 },
-  { name: 'G6PD deficiency', medgen_cui: 'C0017758', variant_count: 650 },
-  { name: 'Fetal hemoglobin quantitative trait', medgen_cui: 'C1838142', variant_count: 610 },
-  { name: 'Beta-thalassemia', medgen_cui: 'C0005283', variant_count: 420 },
-  { name: 'Hereditary persistence of fetal hemoglobin', medgen_cui: 'C0272026', variant_count: 410 },
-  { name: 'Dias-Logan syndrome', medgen_cui: 'C4310726', variant_count: 280 },
-]
-
-export function mockAnalyticsDiseases(panel?: AnalyticsPanel): AnalyticsDiseasesResponse {
-  const items =
-    panel === 'breast_cancer'
-      ? DISEASES_BREAST
-      : panel === 'sickle_cell'
-        ? DISEASES_SICKLE
-        : [...DISEASES_BREAST, ...DISEASES_SICKLE].sort((a, b) => b.variant_count - a.variant_count)
-  return { items }
 }
 
 export function mockAnalyticsReclassifications(): AnalyticsReclassificationsResponse {
@@ -688,5 +554,21 @@ export function mockGeneDetail(symbol: string): GeneDetailResponse | null {
     review_stars: distributeReviewStars(total),
     diseases: seed.diseases,
     phenotypes: seed.phenotypes,
+  }
+}
+
+/** Coarse explorer cube for the mock mode: every variant of a gene and class at 1 star, as SNVs. */
+export function mockAnalyticsExplorer(archive = '2026-10'): AnalyticsExplorerResponse {
+  const genes = filterGenes(undefined)
+  return {
+    archive,
+    genes: genes.map((gene) => ({ symbol: gene.symbol, panel: gene.panel })),
+    diseases: [],
+    cells: genes.flatMap((gene) =>
+      SIGNIFICANCE_CLASS_ORDER.filter((cls) => gene.by_class[cls] > 0).map(
+        (cls): ExplorerCell => [gene.symbol, cls, 1, 'single nucleotide variant', gene.by_class[cls]],
+      ),
+    ),
+    disease_cells: [],
   }
 }

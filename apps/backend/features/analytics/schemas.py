@@ -24,59 +24,9 @@ class ByClassCounts(BaseModel):
     other: int = 0
 
 
-class AnalyticsOverview(BaseModel):
-    archive: str
-    panel: AnalyticsPanel | None
-    total_variants: int
-    by_class: ByClassCounts
-    gene_count: int
-    disease_count: int
-
-
-class GeneAnalyticsItem(BaseModel):
-    symbol: str
-    panel: AnalyticsPanel
-    total: int
-    by_class: ByClassCounts
-
-
-class AnalyticsGenesResponse(BaseModel):
-    archive: str
-    items: list[GeneAnalyticsItem]
-
-
 class ReviewStarItem(BaseModel):
     stars: Stars
     count: int
-
-
-class AnalyticsReviewStatusResponse(BaseModel):
-    items: list[ReviewStarItem]
-
-
-class VariantTypeItem(BaseModel):
-    type: str
-    count: int
-
-
-class ChromosomeItem(BaseModel):
-    chromosome: str
-    count: int
-
-
-class AnalyticsVariantTypesResponse(BaseModel):
-    by_type: list[VariantTypeItem]
-    by_chromosome: list[ChromosomeItem]
-
-
-class DiseaseItem(BaseModel):
-    name: str
-    medgen_cui: str
-    variant_count: int
-
-
-class AnalyticsDiseasesResponse(BaseModel):
-    items: list[DiseaseItem]
 
 
 class ReclassificationMonthItem(BaseModel):
@@ -126,6 +76,33 @@ class GeneDetailResponse(BaseModel):
     review_stars: list[ReviewStarItem]
     diseases: list[GeneDiseaseDetail]
     phenotypes: list[GenePhenotypeDetail]
+
+
+# Rows as tuples: the explorer ships every cell of the archive, and keys repeated a thousand times outweigh the data.
+ExplorerCell = tuple[str, SignificanceClass, Stars | None, str, int]
+"""gene, class, review stars (None when ClinVar gives no rating), variant type, variant count."""
+ExplorerDiseaseCell = tuple[str, SignificanceClass, str, int]
+"""gene, class, MedGen CUI, number of distinct variants linked to that disease."""
+
+
+class ExplorerGene(BaseModel):
+    symbol: str
+    panel: AnalyticsPanel
+
+
+class ExplorerDisease(BaseModel):
+    medgen_cui: str
+    name: str
+
+
+class AnalyticsExplorerResponse(BaseModel):
+    """Whole archive, cut by gene × class × stars × type: the page cross-filters it without another request."""
+
+    archive: str
+    genes: list[ExplorerGene]
+    diseases: list[ExplorerDisease]
+    cells: list[ExplorerCell]
+    disease_cells: list[ExplorerDiseaseCell]
 
 
 class PanelSummary(CamelModel):

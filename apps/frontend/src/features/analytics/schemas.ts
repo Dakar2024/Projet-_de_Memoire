@@ -24,59 +24,9 @@ export const geneSymbolInputSchema = z.object({
 
 export type ByClassCounts = Record<SignificanceClass, number>
 
-export type AnalyticsOverview = {
-  archive: string
-  panel: AnalyticsPanel | null
-  total_variants: number
-  by_class: ByClassCounts
-  gene_count: number
-  disease_count: number
-}
-
-export type GeneAnalyticsItem = {
-  symbol: string
-  panel: AnalyticsPanel
-  total: number
-  by_class: ByClassCounts
-}
-
-export type AnalyticsGenesResponse = {
-  archive: string
-  items: GeneAnalyticsItem[]
-}
-
 export type ReviewStarItem = {
   stars: 0 | 1 | 2 | 3 | 4
   count: number
-}
-
-export type AnalyticsReviewStatusResponse = {
-  items: ReviewStarItem[]
-}
-
-export type VariantTypeItem = {
-  type: string
-  count: number
-}
-
-export type ChromosomeItem = {
-  chromosome: string
-  count: number
-}
-
-export type AnalyticsVariantTypesResponse = {
-  by_type: VariantTypeItem[]
-  by_chromosome: ChromosomeItem[]
-}
-
-export type DiseaseItem = {
-  name: string
-  medgen_cui: string
-  variant_count: number
-}
-
-export type AnalyticsDiseasesResponse = {
-  items: DiseaseItem[]
 }
 
 export type ReclassificationMonthItem = {

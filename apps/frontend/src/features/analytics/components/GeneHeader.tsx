@@ -1,9 +1,8 @@
 import { Link, useParams } from '@tanstack/react-router'
 import { Trans } from '@lingui/react/macro'
-import { ArrowLeft, MapPin, MessageSquarePlus } from 'lucide-react'
+import { ArrowLeft, Dna, MapPin, MessageSquarePlus } from 'lucide-react'
 import type { GeneDetailResponse } from '@/features/analytics/schemas'
 import { Button } from '@/shared/components/ui/button'
-import { PanelBadge } from './KpiCards'
 
 export function GeneHeader({ gene }: { gene: GeneDetailResponse }) {
   const { lang } = useParams({ from: '/$lang' })
@@ -40,5 +39,14 @@ export function GeneHeader({ gene }: { gene: GeneDetailResponse }) {
         <p className="max-w-3xl text-sm leading-relaxed text-foreground/90">{gene.description}</p>
       </div>
     </header>
+  )
+}
+
+function PanelBadge({ panel }: { panel: GeneDetailResponse['panel'] }) {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/60 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+      <Dna className="size-3 text-primary" aria-hidden="true" />
+      {panel === 'breast_cancer' ? <Trans>Cancer du sein</Trans> : <Trans>Drépanocytose</Trans>}
+    </span>
   )
 }

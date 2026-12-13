@@ -1,6 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Star } from 'lucide-react'
-import type { AnalyticsReviewStatusResponse, ReviewStarItem } from '@/features/analytics/schemas'
+import type { ReviewStarItem } from '@/features/analytics/schemas'
 import { cn } from '@/lib/utils'
 import { AnalyticsBlockCard, BlockEmpty, BlockError, BlockSkeleton, formatPercent } from './AnalyticsBlockState'
 
@@ -103,4 +103,3 @@ export function ReviewStars({ items, isPending = false, isError = false, onRetry
   )
 }
 
-export type { AnalyticsReviewStatusResponse }

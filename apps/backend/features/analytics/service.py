@@ -7,17 +7,12 @@ import polars as pl
 from core.exceptions import NotFoundError
 from features.analytics.lake import GoldSnapshot
 from features.analytics.schemas import (
-    AnalyticsDiseasesResponse,
-    AnalyticsGenesResponse,
-    AnalyticsOverview,
+    AnalyticsExplorerResponse,
     AnalyticsPanel,
     AnalyticsReclassificationsResponse,
-    AnalyticsReviewStatusResponse,
-    AnalyticsVariantTypesResponse,
     ByClassCounts,
-    ChromosomeItem,
-    DiseaseItem,
-    GeneAnalyticsItem,
+    ExplorerDisease,
+    ExplorerGene,
     GeneDetailResponse,
     GeneDiseaseDetail,
     GenePhenotypeDetail,
@@ -27,7 +22,6 @@ from features.analytics.schemas import (
     ReclassificationLatestItem,
     ReclassificationMonthItem,
     ReviewStarItem,
-    VariantTypeItem,
 )
 from features.analytics.significance import classify_significance
 
@@ -37,7 +31,6 @@ API_PANEL: dict[str, AnalyticsPanel] = {gold: api for api, gold in GOLD_PANEL.it
 PANEL_ORDER: tuple[PanelId, ...] = ("brca", "sickle")
 
 # Lists the screens show whole, without paging: the longest tail adds nothing readable to a chart.
-TOP_DISEASES = 12
 TOP_GENE_DISEASES = 15
 TOP_GENE_PHENOTYPES = 40
 LATEST_RECLASSIFICATIONS = 10
@@ -60,77 +53,47 @@ def _review_stars(variants: pl.DataFrame) -> list[ReviewStarItem]:
     return [ReviewStarItem(stars=level, count=counts.get(level, 0)) for level in STAR_LEVELS]  # pyright: ignore[reportArgumentType]
 
 
-def _chromosome_key(chromosome: str) -> tuple[int, int | str]:
-    """Numeric chromosomes in order, then X, Y, MT."""
-    return (0, int(chromosome)) if chromosome.isdigit() else (1, chromosome)
-
-
 def check_archive(snapshot: GoldSnapshot, archive: str | None) -> None:
     """The Gold keeps only the latest archive: asking for another one must fail, not answer with it."""
     if archive is not None and archive != snapshot.archive:
         raise NotFoundError(f"Archive {archive} indisponible : seule {snapshot.archive} est chargée.")
 
 
-def overview(snapshot: GoldSnapshot, panel: AnalyticsPanel | None) -> AnalyticsOverview:
-    variants = _in_panel(snapshot.variants, panel)
-    return AnalyticsOverview(
+def explorer(snapshot: GoldSnapshot) -> AnalyticsExplorerResponse:
+    """Every count of the archive, by gene × class × stars × type, plus diseases by gene × class."""
+    variants = snapshot.variants
+    cells = (
+        variants.group_by("gene_symbol", "significance_class", "stars", "variant_type")
+        .len()
+        .sort("gene_symbol", "significance_class", "stars", "variant_type", nulls_last=True)
+    )
+    # A disease link carries the gene but not the class: the class comes from the variant itself.
+    disease_cells = (
+        snapshot.variant_diseases.join(variants.select("alleleid", "significance_class"), on="alleleid")
+        .group_by("gene_symbol", "significance_class", "medgen_cui")
+        .agg(pl.col("alleleid").n_unique())
+        .sort("gene_symbol", "significance_class", "medgen_cui")
+    )
+    names = _disease_counts(snapshot.variant_diseases).select("medgen_cui", "disease_name")
+    return AnalyticsExplorerResponse(
         archive=snapshot.archive,
-        panel=panel,
-        total_variants=variants.height,
-        by_class=_by_class(variants),
-        gene_count=_in_panel(snapshot.genes, panel).height,
-        disease_count=_in_panel(snapshot.variant_diseases, panel)["medgen_cui"].n_unique(),
-    )
-
-
-def genes(snapshot: GoldSnapshot, panel: AnalyticsPanel | None) -> AnalyticsGenesResponse:
-    variants = _in_panel(snapshot.variants, panel)
-    items = [
-        _gene_item(symbol, gene_panel, variants.filter(pl.col("gene_symbol") == symbol))
-        for symbol, gene_panel in _in_panel(snapshot.genes, panel).select("gene_symbol", "panel").iter_rows()
-    ]
-    items.sort(key=lambda item: item.total, reverse=True)
-    return AnalyticsGenesResponse(archive=snapshot.archive, items=items)
-
-
-def _gene_item(symbol: str, gold_panel: str, variants: pl.DataFrame) -> GeneAnalyticsItem:
-    return GeneAnalyticsItem(
-        symbol=symbol, panel=API_PANEL[gold_panel], total=variants.height, by_class=_by_class(variants)
-    )
-
-
-def review_status(snapshot: GoldSnapshot, panel: AnalyticsPanel | None) -> AnalyticsReviewStatusResponse:
-    return AnalyticsReviewStatusResponse(items=_review_stars(_in_panel(snapshot.variants, panel)))
-
-
-def variant_types(snapshot: GoldSnapshot, panel: AnalyticsPanel | None) -> AnalyticsVariantTypesResponse:
-    variants = _in_panel(snapshot.variants, panel)
-    by_type = variants.group_by("variant_type").len().sort(["len", "variant_type"], descending=[True, False])
-    by_chromosome = variants.filter(pl.col("chromosome").is_not_null()).group_by("chromosome").len()
-    return AnalyticsVariantTypesResponse(
-        by_type=[VariantTypeItem(type=name, count=count) for name, count in by_type.iter_rows()],
-        by_chromosome=sorted(
-            (ChromosomeItem(chromosome=name, count=count) for name, count in by_chromosome.iter_rows()),
-            key=lambda item: _chromosome_key(item.chromosome),
-        ),
+        genes=[
+            ExplorerGene(symbol=symbol, panel=API_PANEL[gold_panel])
+            for symbol, gold_panel in snapshot.genes.select("gene_symbol", "panel").sort("gene_symbol").iter_rows()
+        ],
+        diseases=[ExplorerDisease(medgen_cui=cui, name=name) for cui, name in names.iter_rows()],
+        cells=list(cells.iter_rows()),  # pyright: ignore[reportArgumentType]
+        disease_cells=list(disease_cells.iter_rows()),  # pyright: ignore[reportArgumentType]
     )
 
 
 def _disease_counts(variant_diseases: pl.DataFrame) -> pl.DataFrame:
+    """Variants per disease; MedGen leaves a few concepts unnamed, so the identifier stands in for the name."""
     return (
         variant_diseases.group_by("medgen_cui")
         .agg(pl.col("disease_name").first(), pl.col("alleleid").n_unique().alias("variant_count"))
+        .with_columns(pl.coalesce("disease_name", "medgen_cui").alias("disease_name"))
         .sort(["variant_count", "medgen_cui"], descending=[True, False])
-    )
-
-
-def diseases(snapshot: GoldSnapshot, panel: AnalyticsPanel | None) -> AnalyticsDiseasesResponse:
-    counts = _disease_counts(_in_panel(snapshot.variant_diseases, panel)).head(TOP_DISEASES)
-    return AnalyticsDiseasesResponse(
-        items=[
-            DiseaseItem(name=row["disease_name"], medgen_cui=row["medgen_cui"], variant_count=row["variant_count"])
-            for row in counts.iter_rows(named=True)
-        ]
     )
 
 

@@ -1,3 +1,5 @@
+import dataclasses
+
 import polars as pl
 import pytest
 
@@ -5,42 +7,6 @@ from core.exceptions import NotFoundError
 from features.analytics import service
 from features.analytics.lake import GoldSnapshot
 from features.analytics.testing import ARCHIVE
-
-
-def test_the_overview_counts_every_variant_by_class(snapshot: GoldSnapshot):
-    result = service.overview(snapshot, None)
-    assert result.archive == ARCHIVE
-    assert result.total_variants == 7
-    assert result.by_class.model_dump() == {"P": 2, "LP": 0, "VUS": 1, "LB": 1, "B": 1, "conflicting": 1, "other": 1}
-    assert (result.gene_count, result.disease_count) == (4, 3)
-
-
-def test_a_panel_filter_keeps_only_its_variants(snapshot: GoldSnapshot):
-    result = service.overview(snapshot, "sickle_cell")
-    assert result.panel == "sickle_cell"
-    assert (result.total_variants, result.gene_count, result.disease_count) == (3, 2, 1)
-
-
-def test_genes_are_sorted_by_variant_count_with_their_panel(snapshot: GoldSnapshot):
-    items = service.genes(snapshot, None).items
-    assert [(item.symbol, item.total) for item in items][:2] == [("BRCA1", 3), ("HBB", 2)]
-    assert {item.symbol: item.panel for item in items}["G6PD"] == "sickle_cell"
-
-
-def test_review_stars_list_every_level_and_skip_unrated_statuses(snapshot: GoldSnapshot):
-    items = service.review_status(snapshot, None).items
-    assert [(item.stars, item.count) for item in items] == [(0, 1), (1, 3), (2, 0), (3, 1), (4, 1)]
-
-
-def test_chromosomes_come_in_genome_order(snapshot: GoldSnapshot):
-    result = service.variant_types(snapshot, None)
-    assert [item.chromosome for item in result.by_chromosome] == ["11", "13", "17", "X"]
-    assert result.by_type[0].type == "single nucleotide variant" and result.by_type[0].count == 4
-
-
-def test_diseases_count_distinct_variants_and_ignore_rows_without_medgen(snapshot: GoldSnapshot):
-    items = service.diseases(snapshot, "breast_cancer").items
-    assert [(item.medgen_cui, item.variant_count) for item in items] == [("C0677776", 3), ("C0346153", 1)]
 
 
 def test_reclassifications_are_grouped_by_month_and_classified(snapshot: GoldSnapshot):
@@ -109,3 +75,40 @@ def test_only_relabellings_still_mean_an_archive_was_compared(snapshot: GoldSnap
     same = snapshot.reclassifications.with_columns(pl.col("significance_to").alias("significance_from"))
     result = service.reclassifications(GoldSnapshot(**{**snapshot.__dict__, "reclassifications": same}), None)
     assert (result.available_from_next_archive, result.latest, result.by_month) == (False, [], [])
+
+
+def test_the_explorer_cells_add_up_to_every_variant(snapshot: GoldSnapshot):
+    result = service.explorer(snapshot)
+    assert result.archive == ARCHIVE
+    assert sum(cell[4] for cell in result.cells) == 7
+    assert ("BRCA1", "P", 3, "single nucleotide variant", 1) in result.cells
+    # "-" has no rating: its stars stay None instead of being counted as 0.
+    assert ("BRCA1", "VUS", None, "single nucleotide variant", 1) in result.cells
+    genes = [(gene.symbol, gene.panel) for gene in result.genes]
+    assert genes[:2] == [("BRCA1", "breast_cancer"), ("BRCA2", "breast_cancer")]
+
+
+def test_the_explorer_links_diseases_to_the_class_of_their_variants(snapshot: GoldSnapshot):
+    result = service.explorer(snapshot)
+    # Alleles 1 and 2 are both P for this disease; the row without MedGen CUI is dropped by the snapshot.
+    assert ("BRCA1", "P", "C0677776", 2) in result.disease_cells
+    assert ("BRCA2", "conflicting", "C0677776", 1) in result.disease_cells
+    assert result.diseases[0].medgen_cui == "C0677776"
+    assert {disease.medgen_cui for disease in result.diseases} == {"C0677776", "C0346153", "C0002895"}
+
+
+def test_a_disease_without_a_name_is_shown_by_its_medgen_identifier(snapshot: GoldSnapshot):
+    unnamed = snapshot.variant_diseases.with_columns(
+        pl.when(pl.col("medgen_cui") == "C0002895").then(None).otherwise(pl.col("disease_name")).alias("disease_name")
+    )
+    result = service.explorer(dataclasses.replace(snapshot, variant_diseases=unnamed))
+    assert {disease.medgen_cui: disease.name for disease in result.diseases}["C0002895"] == "C0002895"
+
+
+def test_a_gene_page_shows_an_unnamed_disease_by_its_medgen_identifier(snapshot: GoldSnapshot):
+    unnamed = snapshot.variant_diseases.with_columns(
+        pl.when(pl.col("medgen_cui") == "C0002895").then(None).otherwise(pl.col("disease_name")).alias("disease_name")
+    )
+    detail = service.gene_detail(dataclasses.replace(snapshot, variant_diseases=unnamed), "HBB")
+    assert detail is not None
+    assert "C0002895" in [disease.name for disease in detail.diseases]
