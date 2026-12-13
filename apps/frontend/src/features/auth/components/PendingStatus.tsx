@@ -22,7 +22,7 @@ export function PendingStatus({ reason }: { reason: 'pending_review' | 'pending_
       </span>
       <div className="flex flex-col gap-2" role="status">
         <h1 className="text-[30px] font-semibold tracking-[-0.03em]">
-          {approved ? <Trans>Votre compte est validé</Trans> : <Trans>Votre demande a bien été envoyée</Trans>}
+          {approved ? <Trans>Votre compte est validé</Trans> : <Trans>Votre demande de création de compte a bien été reçue</Trans>}
         </h1>
         <p className="text-[15px] leading-relaxed text-muted-foreground">
           {approved ? (
@@ -32,8 +32,8 @@ export function PendingStatus({ reason }: { reason: 'pending_review' | 'pending_
             </Trans>
           ) : (
             <Trans>
-              Votre demande de création de compte a été transmise à un administrateur. Veuillez patienter : vous recevrez
-              un e-mail dès que votre compte sera validé.
+              Veuillez patienter : un administrateur doit valider votre compte. Vous recevrez un e-mail dès sa
+              décision.
             </Trans>
           )}
         </p>

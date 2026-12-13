@@ -2,14 +2,27 @@ import { msg } from '@lingui/core/macro'
 import type { MessageDescriptor } from '@lingui/core'
 import type { Profession } from '@/shared/api/contracts'
 
+/** Same wording as the admin notification e-mail (backend `emails._PROFESSION_LABELS`). */
 export const PROFESSION_LABELS: Record<Profession, MessageDescriptor> = {
-  medical_biologist: msg`Biologiste médical (laboratoire de génétique, d'hématologie)`,
-  clinical_geneticist: msg`Généticien clinique / médecin généticien`,
-  bioinformatician: msg`Bio-informaticien`,
+  medical_biologist: msg`Biologiste médical (génétique, hématologie)`,
+  clinical_geneticist: msg`Médecin généticien`,
   genetic_counselor: msg`Conseiller en génétique`,
-  researcher: msg`Chercheur en génétique ou en santé publique`,
-  oncology_hematology_pediatrics: msg`Oncologue, hématologue ou pédiatre`,
-  student_teacher: msg`Étudiant ou enseignant (médecine, pharmacie, biologie, bio-informatique)`,
-  lab_intern_technician: msg`Interne ou technicien de laboratoire`,
+  oncologist: msg`Oncologue`,
+  hematologist: msg`Hématologue`,
+  pediatrician: msg`Pédiatre`,
+  bioinformatician: msg`Bio-informaticien`,
+  researcher: msg`Chercheur`,
+  lab_technician: msg`Technicien de laboratoire`,
+  intern: msg`Interne (médecine, pharmacie)`,
+  teacher: msg`Enseignant`,
+  student: msg`Étudiant`,
   other: msg`Autre`,
+}
+
+/** Short names for tables and lists of the back office, where the full label does not fit. */
+export const PROFESSION_SHORT_LABELS: Record<Profession, MessageDescriptor> = {
+  ...PROFESSION_LABELS,
+  medical_biologist: msg`Biologiste médical`,
+  intern: msg`Interne`,
+  other: msg`Autre fonction`,
 }

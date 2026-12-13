@@ -94,7 +94,7 @@ export function SignInForm({ redirectTo }: { redirectTo?: string }) {
             )}
           </FormAlert>
         )}
-        <Field label={<Trans>E-mail professionnel</Trans>} error={fieldErrors.email}>
+        <Field label={<Trans>Adresse e-mail</Trans>} error={fieldErrors.email}>
           {(a11y) => (
             <input
               {...a11y}

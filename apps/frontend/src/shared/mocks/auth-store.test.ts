@@ -12,10 +12,8 @@ import {
   mockAdminSaveSettings,
   mockAdminSetUserStatus,
   mockDecide,
-  mockDomainAccounts,
   mockGetAvatar,
   mockSetAvatar,
-  mockSuspendDomain,
   mockForgotPassword,
   mockResetPassword,
   mockSignIn,
@@ -26,6 +24,9 @@ import {
 } from './auth-store'
 
 const request = {
+  fullName: 'Awa Diop',
+  profession: 'medical_biologist' as const,
+  organization: 'CHU de Fann',
   password: 'Abcdefghijk1!',
   noPatientDataPledge: true as const,
   termsAccepted: true as const,
@@ -72,7 +73,7 @@ describe('mock auth store', () => {
     // The form is the request: straight into the admin queue, no link for the applicant yet.
     expect(printed.some((line) => line.includes('verify-email'))).toBe(false)
     const pending = mockAccessRequests().find((r) => r.email === email)
-    expect(pending?.fullName).toBe('') // the name is set by the user from the profile, after approval
+    expect(pending?.fullName).toBe('Awa Diop') // the admin sees who is asking
 
     expect(mockDecide(pending!.id, 'approve')).toEqual({ ok: true, value: null })
     expect(mockDecide(pending!.id, 'reject')).toEqual({ ok: false, code: 'invalid_transition' })
@@ -112,18 +113,18 @@ describe('mock auth store', () => {
     expect(result.total).toBe(1)
     const account = result.items[0]
     if (!account) throw new Error('Expected the seeded inactive account')
-    expect(account.id).toBe('u-inactive')
+    expect(account.id).toBe('00000000-0000-4000-8000-000000000005')
 
-    expect(mockAdminSetUserStatus('u-admin', 'suspend', 'u-admin')).toEqual({
+    expect(mockAdminSetUserStatus('00000000-0000-4000-8000-000000000002', 'suspend', '00000000-0000-4000-8000-000000000002')).toEqual({
       ok: false,
       code: 'last_admin',
     })
-    expect(mockAdminSetUserStatus(account.id, 'suspend', 'u-admin')).toEqual({ ok: true, value: null })
+    expect(mockAdminSetUserStatus(account.id, 'suspend', '00000000-0000-4000-8000-000000000002')).toEqual({ ok: true, value: null })
     expect(mockSignIn({ email: account.email, password: 'genomica-demo-2026', remember: false })).toEqual({
       ok: false,
       code: 'account_suspended',
     })
-    expect(mockAdminSetUserStatus(account.id, 'activate', 'u-admin')).toEqual({ ok: true, value: null })
+    expect(mockAdminSetUserStatus(account.id, 'activate', '00000000-0000-4000-8000-000000000002')).toEqual({ ok: true, value: null })
     const signedIn = mockSignIn({ email: account.email, password: 'genomica-demo-2026', remember: false })
     if (!signedIn.ok) throw new Error('Expected the reactivated account to sign in')
     mockSignOut(signedIn.value.token)
@@ -134,27 +135,14 @@ describe('mock auth store', () => {
     const current = mockAdminGetSettings()
     const { updatedAt: _updatedAt, updatedBy: _updatedBy, ...original } = current
     try {
-      mockAdminSaveSettings({ ...original, registrationMode: 'invite_only' }, 'u-admin')
+      mockAdminSaveSettings({ ...original, registrationMode: 'invite_only' }, '00000000-0000-4000-8000-000000000002')
       expect(mockSignUp({ ...request, email: 'closed@example.org' })).toEqual({
         ok: false,
         code: 'registration_closed',
       })
 
-      mockAdminSaveSettings({
-        ...original,
-        registrationMode: 'open_domains',
-        allowedEmailDomains: ['open.example.org'],
-      }, 'u-admin')
-      const email = `auto.${crypto.randomUUID()}@open.example.org`
-      const printed = linksPrinted()
-      expect(mockSignUp({ ...request, email }).ok).toBe(true)
-      expect(mockVerifyEmail(lastToken(printed, 'verify-email'))).toEqual({ ok: true, value: 'active' })
-      const session = mockSignIn({ email, password: request.password, remember: false })
-      if (!session.ok) throw new Error('Expected the listed domain to open the account at once')
-      expect(mockUserForToken(session.value.token)?.status).toBe('active')
-      mockSignOut(session.value.token)
     } finally {
-      mockAdminSaveSettings(original, 'u-admin')
+      mockAdminSaveSettings(original, '00000000-0000-4000-8000-000000000002')
     }
   })
 
@@ -169,35 +157,18 @@ describe('mock auth store', () => {
     expect(ninetyDays.users.inactive).toBeLessThanOrEqual(thirtyDays.users.inactive)
   })
 
-  it('keeps the accounts of a closed personal domain until the admin suspends them', () => {
-    const original = mockAdminGetSettings()
+  it('accepts any mailbox and leaves every request to the admin', () => {
     const email = `tester.${crypto.randomUUID()}@gmail.com`
-    const domain = 'gmail.com'
-    try {
-      mockAdminSaveSettings({ ...original, allowedEmailDomains: [domain] }, 'u-admin')
-      const printed = linksPrinted()
-      mockSignUp({ ...request, email })
-      const id = mockAccessRequests().find((r) => r.email === email)!.id
-      mockDecide(id, 'approve')
-      mockVerifyEmail(lastToken(printed, 'verify-email'))
-      const listed = mockAdminListUsers({ query: email, mailbox: 'personal', limit: 5, offset: 0 }).items
-      expect(listed.map((user) => user.personalEmail)).toEqual([true])
+    expect(mockSignUp({ ...request, email }).ok).toBe(true)
+    expect(mockAccessRequests().some((r) => r.email === email)).toBe(true)
+  })
 
-      expect(mockSuspendDomain(domain, 'u-admin')).toEqual({ ok: false, code: 'domain_still_allowed' })
-      mockAdminSaveSettings({ ...original, allowedEmailDomains: [] }, 'u-admin')
-      expect(mockDomainAccounts(domain).active).toBeGreaterThanOrEqual(1)
-      expect(mockSignIn({ email, password: request.password, remember: false }).ok).toBe(true) // still works
-
-      const result = mockSuspendDomain(domain, 'u-admin')
-      expect(result.ok && result.value).toBeGreaterThanOrEqual(1)
-      expect(mockSignIn({ email, password: request.password, remember: false })).toEqual({
-        ok: false,
-        code: 'account_suspended',
-      })
-      expect(mockSuspendDomain('chu-fann.sn', 'u-admin')).toEqual({ ok: false, code: 'validation_error' })
-    } finally {
-      mockAdminSaveSettings(original, 'u-admin')
-    }
+  it('keeps the admin out of user lists and counters', () => {
+    const listed = mockAdminListUsers({ query: '', limit: 100, offset: 0 }).items
+    expect(listed.every((user) => user.role === 'user')).toBe(true)
+    const counts = mockAdminDashboard(30).users
+    expect(counts.total).toBe(listed.length)
+    expect(counts.online + counts.offline).toBe(listed.filter((user) => user.accountStatus === 'active').length)
   })
 
   it('stores the avatar for the signed-in user only', () => {
