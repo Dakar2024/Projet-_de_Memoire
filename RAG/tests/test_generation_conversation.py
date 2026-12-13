@@ -59,7 +59,10 @@ def test_conversation_answers_without_search_nor_llm():
 
 
 def test_conversation_answer_follows_the_language():
-    out = answer_question("Hello", search=None, generate=None, language="en")
+    def fail(*_):
+        raise AssertionError("ni recherche ni génération pour une salutation")
+
+    out = answer_question("Hello", search=fail, generate=fail, language="en")
     assert out.answer.answer == messages.conversation("greeting", "en")
 
 
