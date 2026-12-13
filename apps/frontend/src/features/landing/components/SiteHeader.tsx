@@ -8,11 +8,12 @@ import { ThemeToggle } from '@/shared/components/ThemeToggle'
 import { buttonVariants } from '@/shared/components/ui/button'
 import { cn } from '@/lib/utils'
 
+// Sections of the home page, linked by route + hash so they also work from the legal pages.
 const NAV = [
-  { href: '#fonctionnalites', key: 'features' },
-  { href: '#donnees', key: 'data' },
-  { href: '#methode', key: 'method' },
-  { href: '#fiabilite', key: 'trust' },
+  { hash: 'fonctionnalites', key: 'features' },
+  { hash: 'donnees', key: 'data' },
+  { hash: 'methode', key: 'method' },
+  { hash: 'fiabilite', key: 'trust' },
 ] as const
 
 export function SiteHeader() {
@@ -37,13 +38,14 @@ export function SiteHeader() {
           </LocalizedLink>
           <div className="ml-6 hidden items-center gap-1.5 xl:flex">
             {NAV.map((item) => (
-              <a
+              <LocalizedLink
                 key={item.key}
-                href={item.href}
+                to="/"
+                hash={item.hash}
                 className="rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               >
                 {labels[item.key]}
-              </a>
+              </LocalizedLink>
             ))}
           </div>
           <div className="ml-auto flex items-center gap-1 sm:gap-2">
@@ -51,13 +53,13 @@ export function SiteHeader() {
             <ThemeToggle />
             <LocalizedLink
               to="/sign-in"
-              className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'hidden h-10 sm:inline-flex')}
+              className={cn(buttonVariants({ variant: 'ghost', size: 'lg' }), 'hidden h-10 rounded-full px-4 font-semibold sm:inline-flex')}
             >
               <Trans>Se connecter</Trans>
             </LocalizedLink>
             <LocalizedLink
               to="/sign-up"
-              className={cn(buttonVariants({ size: 'lg' }), 'hidden h-10 xl:inline-flex')}
+              className={cn(buttonVariants({ size: 'lg' }), 'hidden h-10 rounded-full px-5 font-semibold xl:inline-flex')}
             >
               <Trans>Demander un accès</Trans>
             </LocalizedLink>
@@ -76,14 +78,15 @@ export function SiteHeader() {
         {mobileOpen && (
           <div id="site-mobile-navigation" className="grid gap-1 border-t border-border py-3 xl:hidden">
             {NAV.map((item) => (
-              <a
+              <LocalizedLink
                 key={item.key}
-                href={item.href}
+                to="/"
+                hash={item.hash}
                 onClick={() => setMobileOpen(false)}
                 className="flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               >
                 {labels[item.key]}
-              </a>
+              </LocalizedLink>
             ))}
             <div className="mt-2 grid grid-cols-2 gap-2 border-t border-border pt-3">
               <LocalizedLink

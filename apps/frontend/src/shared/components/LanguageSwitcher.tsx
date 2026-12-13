@@ -1,19 +1,12 @@
 import { useLingui } from '@lingui/react/macro'
 import { useNavigate, useParams } from '@tanstack/react-router'
-import { Check, Languages } from 'lucide-react'
+import { Languages } from 'lucide-react'
 import { setLocaleCookie, type Locale } from '@/shared/actions/cookies'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/shared/components/ui/dropdown-menu'
 
-/** Each language is named in itself, so a reader who cannot read the current one still finds theirs. */
-export const LANGUAGES: ReadonlyArray<{ code: Locale; name: string }> = [
-  { code: 'fr', name: 'Français' },
-  { code: 'en', name: 'English' },
-]
+/** The other language: one click on the switcher swaps French and English. */
+export function otherLocale(current: Locale): Locale {
+  return current === 'fr' ? 'en' : 'fr'
+}
 
 /** Swaps the locale prefix of a path: `/fr/analytics` becomes `/en/analytics`. */
 export function localizedPath(path: string, from: string, to: Locale): string {
@@ -25,37 +18,26 @@ export default function LanguageSwitcher() {
   const navigate = useNavigate()
   const { lang } = useParams({ strict: false })
   const current = (lang as Locale | undefined) ?? 'fr'
+  const next = otherLocale(current)
+  const label = next === 'en' ? t`Passer en anglais` : t`Passer en français`
 
-  async function choose(code: Locale) {
-    if (!lang || code === current) return
+  async function toggle() {
+    if (!lang) return
     // The cookie keeps the choice for the next visit to a page without a locale prefix.
-    await setLocaleCookie({ data: code })
-    navigate({ to: localizedPath(window.location.pathname, lang, code) })
+    await setLocaleCookie({ data: next })
+    navigate({ to: localizedPath(window.location.pathname, lang, next) })
   }
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        aria-label={t`Changer de langue`}
-        className="inline-flex h-11 items-center gap-1.5 rounded-[10px] border border-border px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted data-[state=open]:bg-muted"
-      >
-        <Languages className="size-[18px]" aria-hidden="true" />
-        <span className="uppercase">{current}</span>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-40">
-        {LANGUAGES.map(({ code, name }) => (
-          <DropdownMenuItem
-            key={code}
-            lang={code}
-            onSelect={() => void choose(code)}
-            aria-current={code === current ? 'true' : undefined}
-            className="justify-between gap-6"
-          >
-            {name}
-            {code === current && <Check className="size-4 text-primary" aria-hidden="true" />}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <button
+      type="button"
+      onClick={() => void toggle()}
+      aria-label={label}
+      title={label}
+      className="inline-flex h-11 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+    >
+      <Languages className="size-[18px]" aria-hidden="true" />
+      <span lang={next} className="uppercase">{next}</span>
+    </button>
   )
 }

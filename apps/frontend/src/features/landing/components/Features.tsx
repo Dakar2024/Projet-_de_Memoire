@@ -14,7 +14,7 @@ const FEATURES: Feature[] = [
     body: (
       <Trans>
         Notation HGVS, identifiant rs, nom de protéine ou question libre : l'assistant reconnaît la forme, retrouve les
-        fiches pertinentes et répond en français, avec un numéro de source sur chaque affirmation.
+        fiches pertinentes et répond dans la langue de la question, avec un numéro de source sur chaque affirmation.
       </Trans>
     ),
   },
@@ -26,14 +26,18 @@ const FEATURES: Feature[] = [
   {
     icon: BookOpen,
     title: <Trans>Sources citées</Trans>,
-    body: <Trans>Chaque réponse liste ses fiches ClinVar : Variation ID, statut de revue en étoiles, archive consultée.</Trans>,
+    body: <Trans>
+        Chaque réponse liste ses fiches ClinVar, NCBI Gene ou MedGen, avec un lien vers l'original. Pour un variant : Variation
+        ID, statut de revue en étoiles, archive consultée.
+      </Trans>,
   },
   {
     icon: CircleSlash,
     title: <Trans>Abstention plutôt qu'invention</Trans>,
     body: (
       <Trans>
-        Si ClinVar ne documente pas le point demandé, la réponse le dit. Les contrôles s'exécutent avant l'affichage.
+        Si les sources ne documentent pas le point demandé, la réponse le dit. Les contrôles s'exécutent avant
+        l'affichage.
       </Trans>
     ),
   },

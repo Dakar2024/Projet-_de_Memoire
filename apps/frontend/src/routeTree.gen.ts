@@ -11,6 +11,8 @@
 import { Route as rootRouteImport } from './app/__root'
 import { Route as LangRouteRouteImport } from './app/$lang/route'
 import { Route as LangIndexRouteImport } from './app/$lang/index'
+import { Route as LangTermsRouteImport } from './app/$lang/terms'
+import { Route as LangPrivacyRouteImport } from './app/$lang/privacy'
 import { Route as LangAdminRouteImport } from './app/$lang/admin'
 import { Route as LangAuthRouteImport } from './app/$lang/_auth'
 import { Route as LangAppRouteImport } from './app/$lang/_app'
@@ -46,6 +48,16 @@ const LangRouteRoute = LangRouteRouteImport.update({
 const LangIndexRoute = LangIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => LangRouteRoute,
+} as any)
+const LangTermsRoute = LangTermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
+  getParentRoute: () => LangRouteRoute,
+} as any)
+const LangPrivacyRoute = LangPrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
   getParentRoute: () => LangRouteRoute,
 } as any)
 const LangAdminRoute = LangAdminRouteImport.update({
@@ -185,6 +197,8 @@ const LangAppWorkspaceAnalyticsGenesSymbolRoute =
 export interface FileRoutesByFullPath {
   '/$lang': typeof LangAppWorkspaceRouteWithChildren
   '/$lang/admin': typeof LangAdminRouteWithChildren
+  '/$lang/privacy': typeof LangPrivacyRoute
+  '/$lang/terms': typeof LangTermsRoute
   '/$lang/': typeof LangIndexRoute
   '/$lang/forgot-password': typeof LangAuthForgotPasswordRoute
   '/$lang/pending': typeof LangAuthPendingRoute
@@ -211,6 +225,8 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/$lang': typeof LangAppWorkspaceRouteWithChildren
+  '/$lang/privacy': typeof LangPrivacyRoute
+  '/$lang/terms': typeof LangTermsRoute
   '/$lang/forgot-password': typeof LangAuthForgotPasswordRoute
   '/$lang/pending': typeof LangAuthPendingRoute
   '/$lang/reset-password': typeof LangAuthResetPasswordRoute
@@ -239,6 +255,8 @@ export interface FileRoutesById {
   '/$lang/_app': typeof LangAppRouteWithChildren
   '/$lang/_auth': typeof LangAuthRouteWithChildren
   '/$lang/admin': typeof LangAdminRouteWithChildren
+  '/$lang/privacy': typeof LangPrivacyRoute
+  '/$lang/terms': typeof LangTermsRoute
   '/$lang/': typeof LangIndexRoute
   '/$lang/_app/_workspace': typeof LangAppWorkspaceRouteWithChildren
   '/$lang/_auth/forgot-password': typeof LangAuthForgotPasswordRoute
@@ -269,6 +287,8 @@ export interface FileRouteTypes {
   fullPaths:
     | '/$lang'
     | '/$lang/admin'
+    | '/$lang/privacy'
+    | '/$lang/terms'
     | '/$lang/'
     | '/$lang/forgot-password'
     | '/$lang/pending'
@@ -295,6 +315,8 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/$lang'
+    | '/$lang/privacy'
+    | '/$lang/terms'
     | '/$lang/forgot-password'
     | '/$lang/pending'
     | '/$lang/reset-password'
@@ -322,6 +344,8 @@ export interface FileRouteTypes {
     | '/$lang/_app'
     | '/$lang/_auth'
     | '/$lang/admin'
+    | '/$lang/privacy'
+    | '/$lang/terms'
     | '/$lang/'
     | '/$lang/_app/_workspace'
     | '/$lang/_auth/forgot-password'
@@ -366,6 +390,20 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/$lang/'
       preLoaderRoute: typeof LangIndexRouteImport
+      parentRoute: typeof LangRouteRoute
+    }
+    '/$lang/terms': {
+      id: '/$lang/terms'
+      path: '/terms'
+      fullPath: '/$lang/terms'
+      preLoaderRoute: typeof LangTermsRouteImport
+      parentRoute: typeof LangRouteRoute
+    }
+    '/$lang/privacy': {
+      id: '/$lang/privacy'
+      path: '/privacy'
+      fullPath: '/$lang/privacy'
+      preLoaderRoute: typeof LangPrivacyRouteImport
       parentRoute: typeof LangRouteRoute
     }
     '/$lang/admin': {
@@ -656,6 +694,8 @@ interface LangRouteRouteChildren {
   LangAppRoute: typeof LangAppRouteWithChildren
   LangAuthRoute: typeof LangAuthRouteWithChildren
   LangAdminRoute: typeof LangAdminRouteWithChildren
+  LangPrivacyRoute: typeof LangPrivacyRoute
+  LangTermsRoute: typeof LangTermsRoute
   LangIndexRoute: typeof LangIndexRoute
 }
 
@@ -663,6 +703,8 @@ const LangRouteRouteChildren: LangRouteRouteChildren = {
   LangAppRoute: LangAppRouteWithChildren,
   LangAuthRoute: LangAuthRouteWithChildren,
   LangAdminRoute: LangAdminRouteWithChildren,
+  LangPrivacyRoute: LangPrivacyRoute,
+  LangTermsRoute: LangTermsRoute,
   LangIndexRoute: LangIndexRoute,
 }
 

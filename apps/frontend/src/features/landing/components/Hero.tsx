@@ -27,9 +27,9 @@ export function Hero() {
           </h1>
           <p className="max-w-[560px] text-[19px] leading-relaxed text-muted-foreground">
             <Trans>
-              Posez votre question en langage naturel. Genomica cherche dans ClinVar, MedGen, HPO et NCBI Gene, répond
-              en français et relie chaque affirmation à sa fiche d'origine. Quand la donnée n'existe pas, l'assistant le
-              dit plutôt que d'inventer.
+              Posez votre question en langage naturel. Genomica cherche dans ClinVar, MedGen, HPO et NCBI Gene, et relie
+              chaque affirmation à sa fiche d'origine. Quand la donnée n'existe pas, l'assistant le dit plutôt que
+              d'inventer.
             </Trans>
           </p>
           <div className="flex flex-wrap gap-3">
@@ -53,11 +53,15 @@ export function Hero() {
           </ul>
         </div>
 
-        <div className="relative flex min-h-[560px] items-center justify-center self-center max-md:scale-90">
+        <div className="relative flex min-h-[420px] items-center justify-center self-center md:min-h-[560px]">
           <DnaHelix />
-          <div className="absolute left-0 top-9 flex max-w-[230px] flex-col gap-1.5 rounded-2xl border border-border bg-card px-4 py-3.5 shadow-elevated">
-            <span className="font-mono text-xs uppercase tracking-[0.08em] text-muted-foreground">
+          <div className="absolute left-0 top-9 z-10 flex max-w-[230px] flex-col gap-1.5 rounded-2xl border border-border bg-card px-4 py-3.5 shadow-elevated">
+            {/* Touch screens have no hover: tapping a rung shows its label instead. */}
+            <span className="font-mono text-xs uppercase tracking-[0.08em] text-muted-foreground pointer-coarse:hidden">
               <Trans>Survolez l'hélice</Trans>
+            </span>
+            <span className="hidden font-mono text-xs uppercase tracking-[0.08em] text-muted-foreground pointer-coarse:inline">
+              <Trans>Touchez l'hélice</Trans>
             </span>
             <span className="text-[13px] leading-snug text-muted-foreground">
               <Trans>
@@ -65,7 +69,7 @@ export function Hero() {
               </Trans>
             </span>
           </div>
-          <div className="absolute bottom-7 right-0 flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3.5 shadow-elevated">
+          <div className="absolute bottom-7 right-0 z-10 flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3.5 shadow-elevated">
             <span className="size-2.5 rounded-full bg-sig-p" aria-hidden="true" />
             <div className="flex flex-col gap-1">
               <span className="font-mono text-[13px]">HBB c.20A&gt;T · p.Glu7Val</span>

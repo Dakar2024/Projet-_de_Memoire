@@ -2,6 +2,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { useNavigate, useParams, useHydrated } from '@tanstack/react-router'
 import { useState, type FormEvent } from 'react'
 import { Button } from '@/shared/components/ui/button'
+import { LocalizedLink } from '@/shared/components/LocalizedLink'
 import { ApiError, errorMessage } from '@/shared/api/errors'
 import { useSignUp } from '../hooks'
 import { PASSWORD_MIN_LENGTH, signUpFormSchema } from '../schemas'
@@ -119,13 +120,13 @@ export function SignUpForm() {
             <span>
               <Trans>
                 J'accepte les{' '}
-                <a href="#" target="_blank" className="text-foreground underline underline-offset-4">
+                <LocalizedLink to="/terms" target="_blank" className="text-foreground underline underline-offset-4">
                   conditions d'utilisation
-                </a>{' '}
+                </LocalizedLink>{' '}
                 et la{' '}
-                <a href="#" target="_blank" className="text-foreground underline underline-offset-4">
+                <LocalizedLink to="/privacy" target="_blank" className="text-foreground underline underline-offset-4">
                   politique de confidentialité
-                </a>
+                </LocalizedLink>
                 , et je m'engage à ne saisir aucune donnée permettant d'identifier un patient.
               </Trans>
             </span>

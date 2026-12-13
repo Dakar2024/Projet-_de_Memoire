@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { LANGUAGES, localizedPath } from './LanguageSwitcher'
+import { localizedPath, otherLocale } from './LanguageSwitcher'
+
+describe('otherLocale', () => {
+  it('swaps French and English', () => {
+    expect(otherLocale('fr')).toBe('en')
+    expect(otherLocale('en')).toBe('fr')
+  })
+})
 
 describe('localizedPath', () => {
   it('swaps only the leading locale', () => {
@@ -10,14 +17,5 @@ describe('localizedPath', () => {
 
   it('leaves a path without that locale untouched', () => {
     expect(localizedPath('/french/page', 'fr', 'en')).toBe('/french/page')
-  })
-})
-
-describe('LANGUAGES', () => {
-  it('offers French and English, each named in itself', () => {
-    expect(LANGUAGES.map((language) => [language.code, language.name])).toEqual([
-      ['fr', 'Français'],
-      ['en', 'English'],
-    ])
   })
 })

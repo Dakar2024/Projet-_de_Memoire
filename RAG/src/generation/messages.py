@@ -169,8 +169,8 @@ CONVERSATION: dict[str, str] = {
               "un avis clinique. Pour les comptages, voir l'écran Analytique.\n"
               f"Exemple : {_EXAMPLE_FR}"),
     "sources": f"Genomica s'appuie sur **5 sources publiques**, mises à jour chaque mois :\n{_SOURCES_FR}",
-    "author": ("Genomica a été développé dans le cadre d'un mémoire de master : un pipeline de données mensuel "
-               "(Airflow, Delta Lake) alimente un assistant RAG qui répond à partir des fiches ClinVar."),
+    "author": ("Genomica a été développé par MANTSOUAKA MPINDOU Franck Arthur, étudiant en Master 2 Intelligence "
+               "Artificielle (Data Engineering), dans le cadre de son mémoire de Master."),
 }
 
 CONVERSATION_EN: dict[str, str] = {
@@ -185,8 +185,8 @@ CONVERSATION_EN: dict[str, str] = {
               "see the Analytics screen.\n"
               f"Example: {_EXAMPLE_EN}"),
     "sources": f"Genomica relies on **5 public sources**, updated every month:\n{_SOURCES_EN}",
-    "author": ("Genomica was developed as part of a master's thesis: a monthly data pipeline (Airflow, Delta Lake) "
-               "feeds a RAG assistant that answers from ClinVar records."),
+    "author": ("Genomica was developed by MANTSOUAKA MPINDOU Franck Arthur, a Master 2 student in Artificial "
+               "Intelligence (Data Engineering), as part of a master's thesis."),
 }
 
 

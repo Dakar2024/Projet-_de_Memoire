@@ -20,7 +20,7 @@ export function Panels({ data }: { data: PanelsResponse }) {
           <article key={panel.id} className="flex flex-col gap-4 rounded-[18px] border border-border bg-card p-7">
             <div className="flex items-baseline justify-between gap-3">
               <h3 className="text-xl font-semibold">{i18n._(PANEL_LABELS[panel.id])}</h3>
-              <span className="font-mono text-[13px] text-muted-foreground">
+              <span className="shrink-0 whitespace-nowrap font-mono text-[13px] text-muted-foreground">
                 <Trans>{i18n.number(panel.variantCount)} variants</Trans>
               </span>
             </div>
@@ -38,10 +38,13 @@ export function Panels({ data }: { data: PanelsResponse }) {
         ))}
         <div className="flex flex-col justify-center gap-2.5 rounded-[18px] border-[1.5px] border-dashed border-border p-7">
           <h3 className="text-lg font-semibold">
-            <Trans>D'autres panels à venir</Trans>
+            <Trans>D'autres maladies et sources à venir</Trans>
           </h3>
           <p className="text-[15px] leading-relaxed text-muted-foreground">
-            <Trans>Vous suivez une pathologie précise ? Indiquez-la lors de votre demande d'accès.</Trans>
+            <Trans>
+              Genomica s'étendra à d'autres maladies et à d'autres bases publiques. Vous suivez une pathologie précise ?
+              Indiquez-la lors de votre demande d'accès.
+            </Trans>
           </p>
         </div>
       </div>

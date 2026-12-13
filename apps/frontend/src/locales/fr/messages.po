@@ -18,11 +18,10 @@ msgstr ""
 msgid "Légende des classes ClinVar"
 msgstr "Légende des classes ClinVar"
 
-#. placeholder {0}: gene.symbol
-#. placeholder {1}: i18n.number(gene.total)
-#: src/features/analytics/components/GeneStackedBars.tsx:53
-msgid "{0} : {1} variants au total, dont {pathogenicPct} pathogènes ou probablement pathogènes."
-msgstr "{0} : {1} variants au total, dont {pathogenicPct} pathogènes ou probablement pathogènes."
+#. placeholder {0}: i18n.number(count('VUS'))
+#: src/features/analytics/components/Explorer.tsx:48
+msgid "{0} à signification incertaine"
+msgstr "{0} à signification incertaine"
 
 #. placeholder {0}: item.active
 #: src/features/admin/components/DomainClosingDialog.tsx:60
@@ -39,6 +38,11 @@ msgstr "{0} demande(s) en attente, toujours à examiner"
 msgid "{0} en attente"
 msgstr "{0} en attente"
 
+#. placeholder {0}: i18n.number(count('conflicting'))
+#: src/features/analytics/components/Explorer.tsx:49
+msgid "{0} en désaccord entre laboratoires"
+msgstr "{0} en désaccord entre laboratoires"
+
 #. placeholder {0}: i18n.number(errors)
 #. placeholder {1}: i18n.number(data.requests)
 #: src/features/admin/components/ServiceQuality.tsx:53
@@ -46,9 +50,7 @@ msgid "{0} en erreur sur {1}"
 msgstr "{0} en erreur sur {1}"
 
 #. placeholder {0}: item.stars
-#. placeholder {0}: props.stars
 #: src/features/analytics/components/ReviewStars.tsx:68
-#: src/features/landing/components/AnswerPreview.tsx:103
 msgid "{0} étoiles"
 msgstr "{0} étoiles"
 
@@ -58,12 +60,10 @@ msgstr "{0} étoiles"
 msgid "{0} étoiles : {1} variants ({pctLabel})"
 msgstr "{0} étoiles : {1} variants ({pctLabel})"
 
-#. placeholder {0}: i18n.number(data.gene_count)
-#. placeholder {1}: i18n.number(data.disease_count)
-#: src/features/analytics/components/KpiCards.tsx:59
-#: src/features/analytics/components/KpiCards.tsx:112
-msgid "{0} gènes · {1} maladies"
-msgstr "{0} gènes · {1} maladies"
+#. placeholder {0}: view.genes.length
+#: src/features/analytics/components/Explorer.tsx:46
+msgid "{0} gènes"
+msgstr "{0} gènes"
 
 #. placeholder {0}: series.label
 #. placeholder {0}: series.map((s) => s.label).join(', ')
@@ -72,9 +72,34 @@ msgstr "{0} gènes · {1} maladies"
 msgid "{0} par jour. Flèches gauche et droite pour parcourir les valeurs."
 msgstr "{0} par jour. Flèches gauche et droite pour parcourir les valeurs."
 
+#. placeholder {0}: number(gene.shown)
+#. placeholder {1}: number(gene.full)
+#: src/features/analytics/components/ExplorerCharts.tsx:95
+msgid "{0} sur {1}"
+msgstr "{0} sur {1}"
+
+#. placeholder {0}: number(star.shown)
+#. placeholder {0}: number(type.shown)
+#. placeholder {1}: number(star.full)
+#. placeholder {1}: number(type.full)
+#: src/features/analytics/components/ExplorerCharts.tsx:240
+#: src/features/analytics/components/ExplorerCharts.tsx:301
+msgid "{0} sur {1} variants"
+msgstr "{0} sur {1} variants"
+
+#. placeholder {0}: number(disease.shown)
+#. placeholder {1}: number(disease.full)
+#: src/features/analytics/components/ExplorerCharts.tsx:352
+msgid "{0} sur {1} variants associés"
+msgstr "{0} sur {1} variants associés"
+
 #. placeholder {0}: i18n.number(panel.variantCount)
-#. placeholder {0}: i18n.number(pathogenicTotal)
-#: src/features/analytics/components/KpiCards.tsx:83
+#. placeholder {0}: i18n.number(pathogenic)
+#. placeholder {0}: number(gene.full)
+#: src/features/analytics/components/Explorer.tsx:47
+#: src/features/analytics/components/ExplorerCharts.tsx:95
+#: src/features/analytics/components/ExplorerCharts.tsx:240
+#: src/features/analytics/components/ExplorerCharts.tsx:301
 #: src/features/landing/components/Panels.tsx:24
 msgid "{0} variants"
 msgstr "{0} variants"
@@ -84,6 +109,11 @@ msgstr "{0} variants"
 #: src/features/auth/components/AuthArt.tsx:100
 msgid "{0} variants · {geneCount} gènes · archive {1}"
 msgstr "{0} variants · {geneCount} gènes · archive {1}"
+
+#. placeholder {0}: number(disease.full)
+#: src/features/analytics/components/ExplorerCharts.tsx:351
+msgid "{0} variants associés (MedGen)"
+msgstr "{0} variants associés (MedGen)"
 
 #. placeholder {0}: i18n.number(totalVariants)
 #. placeholder {1}: gene.archive
@@ -100,6 +130,11 @@ msgstr "{0} variants recensés dans ClinVar ({1}) pour {2}."
 msgid "{0}–{1} sur {2}"
 msgstr "{0}–{1} sur {2}"
 
+#. placeholder {0}: gene.key
+#: src/features/analytics/components/ExplorerCharts.tsx:102
+msgid "{0}, {amount}"
+msgstr "{0}, {amount}"
+
 #. placeholder {0}: source.stars
 #: src/features/assistant/components/ConversationReport.tsx:161
 msgid "{0}/4 étoiles"
@@ -114,15 +149,23 @@ msgstr "{active} compte(s) déjà actif(s) avec une adresse @{domain}"
 msgid "{approved} validée(s) · {0} refusée(s)"
 msgstr "{approved} validée(s) · {0} refusée(s)"
 
+#: src/features/analytics/components/ExplorerCharts.tsx:308
+msgid "{label}, {amount}"
+msgstr "{label}, {amount}"
+
 #: src/features/auth/components/ResetPasswordForm.tsx:93
-#: src/features/auth/components/SignUpForm.tsx:100
+#: src/features/auth/components/SignUpForm.tsx:101
 msgid "{PASSWORD_MIN_LENGTH} caractères minimum"
 msgstr "{PASSWORD_MIN_LENGTH} caractères minimum"
 
 #: src/features/auth/components/ResetPasswordForm.tsx:35
-#: src/features/auth/components/SignUpForm.tsx:46
+#: src/features/auth/components/SignUpForm.tsx:47
 msgid "{PASSWORD_MIN_LENGTH} caractères minimum."
 msgstr "{PASSWORD_MIN_LENGTH} caractères minimum."
+
+#: src/features/landing/components/AnswerPreview.tsx:177
+msgid "{stars} étoiles"
+msgstr "{stars} étoiles"
 
 #: src/features/assistant/components/SourceCard.tsx:35
 msgid "{stars} étoiles sur 4"
@@ -132,7 +175,68 @@ msgstr "{stars} étoiles sur 4"
 msgid "{suspended} compte(s) suspendu(s). Ils restent réactivables un par un depuis leur fiche."
 msgstr "{suspended} compte(s) suspendu(s). Ils restent réactivables un par un depuis leur fiche."
 
-#: src/features/landing/components/AnswerPreview.tsx:103
+#: src/features/analytics/components/ExplorerCharts.tsx:247
+msgid "{title}, {amount}"
+msgstr "{title}, {amount}"
+
+#: src/app/$lang/privacy.tsx:50
+msgid "<0>Aucun traceur publicitaire ni outil de mesure d'audience.</0> Les journaux techniques ne contiennent ni vos questions, ni les réponses."
+msgstr "<0>Aucun traceur publicitaire ni outil de mesure d'audience.</0> Les journaux techniques ne contiennent ni vos questions, ni les réponses."
+
+#: src/app/$lang/privacy.tsx:44
+msgid "<0>Aucune adresse IP conservée.</0> Elle sert seulement, pendant une minute, à limiter le nombre de requêtes."
+msgstr "<0>Aucune adresse IP conservée.</0> Elle sert seulement, pendant une minute, à limiter le nombre de requêtes."
+
+#: src/app/$lang/privacy.tsx:38
+msgid "<0>Aucune donnée de patient.</0> L'outil interroge des bases publiques ; il est interdit d'y saisir une information permettant d'identifier une personne."
+msgstr "<0>Aucune donnée de patient.</0> L'outil interroge des bases publiques ; il est interdit d'y saisir une information permettant d'identifier une personne."
+
+#: src/app/$lang/privacy.tsx:83
+msgid "<0>Des compteurs d'usage :</0> nombre de questions par jour (pour le quota), résultat et coût de chaque question, type et date des événements de compte (connexion, déconnexion, question posée)."
+msgstr "<0>Des compteurs d'usage :</0> nombre de questions par jour (pour le quota), résultat et coût de chaque question, type et date des événements de compte (connexion, déconnexion, question posée)."
+
+#: src/app/$lang/privacy.tsx:120
+msgid "<0>Groq</0> (États-Unis) reçoit le texte de chaque question pour l'analyser et rédiger la réponse. Il ne reçoit ni votre nom, ni votre adresse e-mail."
+msgstr "<0>Groq</0> (États-Unis) reçoit le texte de chaque question pour l'analyser et rédiger la réponse. Il ne reçoit ni votre nom, ni votre adresse e-mail."
+
+#: src/app/$lang/privacy.tsx:132
+msgid "<0>L'hébergeur du site :</0> {host}, en Allemagne (Union européenne), qui héberge l'application et la base de données."
+msgstr "<0>L'hébergeur du site :</0> {host}, en Allemagne (Union européenne), qui héberge l'application et la base de données."
+
+#: src/app/$lang/terms.tsx:78
+msgid "<0>Ne saisir aucune donnée de patient</0> ni aucune information permettant d'identifier une personne."
+msgstr "<0>Ne saisir aucune donnée de patient</0> ni aucune information permettant d'identifier une personne."
+
+#: src/app/$lang/terms.tsx:51
+msgid "<0>Ni infaillible.</0> Les réponses sont contrôlées automatiquement avant l'affichage, mais elles peuvent contenir des erreurs : vérifiez toujours la fiche d'origine, dont le lien est donné."
+msgstr "<0>Ni infaillible.</0> Les réponses sont contrôlées automatiquement avant l'affichage, mais elles peuvent contenir des erreurs : vérifiez toujours la fiche d'origine, dont le lien est donné."
+
+#: src/app/$lang/terms.tsx:39
+msgid "<0>Ni un diagnostic, ni un avis médical.</0> Genomica restitue les classifications déposées dans les bases publiques ; l'interprétation clinique reste l'acte d'un biologiste ou d'un médecin."
+msgstr "<0>Ni un diagnostic, ni un avis médical.</0> Genomica restitue les classifications déposées dans les bases publiques ; l'interprétation clinique reste l'acte d'un biologiste ou d'un médecin."
+
+#: src/app/$lang/terms.tsx:45
+msgid "<0>Ni une source exhaustive.</0> Seuls les gènes du panel et les données publiques de l'archive indiquée sont couverts. Quand l'information manque, l'assistant le dit plutôt que de compléter."
+msgstr "<0>Ni une source exhaustive.</0> Seuls les gènes du panel et les données publiques de l'archive indiquée sont couverts. Quand l'information manque, l'assistant le dit plutôt que de compléter."
+
+#: src/app/$lang/privacy.tsx:126
+msgid "<0>Resend</0> (États-Unis) envoie les e-mails du service (confirmation d'adresse, mot de passe oublié, décision sur votre accès) et reçoit donc votre adresse e-mail."
+msgstr "<0>Resend</0> (États-Unis) envoie les e-mails du service (confirmation d'adresse, mot de passe oublié, décision sur votre accès) et reçoit donc votre adresse e-mail."
+
+#: src/app/$lang/privacy.tsx:77
+msgid "<0>Vos conversations :</0> questions, réponses, sources citées et avis que vous donnez sur une réponse."
+msgstr "<0>Vos conversations :</0> questions, réponses, sources citées et avis que vous donnez sur une réponse."
+
+#: src/app/$lang/privacy.tsx:64
+msgid "<0>Votre compte :</0> adresse e-mail, nom, mot de passe (stocké haché avec Argon2, jamais en clair), fonction, établissement et usage prévu, dates de création, de validation et de dernière connexion, date d'acceptation des présentes règles."
+msgstr "<0>Votre compte :</0> adresse e-mail, nom, mot de passe (stocké haché avec Argon2, jamais en clair), fonction, établissement et usage prévu, dates de création, de validation et de dernière connexion, date d'acceptation des présentes règles."
+
+#: src/app/$lang/privacy.tsx:71
+msgid "<0>Votre photo de profil</0>, si vous en ajoutez une : réduite à 256 pixels, sans ses métadonnées (lieu, appareil)."
+msgstr "<0>Votre photo de profil</0>, si vous en ajoutez une : réduite à 256 pixels, sans ses métadonnées (lieu, appareil)."
+
+#: src/features/analytics/components/ExplorerCharts.tsx:33
+#: src/features/landing/components/AnswerPreview.tsx:177
 msgid "1 étoile"
 msgstr "1 étoile"
 
@@ -144,9 +248,26 @@ msgstr "1 étoile sur 4"
 msgid "12 caractères minimum, avec majuscules, chiffres et symboles."
 msgstr "12 caractères minimum, avec majuscules, chiffres et symboles."
 
+#: src/app/$lang/privacy.tsx:16
+#: src/app/$lang/terms.tsx:17
+msgid "12 décembre 2026"
+msgstr "12 décembre 2026"
+
+#: src/features/analytics/components/ExplorerCharts.tsx:34
+msgid "2 étoiles"
+msgstr "2 étoiles"
+
+#: src/features/analytics/components/ExplorerCharts.tsx:35
+msgid "3 étoiles"
+msgstr "3 étoiles"
+
 #: src/features/admin/components/AdminUi.tsx:48
 msgid "30 derniers jours"
 msgstr "30 derniers jours"
+
+#: src/features/analytics/components/ExplorerCharts.tsx:36
+msgid "4 étoiles"
+msgstr "4 étoiles"
 
 #: src/features/admin/components/AdminUi.tsx:47
 #: src/features/assistant/components/AppSidebar.tsx:47
@@ -157,6 +278,10 @@ msgstr "7 derniers jours"
 msgid "90 derniers jours"
 msgstr "90 derniers jours"
 
+#: src/app/$lang/privacy.tsx:165
+msgid "À la suppression du compte, tout ce qui vous concerne est effacé. Seuls restent, sans lien avec vous, les coûts agrégés et les entrées du journal d'administration."
+msgstr "À la suppression du compte, tout ce qui vous concerne est effacé. Seuls restent, sans lien avec vous, les coûts agrégés et les entrées du journal d'administration."
+
 #: src/features/admin/components/AccessRequests.tsx:209
 msgid "À savoir avant de décider"
 msgstr "À savoir avant de décider"
@@ -166,13 +291,17 @@ msgstr "À savoir avant de décider"
 msgid "À valider"
 msgstr "À valider"
 
-#: src/features/landing/components/Features.tsx:33
+#: src/features/landing/components/Features.tsx:36
 msgid "Abstention plutôt qu'invention"
 msgstr "Abstention plutôt qu'invention"
 
 #: src/features/auth/components/AdminSignIn.tsx:331
 msgid "Accéder à l'administration"
 msgstr "Accéder à l'administration"
+
+#: src/app/$lang/terms.tsx:61
+msgid "Accès"
+msgstr "Accès"
 
 #: src/features/auth/components/AdminSignIn.tsx:99
 msgid "Accès réservé. Un code de votre application d'authentification vous sera demandé."
@@ -309,7 +438,7 @@ msgstr "Administrateur supprimé"
 msgid "Administration"
 msgstr "Administration"
 
-#: src/features/auth/components/SignUpForm.tsx:80
+#: src/features/auth/components/SignUpForm.tsx:81
 msgid "Adresse de votre établissement ou laboratoire. Un lien de vérification vous sera envoyé."
 msgstr "Adresse de votre établissement ou laboratoire. Un lien de vérification vous sera envoyé."
 
@@ -349,11 +478,11 @@ msgstr "Afficher le mot de passe"
 msgid "Aide à la consultation de bases publiques. Ne remplace pas l'interprétation clinique d'un biologiste."
 msgstr "Aide à la consultation de bases publiques. Ne remplace pas l'interprétation clinique d'un biologiste."
 
-#: src/features/landing/components/AnswerPreview.tsx:67
-msgid "Aide à la consultation de ClinVar (archive {archive}) ; ne remplace pas l'interprétation clinique d'un biologiste."
-msgstr "Aide à la consultation de ClinVar (archive {archive}) ; ne remplace pas l'interprétation clinique d'un biologiste."
+#: src/features/landing/components/Trust.tsx:99
+msgid "Aide à la consultation de ClinVar, MedGen, HPO et NCBI Gene."
+msgstr "Aide à la consultation de ClinVar, MedGen, HPO et NCBI Gene."
 
-#: src/features/landing/components/Trust.tsx:24
+#: src/features/landing/components/Trust.tsx:25
 msgid "Aide, pas diagnostic"
 msgstr "Aide, pas diagnostic"
 
@@ -370,7 +499,7 @@ msgstr "Aller à la connexion administrateur"
 msgid "Analytique"
 msgstr "Analytique"
 
-#: src/app/$lang/_app/_workspace/analytics/index.tsx:69
+#: src/app/$lang/_app/_workspace/analytics/index.tsx:40
 msgid "Analytique ClinVar"
 msgstr "Analytique ClinVar"
 
@@ -381,7 +510,8 @@ msgstr "Analytique ClinVar"
 msgid "Annuler"
 msgstr "Annuler"
 
-#: src/features/landing/components/AnswerPreview.tsx:27
+#: src/features/landing/components/AnswerPreview.tsx:104
+#: src/features/landing/components/Trust.tsx:107
 msgid "Aperçu"
 msgstr "Aperçu"
 
@@ -397,18 +527,17 @@ msgstr "Approuver"
 msgid "Approuver la demande de {name}"
 msgstr "Approuver la demande de {name}"
 
-#: src/app/$lang/_app/_workspace/analytics/index.tsx:98
-msgid "Archive"
-msgstr "Archive"
-
 #. placeholder {0}: source.archive
 #: src/features/assistant/components/ConversationReport.tsx:162
 msgid "archive {0}"
 msgstr "archive {0}"
 
-#: src/features/analytics/components/KpiCards.tsx:109
-msgid "Archive ClinVar"
-msgstr "Archive ClinVar"
+#. placeholder {0}: explorer.data.archive
+#. placeholder {1}: explorer.data.genes.length
+#. placeholder {2}: explorer.data.diseases.length
+#: src/app/$lang/_app/_workspace/analytics/index.tsx:44
+msgid "Archive {0} · {1} gènes · {2} maladies"
+msgstr "Archive {0} · {1} gènes · {2} maladies"
 
 #: src/features/assistant/components/AnswerBlock.tsx:113
 #: src/features/assistant/components/AnswerBlock.tsx:115
@@ -447,10 +576,6 @@ msgstr "Aucun contenu de conversation n’est affiché ici."
 msgid "Aucun événement enregistré pour ce compte."
 msgstr "Aucun événement enregistré pour ce compte."
 
-#: src/features/analytics/components/GeneStackedBars.tsx:45
-msgid "Aucun gène trouvé pour ces filtres."
-msgstr "Aucun gène trouvé pour ces filtres."
-
 #: src/app/$lang/_app/_workspace/analytics/genes/$symbol.tsx:58
 msgid "Aucun gène trouvé pour le symbole « {symbol} »."
 msgstr "Aucun gène trouvé pour le symbole « {symbol} »."
@@ -468,17 +593,9 @@ msgstr "Aucun phénotype HPO associé."
 msgid "Aucun résultat"
 msgstr "Aucun résultat"
 
-#: src/features/analytics/components/VariantTypes.tsx:42
-msgid "Aucun type de variation disponible."
-msgstr "Aucun type de variation disponible."
-
 #: src/features/admin/components/AdminUsers.tsx:113
 msgid "Aucun utilisateur trouvé."
 msgstr "Aucun utilisateur trouvé."
-
-#: src/features/analytics/components/KpiCards.tsx:39
-msgid "Aucun variant disponible pour cette sélection."
-msgstr "Aucun variant disponible pour cette sélection."
 
 #: src/app/$lang/_app/_workspace/analytics/genes/$symbol.tsx:84
 msgid "Aucun variant recensé pour ce gène."
@@ -513,17 +630,17 @@ msgstr "Aucune demande en attente."
 msgid "Aucune demande ne correspond à cette recherche."
 msgstr "Aucune demande ne correspond à cette recherche."
 
-#: src/features/analytics/components/VariantTypes.tsx:83
-msgid "Aucune donnée chromosomique disponible."
-msgstr "Aucune donnée chromosomique disponible."
-
-#: src/features/landing/components/Trust.tsx:10
+#: src/features/landing/components/Trust.tsx:11
 msgid "Aucune donnée patient"
 msgstr "Aucune donnée patient"
 
 #: src/features/landing/components/Hero.tsx:45
 msgid "Aucune donnée patient requise"
 msgstr "Aucune donnée patient requise"
+
+#: src/features/analytics/components/ExplorerCharts.tsx:32
+msgid "Aucune étoile"
+msgstr "Aucune étoile"
 
 #: src/features/assistant/components/ConversationReport.tsx:15
 msgid "Aucune fiche correspondante dans les sources"
@@ -533,23 +650,28 @@ msgstr "Aucune fiche correspondante dans les sources"
 msgid "Aucune fiche correspondante dans les sources."
 msgstr "Aucune fiche correspondante dans les sources."
 
-#: src/features/analytics/components/Diseases.tsx:27
-msgid "Aucune maladie associée pour ces filtres."
-msgstr "Aucune maladie associée pour ces filtres."
-
 #: src/app/$lang/_app/_workspace/analytics/genes/$symbol.tsx:132
 msgid "Aucune maladie liée enregistrée."
 msgstr "Aucune maladie liée enregistrée."
 
+#: src/features/analytics/components/ExplorerCharts.tsx:342
+msgid "Aucune maladie liée pour cette sélection."
+msgstr "Aucune maladie liée pour cette sélection."
+
 #: src/features/admin/components/ServiceQuality.tsx:25
 msgid "Aucune question sur la période"
 msgstr "Aucune question sur la période"
+
+#: src/features/landing/components/AnswerPreview.tsx:62
+msgid "Aucune reclassification n'est enregistrée dans les archives suivies par Genomica. Le variant <0>TP53 c.524G>A (p.Arg175His)</0> est classé <1>pathogène</1> par un panel d'experts [1] ; dernière évaluation le 6 septembre 2024."
+msgstr "Aucune reclassification n'est enregistrée dans les archives suivies par Genomica. Le variant <0>TP53 c.524G>A (p.Arg175His)</0> est classé <1>pathogène</1> par un panel d'experts [1] ; dernière évaluation le 6 septembre 2024."
 
 #: src/features/admin/components/AdminUi.tsx:46
 #: src/features/assistant/components/AppSidebar.tsx:46
 msgid "Aujourd'hui"
 msgstr "Aujourd'hui"
 
+#: src/features/analytics/components/ExplorerCharts.tsx:28
 #: src/features/assistant/significance.ts:79
 #: src/features/auth/professions.ts:14
 msgid "Autre"
@@ -593,10 +715,6 @@ msgstr "Bécher"
 msgid "Bénin"
 msgstr "Bénin"
 
-#: src/features/analytics/components/KpiCards.tsx:95
-msgid "Bénins (B + LB)"
-msgstr "Bénins (B + LB)"
-
 #: src/features/auth/professions.ts:8
 msgid "Bio-informaticien"
 msgstr "Bio-informaticien"
@@ -638,8 +756,8 @@ msgstr "Budget mensuel de l’assistant (USD)"
 msgid "c.{0} · {base}–{pair} · {bonds} liaisons H"
 msgstr "c.{0} · {base}–{pair} · {bonds} liaisons H"
 
-#: src/app/$lang/_app/_workspace/analytics/index.tsx:92
-#: src/features/analytics/components/KpiCards.tsx:169
+#: src/features/analytics/components/Explorer.tsx:54
+#: src/features/analytics/components/GeneHeader.tsx:49
 #: src/features/landing/panels.ts:7
 msgid "Cancer du sein"
 msgstr "Cancer du sein"
@@ -652,13 +770,29 @@ msgstr "Cardiologie"
 msgid "Ce compte est suspendu. Contactez un administrateur."
 msgstr "Ce compte est suspendu. Contactez un administrateur."
 
+#: src/features/analytics/components/Explorer.tsx:166
+msgid "Ce filtre ne s'applique pas aux maladies : elles sont reliées par gène et par classe."
+msgstr "Ce filtre ne s'applique pas aux maladies : elles sont reliées par gène et par classe."
+
 #: src/shared/api/errors.ts:34
 msgid "Ce lien n'est plus valable : il a expiré ou a déjà servi."
 msgstr "Ce lien n'est plus valable : il a expiré ou a déjà servi."
 
+#: src/app/$lang/terms.tsx:35
+msgid "Ce que le service n'est pas"
+msgstr "Ce que le service n'est pas"
+
+#: src/app/$lang/privacy.tsx:34
+msgid "Ce que nous ne collectons pas"
+msgstr "Ce que nous ne collectons pas"
+
 #: src/shared/api/errors.ts:37
 msgid "Certains champs sont invalides."
 msgstr "Certains champs sont invalides."
+
+#: src/app/$lang/privacy.tsx:107
+msgid "Ces traitements reposent sur l'exécution des conditions d'utilisation que vous acceptez, et sur l'intérêt légitime à assurer la sécurité et la qualité du service."
+msgstr "Ces traitements reposent sur l'exécution des conditions d'utilisation que vous acceptez, et sur l'intérêt légitime à assurer la sécurité et la qualité du service."
 
 #: src/shared/api/errors.ts:39
 msgid "Cette conversation n'existe pas ou a été supprimée."
@@ -680,10 +814,6 @@ msgstr "Champs modifiés"
 msgid "Changement"
 msgstr "Changement"
 
-#: src/shared/components/LanguageSwitcher.tsx:39
-msgid "Changer de langue"
-msgstr "Changer de langue"
-
 #: src/features/auth/components/AuthArt.tsx:60
 msgid "Chaque affirmation reliée à sa fiche"
 msgstr "Chaque affirmation reliée à sa fiche"
@@ -693,16 +823,12 @@ msgid "Chaque domaine doit être un nom de domaine valide, par exemple chu-exemp
 msgstr "Chaque domaine doit être un nom de domaine valide, par exemple chu-exemple.fr."
 
 #: src/features/landing/components/Features.tsx:29
-msgid "Chaque réponse liste ses fiches ClinVar : Variation ID, statut de revue en étoiles, archive consultée."
-msgstr "Chaque réponse liste ses fiches ClinVar : Variation ID, statut de revue en étoiles, archive consultée."
+msgid "Chaque réponse liste ses fiches ClinVar, NCBI Gene ou MedGen, avec un lien vers l'original. Pour un variant : Variation ID, statut de revue en étoiles, archive consultée."
+msgstr "Chaque réponse liste ses fiches ClinVar, NCBI Gene ou MedGen, avec un lien vers l'original. Pour un variant : Variation ID, statut de revue en étoiles, archive consultée."
 
 #: src/features/admin/components/AdminUserDetails.tsx:372
 msgid "Chargement de l’historique…"
 msgstr "Chargement de l’historique…"
-
-#: src/features/analytics/components/KpiCards.tsx:21
-msgid "Chargement des indicateurs"
-msgstr "Chargement des indicateurs"
 
 #: src/features/analytics/components/AnalyticsBlockState.tsx:52
 msgid "Chargement du bloc"
@@ -715,10 +841,6 @@ msgstr "Chercheur en génétique ou en santé publique"
 #: src/features/assistant/components/ProfileSettings.tsx:544
 msgid "Choisir au hasard"
 msgstr "Choisir au hasard"
-
-#: src/app/$lang/_app/_workspace/analytics/index.tsx:100
-msgid "Choisir l'archive ClinVar"
-msgstr "Choisir l'archive ClinVar"
 
 #: src/features/assistant/components/ProfileSettings.tsx:366
 #: src/features/assistant/components/ProfileSettings.tsx:498
@@ -737,9 +859,9 @@ msgstr "Choisissez un mot de passe que vous n'utilisez pas ailleurs."
 msgid "Choisissez une photo JPEG, PNG ou WebP."
 msgstr "Choisissez une photo JPEG, PNG ou WebP."
 
-#: src/features/analytics/components/VariantTypes.tsx:75
-msgid "Chromosomes"
-msgstr "Chromosomes"
+#: src/features/landing/components/AnswerPreview.tsx:106
+msgid "Choisissez une question ci-dessous : la réponse cite chaque fiche d'origine."
+msgstr "Choisissez une question ci-dessous : la réponse cite chaque fiche d'origine."
 
 #: src/features/admin/components/AuditPage.tsx:42
 msgid "Cible"
@@ -759,9 +881,18 @@ msgstr "Classification"
 msgid "Classification ACMG"
 msgstr "Classification ACMG"
 
-#: src/features/landing/components/AnswerPreview.tsx:17
+#: src/features/landing/components/AnswerPreview.tsx:47
 msgid "Classification de BRCA1 c.68_69del ?"
 msgstr "Classification de BRCA1 c.68_69del ?"
+
+#: src/features/analytics/components/Explorer.tsx:138
+#: src/features/analytics/components/ExplorerCharts.tsx:92
+msgid "Classification par gène"
+msgstr "Classification par gène"
+
+#: src/features/analytics/components/ExplorerCharts.tsx:138
+msgid "Clic : filtrer toute la page sur ce gène"
+msgstr "Clic : filtrer toute la page sur ce gène"
 
 #: src/features/auth/components/AuthArt.tsx:52
 msgid "ClinVar, MedGen, HPO et NCBI Gene"
@@ -794,6 +925,10 @@ msgstr "Code invalide ou déjà utilisé. Attendez le code suivant et réessayez
 #: src/features/landing/components/Method.tsx:6
 msgid "Collecte"
 msgstr "Collecte"
+
+#: src/app/$lang/privacy.tsx:147
+msgid "Combien de temps"
+msgstr "Combien de temps"
 
 #: src/features/assistant/components/AnswerBlock.tsx:30
 msgid "Comptage ou liste exhaustive"
@@ -865,11 +1000,12 @@ msgstr "Comptes validés dont le titulaire n’a pas encore cliqué sur le lien 
 msgid "Comptes, demandes et service"
 msgstr "Comptes, demandes et service"
 
-#: src/features/landing/components/Trust.tsx:84
+#: src/app/$lang/terms.tsx:17
+#: src/features/landing/components/Trust.tsx:127
 msgid "Conditions d'utilisation"
 msgstr "Conditions d'utilisation"
 
-#: src/features/landing/components/Trust.tsx:81
+#: src/features/landing/components/Trust.tsx:126
 msgid "Confidentialité"
 msgstr "Confidentialité"
 
@@ -878,7 +1014,7 @@ msgid "Configuration globale des inscriptions, des quotas et de la conservation 
 msgstr "Configuration globale des inscriptions, des quotas et de la conservation des conversations."
 
 #: src/features/auth/components/ResetPasswordForm.tsx:101
-#: src/features/auth/components/SignUpForm.tsx:108
+#: src/features/auth/components/SignUpForm.tsx:109
 msgid "Confirmer le mot de passe"
 msgstr "Confirmer le mot de passe"
 
@@ -890,7 +1026,7 @@ msgstr "Confirmer le refus"
 msgid "Conflictuel"
 msgstr "Conflictuel"
 
-#: src/features/analytics/components/KpiCards.tsx:102
+#: src/features/analytics/components/Explorer.tsx:49
 msgid "Conflictuels"
 msgstr "Conflictuels"
 
@@ -961,6 +1097,10 @@ msgstr "Contrôle qualité"
 msgid "Conversations"
 msgstr "Conversations"
 
+#: src/app/$lang/privacy.tsx:175
+msgid "Cookies"
+msgstr "Cookies"
+
 #: src/features/assistant/components/Thread.tsx:173
 #: src/features/auth/components/AdminSignIn.tsx:349
 msgid "Copié"
@@ -992,8 +1132,8 @@ msgid "Couverture"
 msgstr "Couverture"
 
 #: src/features/landing/components/Panels.tsx:41
-msgid "D'autres panels à venir"
-msgstr "D'autres panels à venir"
+msgid "D'autres maladies et sources à venir"
+msgstr "D'autres maladies et sources à venir"
 
 #: src/features/admin/components/AuditPage.tsx:39
 #: src/features/analytics/components/ReclassificationChart.tsx:89
@@ -1012,6 +1152,10 @@ msgstr "De la base publique à la réponse, chaque étape est tracée."
 #: src/features/admin/components/AdminDashboard.tsx:195
 msgid "Déconnexion"
 msgstr "Déconnexion"
+
+#: src/features/analytics/components/ExplorerCharts.tsx:23
+msgid "Délétion"
+msgstr "Délétion"
 
 #: src/features/admin/components/AccessRequests.tsx:199
 msgid "Demande d’accès"
@@ -1054,11 +1198,11 @@ msgstr "Demande refusée"
 msgid "Demande validée"
 msgstr "Demande validée"
 
-#: src/features/auth/components/SignUpForm.tsx:70
+#: src/features/auth/components/SignUpForm.tsx:71
 #: src/features/landing/components/Hero.tsx:37
-#: src/features/landing/components/SiteHeader.tsx:62
-#: src/features/landing/components/SiteHeader.tsx:101
-#: src/features/landing/components/Trust.tsx:62
+#: src/features/landing/components/SiteHeader.tsx:64
+#: src/features/landing/components/SiteHeader.tsx:104
+#: src/features/landing/components/Trust.tsx:63
 msgid "Demander un accès"
 msgstr "Demander un accès"
 
@@ -1100,6 +1244,10 @@ msgstr "Dernière activité"
 msgid "Dernière connexion"
 msgstr "Dernière connexion"
 
+#: src/features/legal/components/LegalPage.tsx:15
+msgid "Dernière mise à jour : {updated}"
+msgstr "Dernière mise à jour : {updated}"
+
 #. placeholder {0}: formatDateTime(data.updatedAt, i18n.locale)
 #: src/features/admin/components/AdminSettings.tsx:152
 msgid "Dernière modification : {0}"
@@ -1129,9 +1277,13 @@ msgstr "Détail par jour et par modèle"
 msgid "Détails"
 msgstr "Détails"
 
-#: src/features/landing/components/Features.tsx:57
+#: src/features/landing/components/Features.tsx:61
 msgid "Deux outils, une seule source de vérité."
 msgstr "Deux outils, une seule source de vérité."
+
+#: src/app/$lang/terms.tsx:108
+msgid "Disponibilité et évolution"
+msgstr "Disponibilité et évolution"
 
 #: src/features/analytics/components/ReclassificationChart.tsx:46
 msgid "Disponible à partir de la prochaine archive mensuelle"
@@ -1157,11 +1309,20 @@ msgstr "Domaine retiré, mais le nombre de comptes concernés n’a pas pu être
 msgid "Domaines e-mail autorisés"
 msgstr "Domaines e-mail autorisés"
 
-#: src/features/landing/components/SiteHeader.tsx:23
+#: src/features/landing/components/SiteHeader.tsx:24
+#: src/features/landing/components/Trust.tsx:108
 msgid "Données"
 msgstr "Données"
 
-#: src/features/analytics/components/KpiCards.tsx:155
+#: src/features/landing/components/AnswerPreview.tsx:133
+msgid "Données de l'archive {archive} ; aide à la consultation, ne remplace pas l'interprétation clinique d'un biologiste."
+msgstr "Données de l'archive {archive} ; aide à la consultation, ne remplace pas l'interprétation clinique d'un biologiste."
+
+#: src/app/$lang/terms.tsx:94
+msgid "Données et sources"
+msgstr "Données et sources"
+
+#: src/features/analytics/components/Explorer.tsx:176
 msgid "Données issues de ClinVar (archive du mois indiqué). Ces chiffres décrivent des variants publiés, pas des patients, et ne constituent pas un diagnostic."
 msgstr "Données issues de ClinVar (archive du mois indiqué). Ces chiffres décrivent des variants publiés, pas des patients, et ne constituent pas un diagnostic."
 
@@ -1173,14 +1334,18 @@ msgstr "Dossier clinique"
 msgid "Double hélice d'ADN animée : séquence codante du gène HBB, positions c.1 à c.24. Survolez-la pour lire les paires de bases."
 msgstr "Double hélice d'ADN animée : séquence codante du gène HBB, positions c.1 à c.24. Survolez-la pour lire les paires de bases."
 
-#: src/app/$lang/_app/_workspace/analytics/index.tsx:93
-#: src/features/analytics/components/KpiCards.tsx:169
+#: src/features/analytics/components/Explorer.tsx:55
+#: src/features/analytics/components/GeneHeader.tsx:49
 msgid "Drépanocytose"
 msgstr "Drépanocytose"
 
 #: src/features/landing/panels.ts:8
 msgid "Drépanocytose et modificateurs"
 msgstr "Drépanocytose et modificateurs"
+
+#: src/features/analytics/components/ExplorerCharts.tsx:24
+msgid "Duplication"
+msgstr "Duplication"
 
 #: src/features/auth/components/AdminSignIn.tsx:103
 msgid "E-mail"
@@ -1192,7 +1357,7 @@ msgstr "E-mail ou mot de passe incorrect."
 
 #: src/features/auth/components/ForgotPasswordForm.tsx:51
 #: src/features/auth/components/SignInForm.tsx:97
-#: src/features/auth/components/SignUpForm.tsx:78
+#: src/features/auth/components/SignUpForm.tsx:79
 msgid "E-mail professionnel"
 msgstr "E-mail professionnel"
 
@@ -1203,6 +1368,10 @@ msgstr "Écrire un motif…"
 #: src/features/assistant/components/ConversationReport.tsx:76
 msgid "Édité le"
 msgstr "Édité le"
+
+#: src/features/analytics/components/Explorer.tsx:109
+msgid "Effacer"
+msgstr "Effacer"
 
 #: src/features/assistant/components/ProfileSettings.tsx:85
 msgid "Électrocardiogramme"
@@ -1252,7 +1421,7 @@ msgstr "Enregistrer le quota"
 msgid "Enregistrer les paramètres"
 msgstr "Enregistrer les paramètres"
 
-#: src/features/auth/components/SignUpForm.tsx:140
+#: src/features/auth/components/SignUpForm.tsx:141
 msgid "Envoi…"
 msgstr "Envoi…"
 
@@ -1274,7 +1443,7 @@ msgstr "Envoyer la question"
 msgid "Envoyer le lien"
 msgstr "Envoyer le lien"
 
-#: src/features/auth/components/SignUpForm.tsx:140
+#: src/features/auth/components/SignUpForm.tsx:141
 msgid "Envoyer ma demande"
 msgstr "Envoyer ma demande"
 
@@ -1345,7 +1514,7 @@ msgstr "Ex. CHU de Fann, laboratoire…"
 msgid "Excellent"
 msgstr "Excellent"
 
-#: src/features/landing/components/AnswerPreview.tsx:77
+#: src/features/landing/components/AnswerPreview.tsx:143
 msgid "Exemples de questions"
 msgstr "Exemples de questions"
 
@@ -1366,11 +1535,12 @@ msgstr "Fermer la barre latérale"
 #: src/app/$lang/admin.tsx:159
 #: src/features/assistant/components/AppSidebar.tsx:114
 #: src/features/assistant/components/AppSidebar.tsx:122
-#: src/features/landing/components/SiteHeader.tsx:67
+#: src/features/landing/components/SiteHeader.tsx:69
 msgid "Fermer le menu"
 msgstr "Fermer le menu"
 
-#: src/features/landing/components/SiteHeader.tsx:25
+#: src/features/landing/components/SiteHeader.tsx:26
+#: src/features/landing/components/Trust.tsx:118
 msgid "Fiabilité"
 msgstr "Fiabilité"
 
@@ -1378,6 +1548,11 @@ msgstr "Fiabilité"
 #: src/features/assistant/components/SourceCard.tsx:82
 msgid "fiche du gène"
 msgstr "fiche du gène"
+
+#: src/features/analytics/components/Explorer.tsx:100
+#: src/features/landing/components/AnswerPreview.tsx:82
+msgid "Fiche du gène"
+msgstr "Fiche du gène"
 
 #: src/features/assistant/components/ConversationReport.tsx:152
 msgid "fiche maladie"
@@ -1396,9 +1571,9 @@ msgstr "Fiches ClinVar citées"
 msgid "Fiches NCBI"
 msgstr "Fiches NCBI"
 
-#: src/app/$lang/_app/_workspace/analytics/index.tsx:83
-msgid "Filtrer par panel"
-msgstr "Filtrer par panel"
+#: src/features/analytics/components/Explorer.tsx:164
+msgid "Filtrées par gène et par classe."
+msgstr "Filtrées par gène et par classe."
 
 #: src/features/admin/components/AdminUsers.tsx:72
 msgid "Filtrer par statut"
@@ -1413,10 +1588,15 @@ msgstr "Filtrer par type d’adresse"
 msgid "Fonction"
 msgstr "Fonction"
 
-#: src/features/landing/components/Features.tsx:56
-#: src/features/landing/components/SiteHeader.tsx:22
+#: src/features/landing/components/Features.tsx:60
+#: src/features/landing/components/SiteHeader.tsx:23
+#: src/features/landing/components/Trust.tsx:106
 msgid "Fonctionnalités"
 msgstr "Fonctionnalités"
+
+#: src/app/$lang/privacy.tsx:97
+msgid "Fournir le service : créer et valider votre compte, répondre à vos questions, garder votre historique."
+msgstr "Fournir le service : créer et valider votre compte, répondre à vos questions, garder votre historique."
 
 #: src/app/$lang/_app/_workspace/analytics/genes/$symbol.tsx:172
 msgid "Fréquence"
@@ -1434,6 +1614,11 @@ msgstr "Garder ces comptes"
 msgid "Gène"
 msgstr "Gène"
 
+#. placeholder {0}: selection.key
+#: src/features/analytics/components/Explorer.tsx:36
+msgid "Gène {0}"
+msgstr "Gène {0}"
+
 #: src/features/assistant/components/AnswerBlock.tsx:35
 msgid "Gène hors panel"
 msgstr "Gène hors panel"
@@ -1450,17 +1635,25 @@ msgstr "Généticien clinique / médecin généticien"
 msgid "Génétique ADN"
 msgstr "Génétique ADN"
 
-#: src/features/landing/components/Trust.tsx:74
-msgid "Genomica — aide à la consultation de ClinVar, MedGen, HPO et NCBI Gene. Ne remplace pas l'interprétation clinique d'un biologiste."
-msgstr "Genomica — aide à la consultation de ClinVar, MedGen, HPO et NCBI Gene. Ne remplace pas l'interprétation clinique d'un biologiste."
-
 #: src/features/assistant/components/ConversationReport.tsx:72
 msgid "Genomica · Rapport de conversation"
 msgstr "Genomica · Rapport de conversation"
 
+#: src/app/$lang/terms.tsx:23
+msgid "Genomica aide à consulter des bases publiques de génétique médicale (ClinVar, NCBI Gene, MedGen, HPO, RefSeq) pour un panel de gènes du cancer du sein et de la drépanocytose. L'assistant répond en citant les fiches d'origine ; l'explorateur analytique donne une vue d'ensemble des mêmes données. Les sources sont mises à jour chaque mois. Le service est édité par {name}, étudiant en Master 2 Intelligence Artificielle (Data Engineering), dans le cadre de son mémoire de Master."
+msgstr "Genomica aide à consulter des bases publiques de génétique médicale (ClinVar, NCBI Gene, MedGen, HPO, RefSeq) pour un panel de gènes du cancer du sein et de la drépanocytose. L'assistant répond en citant les fiches d'origine ; l'explorateur analytique donne une vue d'ensemble des mêmes données. Les sources sont mises à jour chaque mois. Le service est édité par {name}, étudiant en Master 2 Intelligence Artificielle (Data Engineering), dans le cadre de son mémoire de Master."
+
 #: src/features/auth/components/AuthArt.tsx:70
 msgid "Genomica en trois étapes"
 msgstr "Genomica en trois étapes"
+
+#: src/app/$lang/privacy.tsx:22
+msgid "Genomica est un projet réalisé dans le cadre d'un mémoire de Master 2 Intelligence Artificielle (Data Engineering). Le responsable du traitement est {name}, {address}. Pour toute question sur vos données : <0>{email}</0>."
+msgstr "Genomica est un projet réalisé dans le cadre d'un mémoire de Master 2 Intelligence Artificielle (Data Engineering). Le responsable du traitement est {name}, {address}. Pour toute question sur vos données : <0>{email}</0>."
+
+#: src/app/$lang/privacy.tsx:178
+msgid "Genomica n'utilise que des cookies nécessaires : le cookie de session, qui vous garde connecté (jusqu'à la fermeture du navigateur, ou 30 jours si vous cochez « Se souvenir de moi », 8 heures pour un administrateur), et des cookies de préférence (langue, couleur d'accent). Ils ne servent à aucun suivi, et ne demandent donc pas de consentement."
+msgstr "Genomica n'utilise que des cookies nécessaires : le cookie de session, qui vous garde connecté (jusqu'à la fermeture du navigateur, ou 30 jours si vous cochez « Se souvenir de moi », 8 heures pour un administrateur), et des cookies de préférence (langue, couleur d'accent). Ils ne servent à aucun suivi, et ne demandent donc pas de consentement."
 
 #: src/features/assistant/components/Thread.tsx:278
 msgid "Genomica recherche la réponse…"
@@ -1470,12 +1663,17 @@ msgstr "Genomica recherche la réponse…"
 msgid "Genomica restitue ClinVar et peut se tromper : vérifiez chaque fiche citée avant toute décision."
 msgstr "Genomica restitue ClinVar et peut se tromper : vérifiez chaque fiche citée avant toute décision."
 
-#: src/features/landing/components/Trust.tsx:26
+#: src/features/landing/components/Trust.tsx:27
 msgid "Genomica restitue les classifications déposées ; l'interprétation clinique reste l'acte du biologiste."
 msgstr "Genomica restitue les classifications déposées ; l'interprétation clinique reste l'acte du biologiste."
 
+#: src/features/landing/components/Panels.tsx:44
+msgid "Genomica s'étendra à d'autres maladies et à d'autres bases publiques. Vous suivez une pathologie précise ? Indiquez-la lors de votre demande d'accès."
+msgstr "Genomica s'étendra à d'autres maladies et à d'autres bases publiques. Vous suivez une pathologie précise ? Indiquez-la lors de votre demande d'accès."
+
 #: src/app/$lang/_auth.tsx:37
-#: src/features/landing/components/SiteHeader.tsx:35
+#: src/features/landing/components/SiteHeader.tsx:36
+#: src/features/landing/components/Trust.tsx:95
 msgid "Genomica, accueil"
 msgstr "Genomica, accueil"
 
@@ -1500,7 +1698,7 @@ msgstr "Historique"
 msgid "Historique des décisions"
 msgstr "Historique des décisions"
 
-#: src/features/landing/components/Features.tsx:42
+#: src/features/landing/components/Features.tsx:46
 msgid "Historique des reclassifications"
 msgstr "Historique des reclassifications"
 
@@ -1582,13 +1780,17 @@ msgstr "Inactifs · {days} jours"
 msgid "Inactifs · 12 mois"
 msgstr "Inactifs · 12 mois"
 
+#: src/features/analytics/components/ExplorerCharts.tsx:25
+msgid "Indel"
+msgstr "Indel"
+
+#: src/features/analytics/components/Explorer.tsx:117
+msgid "Indicateurs"
+msgstr "Indicateurs"
+
 #: src/features/admin/components/AnalyticsPage.tsx:30
 msgid "Indicateurs agrégés de l’assistant. Les questions et réponses ne sont jamais exposées dans ces rapports."
 msgstr "Indicateurs agrégés de l’assistant. Les questions et réponses ne sont jamais exposées dans ces rapports."
-
-#: src/features/analytics/components/KpiCards.tsx:122
-msgid "Indicateurs clés ClinVar"
-msgstr "Indicateurs clés ClinVar"
 
 #: src/features/admin/components/AnalyticsPage.tsx:33
 msgid "Indicateurs de l’assistant"
@@ -1606,6 +1808,10 @@ msgstr "Indiquez un nom de 1 à 255 caractères."
 msgid "Indiquez votre e-mail : nous vous enverrons un lien pour en choisir un nouveau."
 msgstr "Indiquez votre e-mail : nous vous enverrons un lien pour en choisir un nouveau."
 
+#: src/features/landing/components/Trust.tsx:122
+msgid "Informations légales"
+msgstr "Informations légales"
+
 #: src/features/admin/components/AdminUsers.tsx:125
 #: src/features/auth/components/FormBits.tsx:26
 msgid "Inscription"
@@ -1619,15 +1825,23 @@ msgstr "Inscriptions"
 msgid "Inscriptions aujourd’hui"
 msgstr "Inscriptions aujourd’hui"
 
-#: src/features/auth/components/SignUpForm.tsx:71
+#: src/features/auth/components/SignUpForm.tsx:72
 msgid "Inscrivez-vous avec votre e-mail professionnel ; un administrateur validera votre accès."
 msgstr "Inscrivez-vous avec votre e-mail professionnel ; un administrateur validera votre accès."
+
+#: src/features/analytics/components/ExplorerCharts.tsx:26
+msgid "Insertion"
+msgstr "Insertion"
 
 #: src/features/auth/professions.ts:13
 msgid "Interne ou technicien de laboratoire"
 msgstr "Interne ou technicien de laboratoire"
 
-#: src/features/auth/components/SignUpForm.tsx:120
+#: src/features/landing/components/Trust.tsx:57
+msgid "Interrogez ClinVar en langage naturel, avec les sources."
+msgstr "Interrogez ClinVar en langage naturel, avec les sources."
+
+#: src/features/auth/components/SignUpForm.tsx:121
 msgid "J'accepte les <0>conditions d'utilisation</0> et la <1>politique de confidentialité</1>, et je m'engage à ne saisir aucune donnée permettant d'identifier un patient."
 msgstr "J'accepte les <0>conditions d'utilisation</0> et la <1>politique de confidentialité</1>, et je m'engage à ne saisir aucune donnée permettant d'identifier un patient."
 
@@ -1655,7 +1869,11 @@ msgstr "Journal d’activité administrative"
 msgid "Journal d’audit"
 msgstr "Journal d’audit"
 
-#: src/features/landing/components/Trust.tsx:59
+#: src/app/$lang/terms.tsx:64
+msgid "L'accès est réservé aux professionnels et étudiants du domaine. Chaque demande est examinée par un administrateur, qui peut la refuser, suspendre un compte en cas d'usage contraire à ces conditions, ou fixer un nombre maximal de questions par jour. Vos identifiants sont personnels : ne les partagez pas."
+msgstr "L'accès est réservé aux professionnels et étudiants du domaine. Chaque demande est examinée par un administrateur, qui peut la refuser, suspendre un compte en cas d'usage contraire à ces conditions, ou fixer un nombre maximal de questions par jour. Vos identifiants sont personnels : ne les partagez pas."
+
+#: src/features/landing/components/Trust.tsx:60
 msgid "L'accès est réservé aux professionnels. Chaque demande est examinée par un administrateur."
 msgstr "L'accès est réservé aux professionnels. Chaque demande est examinée par un administrateur."
 
@@ -1667,7 +1885,7 @@ msgstr "L'assistant a atteint son budget du mois. Il sera de nouveau disponible 
 msgid "L'assistant ne répond pas pour le moment. Votre question n'a pas été décomptée."
 msgstr "L'assistant ne répond pas pour le moment. Votre question n'a pas été décomptée."
 
-#: src/features/landing/components/Features.tsx:59
+#: src/features/landing/components/Features.tsx:63
 msgid "L'assistant répond aux questions ponctuelles ; l'explorateur donne la vue d'ensemble. Les deux lisent les mêmes données, versionnées archive par archive."
 msgstr "L'assistant répond aux questions ponctuelles ; l'explorateur donne la vue d'ensemble. Les deux lisent les mêmes données, versionnées archive par archive."
 
@@ -1679,7 +1897,7 @@ msgstr "L'assistant traite beaucoup de questions. Réessayez dans quelques secon
 msgid "L’historique n’a pas pu être chargé. Réessayez dans un instant."
 msgstr "L’historique n’a pas pu être chargé. Réessayez dans un instant."
 
-#: src/features/landing/components/AnswerPreview.tsx:54
+#: src/features/landing/components/AnswerPreview.tsx:33
 msgid "L'identifiant rs334 correspond à deux allèles distincts dans ClinVar. Le variant <0>HBB c.20A>T (p.Glu7Val)</0>, responsable de l'hémoglobine S, est classé <1>pathogène</1> [1]. L'allèle <2>c.20A>C (p.Glu7Ala)</2> est classé <3>probablement bénin</3> [2]."
 msgstr "L'identifiant rs334 correspond à deux allèles distincts dans ClinVar. Le variant <0>HBB c.20A>T (p.Glu7Val)</0>, responsable de l'hémoglobine S, est classé <1>pathogène</1> [1]. L'allèle <2>c.20A>C (p.Glu7Ala)</2> est classé <3>probablement bénin</3> [2]."
 
@@ -1687,7 +1905,7 @@ msgstr "L'identifiant rs334 correspond à deux allèles distincts dans ClinVar. 
 msgid "L'image doit faire 2 Mo maximum."
 msgstr "L'image doit faire 2 Mo maximum."
 
-#: src/features/landing/components/Trust.tsx:12
+#: src/features/landing/components/Trust.tsx:13
 msgid "L'outil interroge des bases publiques. Ne saisissez jamais d'information permettant d'identifier une personne."
 msgstr "L'outil interroge des bases publiques. Ne saisissez jamais d'information permettant d'identifier une personne."
 
@@ -1715,6 +1933,10 @@ msgstr "La double authentification est déjà activée pour ce compte."
 msgid "La durée de conservation doit être un nombre de jours positif ou vide."
 msgstr "La durée de conservation doit être un nombre de jours positif ou vide."
 
+#: src/features/landing/components/AnswerPreview.tsx:76
+msgid "La fiche du gène <0>PALB2</0> recense 82 maladies associées [1], dont le cancer du sein familial, la susceptibilité au cancer du sein et de l'ovaire (type 5), l'anémie de Fanconi du groupe N et la susceptibilité au cancer du pancréas (type 3)."
+msgstr "La fiche du gène <0>PALB2</0> recense 82 maladies associées [1], dont le cancer du sein familial, la susceptibilité au cancer du sein et de l'ovaire (type 5), l'anémie de Fanconi du groupe N et la susceptibilité au cancer du pancréas (type 3)."
+
 #: src/features/assistant/components/AnswerBlock.tsx:115
 msgid "La lecture vocale n'est pas prise en charge par ce navigateur."
 msgstr "La lecture vocale n'est pas prise en charge par ce navigateur."
@@ -1738,6 +1960,10 @@ msgstr "Laisser vide pour utiliser le quota global."
 #: src/features/admin/components/AnalyticsPage.tsx:64
 msgid "Latence moyenne"
 msgstr "Latence moyenne"
+
+#: src/app/$lang/privacy.tsx:151
+msgid "Le compte, jusqu'à ce que vous le supprimiez."
+msgstr "Le compte, jusqu'à ce que vous le supprimiez."
 
 #: src/features/admin/components/AccessRequests.tsx:273
 msgid "Le demandeur recevra un e-mail de refus contenant ce motif."
@@ -1775,28 +2001,64 @@ msgstr "Le quota doit être un entier positif ou vide."
 msgid "Le quota personnalisé d’un compte peut remplacer cette valeur."
 msgstr "Le quota personnalisé d’un compte peut remplacer cette valeur."
 
-#: src/features/landing/components/AnswerPreview.tsx:14
+#: src/app/$lang/terms.tsx:20
+msgid "Le service"
+msgstr "Le service"
+
+#: src/app/$lang/terms.tsx:111
+msgid "Le service est fourni gratuitement et sans garantie de disponibilité. Ces conditions peuvent évoluer ; la date de mise à jour figure en haut de la page. Le droit français s'applique."
+msgstr "Le service est fourni gratuitement et sans garantie de disponibilité. Ces conditions peuvent évoluer ; la date de mise à jour figure en haut de la page. Le droit français s'applique."
+
+#: src/features/landing/components/AnswerPreview.tsx:87
+msgid "Le variant <0>BRCA1 c.5123C>A (p.Ala1708Glu)</0> est revu par un panel d'experts, soit 3 étoiles sur 4, avec 41 soumetteurs [1]. Il est classé <1>pathogène</1> ; dernière évaluation le 10 août 2015."
+msgstr "Le variant <0>BRCA1 c.5123C>A (p.Ala1708Glu)</0> est revu par un panel d'experts, soit 3 étoiles sur 4, avec 41 soumetteurs [1]. Il est classé <1>pathogène</1> ; dernière évaluation le 10 août 2015."
+
+#: src/features/landing/components/AnswerPreview.tsx:49
+msgid "Le variant <0>BRCA1 c.68_69del (p.Glu23fs)</0>, aussi noté rs80357914, est classé <1>pathogène</1> [1]. La classification a été revue par un panel d'experts (88 soumetteurs) ; dernière évaluation le 11 juin 2024."
+msgstr "Le variant <0>BRCA1 c.68_69del (p.Glu23fs)</0>, aussi noté rs80357914, est classé <1>pathogène</1> [1]. La classification a été revue par un panel d'experts (88 soumetteurs) ; dernière évaluation le 11 juin 2024."
+
+#: src/features/landing/components/AnswerPreview.tsx:31
 msgid "Le variant rs334 de HBB est-il pathogène ?"
 msgstr "Le variant rs334 de HBB est-il pathogène ?"
+
+#: src/features/landing/components/Trust.tsx:124
+msgid "Légal"
+msgstr "Légal"
 
 #: src/shared/api/errors.ts:22
 msgid "Les administrateurs se connectent depuis la page d'administration."
 msgstr "Les administrateurs se connectent depuis la page d'administration."
 
+#: src/app/$lang/privacy.tsx:154
+msgid "Les conversations, jusqu'à ce que vous les supprimiez : elles disparaissent aussitôt de l'écran et sont effacées définitivement la nuit suivante. Un administrateur peut fixer une durée maximale plus courte."
+msgstr "Les conversations, jusqu'à ce que vous les supprimiez : elles disparaissent aussitôt de l'écran et sont effacées définitivement la nuit suivante. Un administrateur peut fixer une durée maximale plus courte."
+
+#: src/app/$lang/terms.tsx:97
+msgid "Les données affichées proviennent des bases publiques du NCBI (ClinVar, NCBI Gene, MedGen, RefSeq) et de la Human Phenotype Ontology, selon leurs propres conditions. Le traitement de vos données personnelles est décrit dans la <0>politique de confidentialité</0>."
+msgstr "Les données affichées proviennent des bases publiques du NCBI (ClinVar, NCBI Gene, MedGen, RefSeq) et de la Human Phenotype Ontology, selon leurs propres conditions. Le traitement de vos données personnelles est décrit dans la <0>politique de confidentialité</0>."
+
+#: src/app/$lang/privacy.tsx:60
+msgid "Les données que nous conservons"
+msgstr "Les données que nous conservons"
+
 #: src/shared/api/errors.ts:33
 msgid "Les inscriptions sont fermées pour le moment."
 msgstr "Les inscriptions sont fermées pour le moment."
 
-#: src/features/landing/components/Trust.tsx:20
+#: src/features/landing/components/Trust.tsx:21
 msgid "Les journaux techniques ne contiennent ni la question, ni la réponse, ni aucune clé."
 msgstr "Les journaux techniques ne contiennent ni la question, ni la réponse, ni aucune clé."
+
+#: src/app/$lang/privacy.tsx:160
+msgid "Les liens de confirmation et de réinitialisation, jusqu'à leur expiration, puis ils sont effacés chaque nuit."
+msgstr "Les liens de confirmation et de réinitialisation, jusqu'à leur expiration, puis ils sont effacés chaque nuit."
 
 #: src/features/admin/components/AnalyticsPage.tsx:83
 msgid "Les montants sont des estimations fondées sur les événements d’usage enregistrés ; les valeurs absentes sont exclues des agrégats de coûts."
 msgstr "Les montants sont des estimations fondées sur les événements d’usage enregistrés ; les valeurs absentes sont exclues des agrégats de coûts."
 
 #: src/features/auth/components/ResetPasswordForm.tsx:36
-#: src/features/auth/components/SignUpForm.tsx:47
+#: src/features/auth/components/SignUpForm.tsx:48
 msgid "Les mots de passe ne correspondent pas."
 msgstr "Les mots de passe ne correspondent pas."
 
@@ -1816,9 +2078,17 @@ msgstr "Les routes de cet espace sont réservées aux comptes administrateurs ac
 msgid "Les statistiques d’inactivité sont calculées sur 30 jours. Les sessions affichées sont les connexions réussies enregistrées, pas des sessions simultanées."
 msgstr "Les statistiques d’inactivité sont calculées sur 30 jours. Les sessions affichées sont les connexions réussies enregistrées, pas des sessions simultanées."
 
+#: src/app/$lang/privacy.tsx:138
+msgid "Les transferts vers les États-Unis s'appuient sur les garanties prévues par le RGPD (clauses contractuelles types ou cadre de protection des données UE–États-Unis, selon le prestataire)."
+msgstr "Les transferts vers les États-Unis s'appuient sur les garanties prévues par le RGPD (clauses contractuelles types ou cadre de protection des données UE–États-Unis, selon le prestataire)."
+
 #: src/features/landing/components/Hero.tsx:24
 msgid "Les variants de l'ADN, expliqués <0>avec leurs sources.</0>"
 msgstr "Les variants de l'ADN, expliqués <0>avec leurs sources.</0>"
+
+#: src/features/analytics/components/Explorer.tsx:149
+msgid "Les variants sans statut évaluable ne figurent pas ici."
+msgstr "Les variants sans statut évaluable ne figurent pas ici."
 
 #: src/features/auth/components/ResendVerification.tsx:40
 msgid "Lien expiré ou e-mail introuvable ? Recevoir un nouveau lien d’activation"
@@ -1833,21 +2103,18 @@ msgstr "Lien non valable"
 msgid "Lire la réponse à voix haute"
 msgstr "Lire la réponse à voix haute"
 
-#: src/features/analytics/components/Diseases.tsx:34
-msgid "Maladie"
-msgstr "Maladie"
-
 #: src/features/landing/components/StatsBand.tsx:10
 msgid "maladies (MedGen, OMIM, Orphanet)"
 msgstr "maladies (MedGen, OMIM, Orphanet)"
 
-#: src/features/analytics/components/Diseases.tsx:19
-msgid "Maladies associées"
-msgstr "Maladies associées"
-
-#: src/features/landing/components/AnswerPreview.tsx:19
+#: src/features/landing/components/AnswerPreview.tsx:74
 msgid "Maladies associées à PALB2 ?"
 msgstr "Maladies associées à PALB2 ?"
+
+#: src/features/analytics/components/Explorer.tsx:161
+#: src/features/analytics/components/ExplorerCharts.tsx:347
+msgid "Maladies les plus citées"
+msgstr "Maladies les plus citées"
 
 #: src/app/$lang/_app/_workspace/analytics/genes/$symbol.tsx:128
 msgid "Maladies liées"
@@ -1865,10 +2132,6 @@ msgstr "Manifestations cliniques et fréquence observée."
 #: src/features/auth/components/FormBits.tsx:86
 msgid "Masquer le mot de passe"
 msgstr "Masquer le mot de passe"
-
-#: src/features/analytics/components/Diseases.tsx:37
-msgid "MedGen"
-msgstr "MedGen"
 
 #: src/features/assistant/components/ProfileSettings.tsx:69
 msgid "Médicament"
@@ -1898,10 +2161,19 @@ msgstr "Message de conversation"
 msgid "Message facultatif visible dans l’application · 1 000 caractères maximum."
 msgstr "Message facultatif visible dans l’application · 1 000 caractères maximum."
 
+#: src/app/$lang/privacy.tsx:103
+msgid "Mesurer la qualité des réponses, de façon agrégée."
+msgstr "Mesurer la qualité des réponses, de façon agrégée."
+
 #: src/features/landing/components/Method.tsx:40
-#: src/features/landing/components/SiteHeader.tsx:24
+#: src/features/landing/components/SiteHeader.tsx:25
+#: src/features/landing/components/Trust.tsx:116
 msgid "Méthode"
 msgstr "Méthode"
+
+#: src/features/analytics/components/ExplorerCharts.tsx:27
+msgid "Microsatellite"
+msgstr "Microsatellite"
 
 #: src/features/assistant/components/ProfileSettings.tsx:68
 msgid "Microscope"
@@ -1958,7 +2230,7 @@ msgstr "Modifiez les critères de recherche ou le filtre."
 #: src/features/auth/components/AdminSignIn.tsx:106
 #: src/features/auth/components/ResetPasswordForm.tsx:86
 #: src/features/auth/components/SignInForm.tsx:109
-#: src/features/auth/components/SignUpForm.tsx:93
+#: src/features/auth/components/SignUpForm.tsx:94
 msgid "Mot de passe"
 msgstr "Mot de passe"
 
@@ -1999,18 +2271,26 @@ msgstr "Motif fourni"
 msgid "Moyen"
 msgstr "Moyen"
 
-#: src/features/analytics/components/VariantTypes.tsx:35
-msgid "Nature moléculaire des variants recensés dans ClinVar."
-msgstr "Nature moléculaire des variants recensés dans ClinVar."
-
 #: src/app/$lang/admin.tsx:190
 msgid "Navigation administrateur"
 msgstr "Navigation administrateur"
 
 #: src/features/analytics/components/AdminAnalyticsShell.tsx:48
-#: src/features/landing/components/SiteHeader.tsx:31
+#: src/features/landing/components/SiteHeader.tsx:32
 msgid "Navigation principale"
 msgstr "Navigation principale"
+
+#: src/app/$lang/terms.tsx:84
+msgid "Ne pas chercher à contourner les quotas, les contrôles ou la sécurité du service."
+msgstr "Ne pas chercher à contourner les quotas, les contrôles ou la sécurité du service."
+
+#: src/app/$lang/terms.tsx:87
+msgid "Ne pas présenter une réponse de Genomica comme un résultat d'analyse ou un compte rendu médical."
+msgstr "Ne pas présenter une réponse de Genomica comme un résultat d'analyse ou un compte rendu médical."
+
+#: src/features/landing/components/Trust.tsx:147
+msgid "Ne remplace pas l'interprétation clinique d'un biologiste."
+msgstr "Ne remplace pas l'interprétation clinique d'un biologiste."
 
 #: src/features/landing/components/Method.tsx:16
 msgid "Nettoyage, dédoublonnage, liens variant–gène–maladie–phénotype, historique des classifications."
@@ -2023,6 +2303,11 @@ msgstr "Neurologie"
 #: src/features/assistant/components/ProfileSettings.tsx:88
 msgid "Neurosciences"
 msgstr "Neurosciences"
+
+#: src/features/analytics/components/Explorer.tsx:148
+#: src/features/analytics/components/ExplorerCharts.tsx:236
+msgid "Niveau de preuve (étoiles ClinVar)"
+msgstr "Niveau de preuve (étoiles ClinVar)"
 
 #: src/features/analytics/components/ReviewStars.tsx:26
 msgid "Niveaux de revue ClinVar"
@@ -2050,10 +2335,6 @@ msgstr "Nom ou adresse e-mail"
 msgid "Nombre d’étoiles de revue (0 à 4) reflétant le consensus des laboratoires et comités d’experts."
 msgstr "Nombre d’étoiles de revue (0 à 4) reflétant le consensus des laboratoires et comités d’experts."
 
-#: src/features/analytics/components/VariantTypes.tsx:76
-msgid "Nombre de variants par chromosome portant les gènes du panel."
-msgstr "Nombre de variants par chromosome portant les gènes du panel."
-
 #: src/features/assistant/components/ConversationReport.tsx:81
 msgid "non renseigné"
 msgstr "non renseigné"
@@ -2068,8 +2349,8 @@ msgid "Normalisation"
 msgstr "Normalisation"
 
 #: src/features/landing/components/Features.tsx:15
-msgid "Notation HGVS, identifiant rs, nom de protéine ou question libre : l'assistant reconnaît la forme, retrouve les fiches pertinentes et répond en français, avec un numéro de source sur chaque affirmation."
-msgstr "Notation HGVS, identifiant rs, nom de protéine ou question libre : l'assistant reconnaît la forme, retrouve les fiches pertinentes et répond en français, avec un numéro de source sur chaque affirmation."
+msgid "Notation HGVS, identifiant rs, nom de protéine ou question libre : l'assistant reconnaît la forme, retrouve les fiches pertinentes et répond dans la langue de la question, avec un numéro de source sur chaque affirmation."
+msgstr "Notation HGVS, identifiant rs, nom de protéine ou question libre : l'assistant reconnaît la forme, retrouve les fiches pertinentes et répond dans la langue de la question, avec un numéro de source sur chaque affirmation."
 
 #: src/features/auth/components/ResetPasswordForm.tsx:72
 msgid "Nouveau mot de passe"
@@ -2147,7 +2428,7 @@ msgid "Ouvrir la fiche MedGen dans un nouvel onglet"
 msgstr "Ouvrir la fiche MedGen dans un nouvel onglet"
 
 #: src/app/$lang/admin.tsx:82
-#: src/features/landing/components/SiteHeader.tsx:67
+#: src/features/landing/components/SiteHeader.tsx:69
 msgid "Ouvrir le menu"
 msgstr "Ouvrir le menu"
 
@@ -2174,7 +2455,7 @@ msgstr "Page précédente"
 msgid "Page suivante"
 msgstr "Page suivante"
 
-#: src/app/$lang/_app/_workspace/analytics/index.tsx:81
+#: src/features/analytics/components/Explorer.tsx:60
 msgid "Panel"
 msgstr "Panel"
 
@@ -2204,9 +2485,9 @@ msgstr "Paramètres et sécurité"
 msgid "Paramètres jamais modifiés."
 msgstr "Paramètres jamais modifiés."
 
-#: src/features/analytics/components/KpiCards.tsx:81
-msgid "Part P + LP"
-msgstr "Part P + LP"
+#: src/features/analytics/components/ExplorerCharts.tsx:40
+msgid "Pas de critère d'assertion fourni"
+msgstr "Pas de critère d'assertion fourni"
 
 #: src/features/assistant/components/ConversationReport.tsx:110
 msgid "Pas de réponse enregistrée pour cette question."
@@ -2220,22 +2501,26 @@ msgstr "Passer au thème clair"
 msgid "Passer au thème sombre"
 msgstr "Passer au thème sombre"
 
+#: src/shared/components/LanguageSwitcher.tsx:22
+msgid "Passer en anglais"
+msgstr "Passer en anglais"
+
+#: src/shared/components/LanguageSwitcher.tsx:22
+msgid "Passer en français"
+msgstr "Passer en français"
+
 #: src/features/assistant/significance.ts:37
-#: src/features/landing/components/AnswerPreview.tsx:63
+#: src/features/landing/components/AnswerPreview.tsx:27
 msgid "Pathogène"
 msgstr "Pathogène"
 
-#: src/features/landing/components/Hero.tsx:73
+#: src/features/landing/components/Hero.tsx:77
 msgid "Pathogène · ClinVar VCV 15333"
 msgstr "Pathogène · ClinVar VCV 15333"
 
-#: src/features/analytics/components/GeneStackedBars.tsx:77
-msgid "pathogènes"
-msgstr "pathogènes"
-
-#: src/features/analytics/components/KpiCards.tsx:67
-msgid "Pathogènes (P)"
-msgstr "Pathogènes (P)"
+#: src/features/analytics/components/Explorer.tsx:47
+msgid "Pathogènes (P + LP)"
+msgstr "Pathogènes (P + LP)"
 
 #: src/features/admin/components/AdminUi.tsx:31
 msgid "Période"
@@ -2275,7 +2560,15 @@ msgstr "Plus ancien"
 msgid "Plus récentes en premier"
 msgstr "Plus récentes en premier"
 
-#: src/features/analytics/components/GeneHeader.tsx:25
+#: src/features/analytics/components/ExplorerCharts.tsx:42
+msgid "Plusieurs laboratoires concordants"
+msgstr "Plusieurs laboratoires concordants"
+
+#: src/app/$lang/privacy.tsx:16
+msgid "Politique de confidentialité"
+msgstr "Politique de confidentialité"
+
+#: src/features/analytics/components/GeneHeader.tsx:24
 msgid "Poser une question sur ce gène"
 msgstr "Poser une question sur ce gène"
 
@@ -2284,8 +2577,12 @@ msgid "Poser votre question à Genomica"
 msgstr "Poser votre question à Genomica"
 
 #: src/features/landing/components/Hero.tsx:29
-msgid "Posez votre question en langage naturel. Genomica cherche dans ClinVar, MedGen, HPO et NCBI Gene, répond en français et relie chaque affirmation à sa fiche d'origine. Quand la donnée n'existe pas, l'assistant le dit plutôt que d'inventer."
-msgstr "Posez votre question en langage naturel. Genomica cherche dans ClinVar, MedGen, HPO et NCBI Gene, répond en français et relie chaque affirmation à sa fiche d'origine. Quand la donnée n'existe pas, l'assistant le dit plutôt que d'inventer."
+msgid "Posez votre question en langage naturel. Genomica cherche dans ClinVar, MedGen, HPO et NCBI Gene, et relie chaque affirmation à sa fiche d'origine. Quand la donnée n'existe pas, l'assistant le dit plutôt que d'inventer."
+msgstr "Posez votre question en langage naturel. Genomica cherche dans ClinVar, MedGen, HPO et NCBI Gene, et relie chaque affirmation à sa fiche d'origine. Quand la donnée n'existe pas, l'assistant le dit plutôt que d'inventer."
+
+#: src/app/$lang/privacy.tsx:93
+msgid "Pourquoi"
+msgstr "Pourquoi"
 
 #: src/features/admin/components/AdminUsers.tsx:193
 #: src/features/admin/components/AuditPage.tsx:70
@@ -2308,22 +2605,19 @@ msgstr "Préparation du QR code…"
 msgid "Prévention"
 msgstr "Prévention"
 
-#: src/features/analytics/components/Diseases.tsx:20
-msgid "Principales conditions cliniques liées aux variants du panel, triées par volume."
-msgstr "Principales conditions cliniques liées aux variants du panel, triées par volume."
-
-#: src/features/analytics/components/KpiCards.tsx:74
-msgid "Prob. pathogènes (LP)"
-msgstr "Prob. pathogènes (LP)"
-
 #: src/features/assistant/significance.ts:58
-#: src/features/landing/components/AnswerPreview.tsx:64
+#: src/features/landing/components/AnswerPreview.tsx:43
 msgid "Probablement bénin"
 msgstr "Probablement bénin"
 
 #: src/features/assistant/significance.ts:44
 msgid "Probablement pathogène"
 msgstr "Probablement pathogène"
+
+#: src/features/landing/components/Trust.tsx:102
+#: src/features/landing/components/Trust.tsx:104
+msgid "Produit"
+msgstr "Produit"
 
 #: src/features/admin/components/AdminUserDetails.tsx:64
 #: src/features/assistant/components/AppSidebar.tsx:439
@@ -2341,6 +2635,10 @@ msgstr "Profil mis à jour."
 #: src/features/admin/components/AdminUserDetails.tsx:246
 msgid "Profil pas encore complété : l’utilisateur n’a renseigné ni son nom, ni sa fonction, ni son établissement."
 msgstr "Profil pas encore complété : l’utilisateur n’a renseigné ni son nom, ni sa fonction, ni son établissement."
+
+#: src/app/$lang/privacy.tsx:100
+msgid "Protéger le service : limiter les abus, respecter les quotas, tracer les actions des administrateurs."
+msgstr "Protéger le service : limiter les abus, respecter les quotas, tracer les actions des administrateurs."
 
 #: src/features/auth/components/AdminSignIn.tsx:276
 msgid "QR code à scanner avec l'application d'authentification"
@@ -2389,9 +2687,17 @@ msgstr "Questions à l’assistant"
 msgid "Questions aujourd’hui"
 msgstr "Questions aujourd’hui"
 
-#: src/features/landing/components/Trust.tsx:19
+#: src/features/landing/components/Trust.tsx:20
 msgid "Questions non journalisées"
 msgstr "Questions non journalisées"
+
+#: src/app/$lang/privacy.tsx:116
+msgid "Qui reçoit quoi"
+msgstr "Qui reçoit quoi"
+
+#: src/app/$lang/privacy.tsx:19
+msgid "Qui traite vos données"
+msgstr "Qui traite vos données"
 
 #: src/shared/api/errors.ts:40
 msgid "Quota de questions atteint pour aujourd'hui. Il sera remis à zéro demain."
@@ -2445,10 +2751,6 @@ msgstr "Réactiver le compte"
 msgid "Recherche clinique"
 msgstr "Recherche clinique"
 
-#: src/features/assistant/components/Thread.tsx:137
-#~ msgid "Recherche dans les fiches ClinVar…"
-#~ msgstr "Recherche dans les fiches ClinVar…"
-
 #: src/features/admin/components/AccessRequests.tsx:327
 msgid "Recherche des collègues…"
 msgstr "Recherche des collègues…"
@@ -2499,6 +2801,10 @@ msgstr "Reclassifications"
 msgid "Reclassifications par mois sur {0} mois"
 msgstr "Reclassifications par mois sur {0} mois"
 
+#: src/features/analytics/components/ExplorerCharts.tsx:44
+msgid "Recommandation de pratique"
+msgstr "Recommandation de pratique"
+
 #: src/features/auth/components/AdminSignIn.tsx:250
 msgid "Recommencer"
 msgstr "Recommencer"
@@ -2539,10 +2845,6 @@ msgstr "Réglages"
 msgid "Réglages du compte modifiés"
 msgstr "Réglages du compte modifiés"
 
-#: src/features/landing/components/Trust.tsx:56
-msgid "Rejoignez les équipes qui interrogent ClinVar en langage naturel."
-msgstr "Rejoignez les équipes qui interrogent ClinVar en langage naturel."
-
 #: src/features/auth/components/ResendVerification.tsx:53
 msgid "Renvoyer le lien"
 msgstr "Renvoyer le lien"
@@ -2552,6 +2854,11 @@ msgstr "Renvoyer le lien"
 #: src/app/$lang/_app/_workspace/analytics/genes/$symbol.tsx:91
 msgid "Répartition des {0} variants de {1}"
 msgstr "Répartition des {0} variants de {1}"
+
+#: src/features/analytics/components/Explorer.tsx:144
+#: src/features/analytics/components/ExplorerCharts.tsx:195
+msgid "Répartition des classifications"
+msgstr "Répartition des classifications"
 
 #: src/features/landing/components/Features.tsx:24
 msgid "Répartition des classifications par gène, niveau de revue, maladies et phénotypes associés."
@@ -2564,19 +2871,6 @@ msgstr "Répartition des comptes"
 #: src/app/$lang/_app/_workspace/analytics/genes/$symbol.tsx:76
 msgid "Répartition des variants par classe"
 msgstr "Répartition des variants par classe"
-
-#: src/features/analytics/components/GeneStackedBars.tsx:34
-msgid "Répartition des variants par classe clinique, triés par volume décroissant. Sélectionnez un gène pour ouvrir sa fiche détaillée."
-msgstr "Répartition des variants par classe clinique, triés par volume décroissant. Sélectionnez un gène pour ouvrir sa fiche détaillée."
-
-#: src/features/analytics/components/GeneStackedBars.tsx:49
-msgid "Répartition des variants par gène"
-msgstr "Répartition des variants par gène"
-
-#. placeholder {0}: chromosomes.length
-#: src/features/analytics/components/VariantTypes.tsx:88
-msgid "Répartition des variants sur {0} chromosomes"
-msgstr "Répartition des variants sur {0} chromosomes"
 
 #: src/features/analytics/components/ReviewStars.tsx:62
 msgid "Répartition par nombre d'étoiles ClinVar"
@@ -2622,6 +2916,11 @@ msgstr "Requêtes à l’assistant"
 msgid "Requêtes IA"
 msgstr "Requêtes IA"
 
+#: src/features/landing/components/Trust.tsx:112
+#: src/features/landing/components/Trust.tsx:114
+msgid "Ressources"
+msgstr "Ressources"
+
 #: src/features/assistant/components/AppSidebar.tsx:196
 msgid "Résultats"
 msgstr "Résultats"
@@ -2640,7 +2939,7 @@ msgid "Retour à l'accueil"
 msgstr "Retour à l'accueil"
 
 #: src/app/$lang/_app/_workspace/analytics/genes/$symbol.tsx:62
-#: src/features/analytics/components/GeneHeader.tsx:20
+#: src/features/analytics/components/GeneHeader.tsx:19
 msgid "Retour à l’analytique"
 msgstr "Retour à l’analytique"
 
@@ -2665,6 +2964,10 @@ msgstr "Revenir à ce message"
 msgid "Revenir à ce message ? Les échanges qui suivent seront supprimés."
 msgstr "Revenir à ce message ? Les échanges qui suivent seront supprimés."
 
+#: src/features/analytics/components/ExplorerCharts.tsx:43
+msgid "Revu par un panel d'experts"
+msgstr "Revu par un panel d'experts"
+
 #: src/features/assistant/components/ConversationReport.tsx:136
 msgid "Revue"
 msgstr "Revue"
@@ -2672,10 +2975,6 @@ msgstr "Revue"
 #: src/features/analytics/components/ReviewStars.tsx:40
 msgid "Revus par experts (3–4 étoiles)"
 msgstr "Revus par experts (3–4 étoiles)"
-
-#: src/features/landing/components/AnswerPreview.tsx:16
-msgid "rs334 sur HBB est-il pathogène ?"
-msgstr "rs334 sur HBB est-il pathogène ?"
 
 #: src/features/auth/components/AdminSignIn.tsx:196
 msgid "Saisissez l'un de vos codes de secours. Chaque code ne sert qu'une fois."
@@ -2697,7 +2996,7 @@ msgstr "Saisissez un code de secours complet (XXXXX-XXXXX)."
 #: src/features/auth/components/ForgotPasswordForm.tsx:20
 #: src/features/auth/components/ResendVerification.tsx:21
 #: src/features/auth/components/SignInForm.tsx:47
-#: src/features/auth/components/SignUpForm.tsx:45
+#: src/features/auth/components/SignUpForm.tsx:46
 msgid "Saisissez une adresse e-mail valide."
 msgstr "Saisissez une adresse e-mail valide."
 
@@ -2718,8 +3017,8 @@ msgstr "Sans limite automatique"
 #: src/features/auth/components/ResetPasswordForm.tsx:62
 #: src/features/auth/components/SignInForm.tsx:121
 #: src/features/auth/components/VerifyEmailStatus.tsx:63
-#: src/features/landing/components/SiteHeader.tsx:56
-#: src/features/landing/components/SiteHeader.tsx:94
+#: src/features/landing/components/SiteHeader.tsx:58
+#: src/features/landing/components/SiteHeader.tsx:97
 msgid "Se connecter"
 msgstr "Se connecter"
 
@@ -2733,6 +3032,14 @@ msgstr "Se déconnecter"
 msgid "Sections"
 msgstr "Sections"
 
+#: src/features/analytics/components/Explorer.tsx:87
+msgid "Sélection :"
+msgstr "Sélection :"
+
+#: src/features/analytics/components/Explorer.tsx:46
+msgid "sélection : {selectionName}"
+msgstr "sélection : {selectionName}"
+
 #: src/features/admin/charts/ChartFrame.tsx:149
 msgid "Semaine se terminant le"
 msgstr "Semaine se terminant le"
@@ -2741,7 +3048,7 @@ msgstr "Semaine se terminant le"
 msgid "Séquençage"
 msgstr "Séquençage"
 
-#: src/features/landing/components/Hero.tsx:63
+#: src/features/landing/components/Hero.tsx:67
 msgid "Séquence codante de <0>HBB</0>, positions c.1 à c.24."
 msgstr "Séquence codante de <0>HBB</0>, positions c.1 à c.24."
 
@@ -2766,9 +3073,9 @@ msgstr "Sessions"
 msgid "Sessions démarrées"
 msgstr "Sessions démarrées"
 
-#: src/features/landing/components/Features.tsx:35
-msgid "Si ClinVar ne documente pas le point demandé, la réponse le dit. Les contrôles s'exécutent avant l'affichage."
-msgstr "Si ClinVar ne documente pas le point demandé, la réponse le dit. Les contrôles s'exécutent avant l'affichage."
+#: src/features/landing/components/Features.tsx:38
+msgid "Si les sources ne documentent pas le point demandé, la réponse le dit. Les contrôles s'exécutent avant l'affichage."
+msgstr "Si les sources ne documentent pas le point demandé, la réponse le dit. Les contrôles s'exécutent avant l'affichage."
 
 #: src/features/auth/components/ForgotPasswordForm.tsx:32
 msgid "Si un compte existe pour cette adresse, un lien de réinitialisation vient d'être envoyé."
@@ -2781,6 +3088,10 @@ msgstr "Si un compte validé attend son activation pour cette adresse, un nouvea
 #: src/features/assistant/significance.ts:51
 msgid "Signification incertaine"
 msgstr "Signification incertaine"
+
+#: src/features/analytics/components/ExplorerCharts.tsx:22
+msgid "SNV"
+msgstr "SNV"
 
 #: src/features/assistant/components/ProfileSettings.tsx:90
 msgid "Soins infirmiers"
@@ -2807,7 +3118,7 @@ msgstr "Sources ({0})"
 msgid "Sources citées"
 msgstr "Sources citées"
 
-#: src/features/landing/components/Trust.tsx:87
+#: src/features/landing/components/Trust.tsx:117
 msgid "Sources de données"
 msgstr "Sources de données"
 
@@ -2815,7 +3126,7 @@ msgstr "Sources de données"
 msgid "Statut"
 msgstr "Statut"
 
-#: src/features/landing/components/AnswerPreview.tsx:20
+#: src/features/landing/components/AnswerPreview.tsx:85
 msgid "Statut de revue de BRCA1 c.5123C>A ?"
 msgstr "Statut de revue de BRCA1 c.5123C>A ?"
 
@@ -2852,9 +3163,13 @@ msgstr "Supprimer le compte…"
 msgid "Sur invitation uniquement"
 msgstr "Sur invitation uniquement"
 
-#: src/features/landing/components/Hero.tsx:60
+#: src/features/landing/components/Hero.tsx:61
 msgid "Survolez l'hélice"
 msgstr "Survolez l'hélice"
+
+#: src/features/analytics/components/Explorer.tsx:139
+msgid "Survolez une barre pour le détail ; cliquez pour filtrer toute la page."
+msgstr "Survolez une barre pour le détail ; cliquez pour filtrer toute la page."
 
 #: src/features/admin/components/DomainClosingDialog.tsx:68
 msgid "Suspendre {total} compte(s)"
@@ -2926,18 +3241,22 @@ msgstr "Thérapeutique"
 msgid "Thermomètre"
 msgstr "Thermomètre"
 
-#: src/features/analytics/components/KpiCards.tsx:56
-msgid "Total variants"
-msgstr "Total variants"
-
 #: src/features/admin/components/AdminDashboard.tsx:101
 #: src/features/admin/components/AnalyticsPage.tsx:47
 msgid "Totaux par semaine sur cette période."
 msgstr "Totaux par semaine sur cette période."
 
-#: src/app/$lang/_app/_workspace/analytics/index.tsx:91
-msgid "Tous"
-msgstr "Tous"
+#: src/features/landing/components/Hero.tsx:64
+msgid "Touchez l'hélice"
+msgstr "Touchez l'hélice"
+
+#: src/features/analytics/components/Explorer.tsx:53
+msgid "Tous les gènes"
+msgstr "Tous les gènes"
+
+#: src/features/analytics/components/Explorer.tsx:91
+msgid "Tous les graphiques sont filtrés. Cliquez à nouveau sur l'élément pour annuler."
+msgstr "Tous les graphiques sont filtrés. Cliquez à nouveau sur l'élément pour annuler."
 
 #: src/features/assistant/components/Composer.tsx:118
 msgid "Tous les panels"
@@ -2951,7 +3270,7 @@ msgstr "Tous les statuts"
 msgid "Toutes les adresses"
 msgstr "Toutes les adresses"
 
-#: src/features/landing/components/AnswerPreview.tsx:18
+#: src/features/landing/components/AnswerPreview.tsx:60
 msgid "TP53 p.Arg175His a-t-il été reclassé ?"
 msgstr "TP53 p.Arg175His a-t-il été reclassé ?"
 
@@ -2975,7 +3294,13 @@ msgstr "Trousse médicale"
 msgid "Tube à essai"
 msgstr "Tube à essai"
 
-#: src/features/analytics/components/VariantTypes.tsx:34
+#. placeholder {0}: i18n._(TYPE_LABELS[selection.key])
+#: src/features/analytics/components/Explorer.tsx:41
+msgid "Type {0}"
+msgstr "Type {0}"
+
+#: src/features/analytics/components/Explorer.tsx:157
+#: src/features/analytics/components/ExplorerCharts.tsx:297
 msgid "Types de variation"
 msgstr "Types de variation"
 
@@ -2983,11 +3308,11 @@ msgstr "Types de variation"
 msgid "Un clic sur le lien de l’e-mail de validation"
 msgstr "Un clic sur le lien de l’e-mail de validation"
 
-#: src/features/landing/components/AnswerPreview.tsx:30
-msgid "Un identifiant dbSNP peut désigner plusieurs allèles. Genomica les distingue et cite la fiche ClinVar de chacun."
-msgstr "Un identifiant dbSNP peut désigner plusieurs allèles. Genomica les distingue et cite la fiche ClinVar de chacun."
+#: src/features/analytics/components/ExplorerCharts.tsx:41
+msgid "Un seul laboratoire, avec critères"
+msgstr "Un seul laboratoire, avec critères"
 
-#: src/features/landing/components/Features.tsx:43
+#: src/features/landing/components/Features.tsx:47
 msgid "Une classification a changé ? L'ancienne et sa date de fin sont rappelées sous la réponse."
 msgstr "Une classification a changé ? L'ancienne et sa date de fin sont rappelées sous la réponse."
 
@@ -2999,7 +3324,7 @@ msgstr "Une incohérence entre étapes arrête la mise à jour : la base consult
 msgid "Une question posée"
 msgstr "Une question posée"
 
-#: src/features/landing/components/AnswerPreview.tsx:28
+#: src/features/landing/components/AnswerPreview.tsx:105
 msgid "Une question, une réponse, ses preuves."
 msgstr "Une question, une réponse, ses preuves."
 
@@ -3096,30 +3421,19 @@ msgid "Variant"
 msgstr "Variant"
 
 #: src/app/$lang/_app/_workspace/analytics/genes/$symbol.tsx:140
+#: src/features/analytics/components/ExplorerCharts.tsx:191
 #: src/features/analytics/components/ReviewStars.tsx:46
 #: src/features/analytics/components/ReviewStars.tsx:57
 msgid "variants"
 msgstr "variants"
 
-#: src/features/analytics/components/Diseases.tsx:40
+#: src/features/analytics/components/Explorer.tsx:46
 msgid "Variants"
 msgstr "Variants"
 
 #: src/features/landing/components/StatsBand.tsx:8
 msgid "variants ClinVar courants"
 msgstr "variants ClinVar courants"
-
-#: src/features/analytics/components/GeneStackedBars.tsx:32
-msgid "Variants par gène"
-msgstr "Variants par gène"
-
-#: src/features/analytics/components/Diseases.tsx:30
-msgid "Variants par maladie"
-msgstr "Variants par maladie"
-
-#: src/features/analytics/components/VariantTypes.tsx:44
-msgid "Variants par type"
-msgstr "Variants par type"
 
 #: src/features/auth/components/AdminSignIn.tsx:110
 #: src/features/auth/components/AdminSignIn.tsx:228
@@ -3172,6 +3486,14 @@ msgstr "Vos codes de secours"
 msgid "Vos conversations apparaîtront ici."
 msgstr "Vos conversations apparaîtront ici."
 
+#: src/app/$lang/privacy.tsx:189
+msgid "Vos droits"
+msgstr "Vos droits"
+
+#: src/app/$lang/terms.tsx:74
+msgid "Vos engagements"
+msgstr "Vos engagements"
+
 #: src/features/auth/components/VerifyEmailStatus.tsx:56
 msgid "Votre compte est activé"
 msgstr "Votre compte est activé"
@@ -3220,7 +3542,7 @@ msgstr "Votre session a expiré. Reconnectez-vous."
 msgid "Vous"
 msgstr "Vous"
 
-#: src/features/auth/components/SignUpForm.tsx:48
+#: src/features/auth/components/SignUpForm.tsx:49
 msgid "Vous devez accepter ces conditions pour continuer."
 msgstr "Vous devez accepter ces conditions pour continuer."
 
@@ -3232,18 +3554,14 @@ msgstr "Vous êtes utilisateur ? Connexion utilisateur"
 msgid "Vous n'avez pas accès à cette action."
 msgstr "Vous n'avez pas accès à cette action."
 
+#: src/app/$lang/privacy.tsx:192
+msgid "Vous pouvez accéder à vos données, les corriger, les exporter, vous opposer à un traitement ou en demander la limitation. Vous pouvez supprimer chaque conversation depuis l'historique, et exporter une conversation avec ses sources. Pour supprimer votre compte ou pour toute autre demande, écrivez à l'adresse de contact ci-dessus. Si vous estimez que vos droits ne sont pas respectés, vous pouvez saisir la CNIL (cnil.fr)."
+msgstr "Vous pouvez accéder à vos données, les corriger, les exporter, vous opposer à un traitement ou en demander la limitation. Vous pouvez supprimer chaque conversation depuis l'historique, et exporter une conversation avec ses sources. Pour supprimer votre compte ou pour toute autre demande, écrivez à l'adresse de contact ci-dessus. Si vous estimez que vos droits ne sont pas respectés, vous pouvez saisir la CNIL (cnil.fr)."
+
 #: src/features/auth/components/PendingStatus.tsx:47
 msgid "Vous recevrez un e-mail"
 msgstr "Vous recevrez un e-mail"
 
-#: src/features/landing/components/Panels.tsx:44
-msgid "Vous suivez une pathologie précise ? Indiquez-la lors de votre demande d'accès."
-msgstr "Vous suivez une pathologie précise ? Indiquez-la lors de votre demande d'accès."
-
-#: src/app/$lang/_app/_workspace/analytics/index.tsx:72
-msgid "Vue d’ensemble des variants publiés sur nos 18 gènes de panel. Cliquez sur un gène pour accéder à sa fiche clinique et phénotypique."
-msgstr "Vue d’ensemble des variants publiés sur nos 18 gènes de panel. Cliquez sur un gène pour accéder à sa fiche clinique et phénotypique."
-
-#: src/features/analytics/components/KpiCards.tsx:88
-msgid "VUS (incertains)"
-msgstr "VUS (incertains)"
+#: src/features/analytics/components/Explorer.tsx:48
+msgid "VUS"
+msgstr "VUS"

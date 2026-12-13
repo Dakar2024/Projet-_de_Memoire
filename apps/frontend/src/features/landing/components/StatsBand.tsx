@@ -14,11 +14,12 @@ export function StatsBand({ data }: { data: PanelsResponse }) {
 
   return (
     <section id="donnees" className="scroll-mt-20 border-y border-border bg-card">
-      <dl className="mx-auto grid max-w-[1240px] grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-6 px-6 py-9">
+      <dl className="mx-auto grid max-w-[1240px] grid-cols-2 gap-6 sm:grid-cols-[repeat(auto-fit,minmax(180px,1fr))] px-6 py-9">
         {stats.map((s) => (
-          <div key={s.label} className="flex flex-col-reverse gap-1.5">
+          // justify-end packs a reversed column to the top: figures stay aligned when a label wraps.
+          <div key={s.label} className="flex flex-col-reverse justify-end gap-1.5">
             <dt className="text-sm text-muted-foreground">{s.label}</dt>
-            <dd className="text-[34px] font-semibold tabular-nums tracking-[-0.03em]">{s.value}</dd>
+            <dd className="text-[28px] font-semibold sm:text-[34px] tabular-nums tracking-[-0.03em]">{s.value}</dd>
           </div>
         ))}
       </dl>
