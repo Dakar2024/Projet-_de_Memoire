@@ -40,7 +40,8 @@ const STEP_FIELDS: Record<Step, FieldName[]> = {
   1: ['fullName', 'profession', 'organization'],
   2: ['email', 'password', 'passwordConfirm', 'consent'],
 }
-const PRIMARY = 'h-[54px] flex-1 rounded-xl text-base font-semibold'
+// Fixed height: in the column of step 1 a flex-1 would cancel it and flatten the button.
+const PRIMARY = 'h-[54px] w-full rounded-xl text-base font-semibold'
 const SECONDARY = 'h-[54px] rounded-xl px-[18px] text-[15px]'
 const STEP_IN = 'flex flex-col gap-5 animate-in fade-in slide-in-from-right-6 duration-300 motion-reduce:animate-none'
 
@@ -333,7 +334,7 @@ export function SignUpForm() {
                 <Button type="button" variant="outline" size="lg" className={SECONDARY} onClick={() => setStep(1)}>
                   <Trans>Retour</Trans>
                 </Button>
-                <Button type="submit" size="lg" className={PRIMARY} disabled={busy}>
+                <Button type="submit" size="lg" className={cn(PRIMARY, 'w-auto flex-1')} disabled={busy}>
                   {signUp.isPending ? <Trans>Envoi…</Trans> : <Trans>Envoyer ma demande</Trans>}
                 </Button>
               </div>
