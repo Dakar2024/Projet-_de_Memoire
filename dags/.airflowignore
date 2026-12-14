@@ -1,0 +1,2 @@
+# Modules d’aide importés par les DAGs, pas des DAGs : le dag-processor ne doit pas les analyser.
+common/
