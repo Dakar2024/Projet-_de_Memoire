@@ -3,20 +3,18 @@ from uuid import UUID
 
 from litestar import Controller, Request, delete, get, patch, post
 from litestar.di import NamedDependency, Provide
-from litestar.params import FromPath, JSONBody, PathParameter, QueryParameter
+from litestar.params import FromPath, JSONBody, QueryParameter
 from litestar.status_codes import HTTP_200_OK, HTTP_204_NO_CONTENT
 
 from core.exceptions import ValidationError
 from core.guards import admin_guard, provide_current_user
 from features.admin.schemas import (
-    DOMAIN_PATTERN,
     ActivityPage,
     AdminAnalytics,
     AdminDashboard,
     AuditPage,
-    DomainAccounts,
-    DomainSuspension,
-    MailboxKind,
+    PresencePeriod,
+    PresenceSeries,
     SettingsPatch,
     SettingsResponse,
     UserDetail,
@@ -56,6 +54,11 @@ class AdminController(Controller):
     ) -> AdminDashboard:
         return await admin.dashboard(days)
 
+    @get("/presence")
+    async def presence(self, admin: NamedDependency[AdminService], period: PresencePeriod = "day") -> PresenceSeries:
+        """Connected users over the last 24 hours (hourly), 7 or 30 days (daily)."""
+        return await admin.presence(period)
+
     @get("/users")
     async def list_users(
         self,
@@ -64,29 +67,11 @@ class AdminController(Controller):
         status: Annotated[str | None, QueryParameter(max_length=32)] = None,
         limit: Annotated[int, QueryParameter(ge=1, le=100)] = 50,
         offset: Annotated[int, QueryParameter(ge=0)] = 0,
-        mailbox: MailboxKind | None = None,
     ) -> UserPage:
         query = request.query_params.get("query")
         if query is not None and len(query) > 200:
             raise ValidationError("query must be at most 200 characters")
-        return await admin.list_users(query, status, limit, offset, mailbox)
-
-    @get("/domains/{domain:str}/accounts")
-    async def domain_accounts(
-        self,
-        domain: Annotated[str, PathParameter(pattern=DOMAIN_PATTERN, max_length=255)],
-        admin: NamedDependency[AdminService],
-    ) -> DomainAccounts:
-        return await admin.domain_accounts(domain)
-
-    @post("/domains/{domain:str}/suspend", status_code=HTTP_200_OK)
-    async def suspend_domain(
-        self,
-        domain: Annotated[str, PathParameter(pattern=DOMAIN_PATTERN, max_length=255)],
-        current_user: NamedDependency[User],
-        admin: NamedDependency[AdminService],
-    ) -> DomainSuspension:
-        return await admin.suspend_domain(current_user, domain)
+        return await admin.list_users(query, status, limit, offset)
 
     @get("/users/{user_id:uuid}")
     async def get_user(self, user_id: FromPath[UUID], admin: NamedDependency[AdminService]) -> UserDetail:

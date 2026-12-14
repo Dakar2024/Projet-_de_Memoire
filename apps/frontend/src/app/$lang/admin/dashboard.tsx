@@ -9,6 +9,6 @@ export const Route = createFileRoute('/$lang/admin/dashboard')({
       context.queryClient.ensureQueryData(accessRequestsQuery),
       context.queryClient.ensureQueryData(adminAnalyticsQuery(1)),
     ]),
-  head: () => ({ meta: [{ title: 'Tableau de bord · Genomica' }] }),
+  head: () => ({ meta: [{ title: 'Vue d’ensemble · Genomica' }] }),
   component: AdminDashboard,
 })

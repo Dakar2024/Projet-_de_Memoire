@@ -161,12 +161,11 @@ def client(mailer: RecordingMailer, rag: FakeRag) -> Iterator[TestClient]:
         app.state.rag = real
 
 
-def set_registration(mode: str, domains: list[str] | None = None) -> None:
+def set_registration(mode: str) -> None:
     sql(
-        "INSERT INTO app_settings (id, registration_mode, allowed_email_domains) VALUES (1, $1, $2) "
-        "ON CONFLICT (id) DO UPDATE SET registration_mode = $1, allowed_email_domains = $2",
+        "INSERT INTO app_settings (id, registration_mode) VALUES (1, $1) "
+        "ON CONFLICT (id) DO UPDATE SET registration_mode = $1",
         mode,
-        domains or [],
     )
 
 
@@ -210,10 +209,19 @@ def admin_login(client: TestClient) -> AdminFactor:
     return factor
 
 
+APPLICANT_PROFILE = {"fullName": "Awa Diop", "profession": "medical_biologist", "organization": "CHU de Fann"}
+
+
 def register(client: TestClient, email: str, password: str = PASSWORD):
     return client.post(
         "/api/auth/register",
-        json={"email": email, "password": password, "termsAccepted": True, "noPatientDataPledge": True},
+        json={
+            **APPLICANT_PROFILE,
+            "email": email,
+            "password": password,
+            "termsAccepted": True,
+            "noPatientDataPledge": True,
+        },
     )
 
 

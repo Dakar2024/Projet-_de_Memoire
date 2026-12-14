@@ -16,6 +16,23 @@ _jinja = Environment(loader=FileSystemLoader(Path(__file__).parent / "templates"
 # The frontend routes are prefixed by the language (/fr/…, /en/…); e-mails are French for now.
 _LANG = "fr"
 
+# Same wording as the sign-up form (frontend `PROFESSION_LABELS`), so the admin reads what the applicant chose.
+_PROFESSION_LABELS = {
+    "medical_biologist": "Biologiste médical (génétique, hématologie)",
+    "clinical_geneticist": "Médecin généticien",
+    "genetic_counselor": "Conseiller en génétique",
+    "oncologist": "Oncologue",
+    "hematologist": "Hématologue",
+    "pediatrician": "Pédiatre",
+    "bioinformatician": "Bio-informaticien",
+    "researcher": "Chercheur",
+    "lab_technician": "Technicien de laboratoire",
+    "intern": "Interne (médecine, pharmacie)",
+    "teacher": "Enseignant",
+    "student": "Étudiant",
+    "other": "Autre",
+}
+
 
 @dataclass(frozen=True)
 class Email:
@@ -75,13 +92,19 @@ def already_registered_email() -> Email:
     )
 
 
-def access_request_email(applicant_email: str) -> Email:
+def access_request_email(*, user_id: str, full_name: str, email: str, profession: str, organization: str) -> Email:
+    """Admin notice: the applicant's profile summary, and a button that opens this very request."""
     return _compose(
         "Nouvelle demande d'accès",
         "Nouvelle demande d'accès à examiner",
-        [f"{applicant_email} a fait une demande d'accès à la plateforme."],
-        button_url=frontend_url("admin/requests"),
-        button_label="Voir la demande",
+        [
+            f"{full_name} a demandé un accès à la plateforme.",
+            f"E-mail : {email}",
+            f"Fonction : {_PROFESSION_LABELS.get(profession, profession)}",
+            f"Établissement : {organization}",
+        ],
+        button_url=frontend_url("admin/requests", user=user_id),
+        button_label="Examiner la demande",
     )
 
 

@@ -10,7 +10,11 @@ export const signInSchema = z.object({
 })
 
 export const signUpSchema = z.object({
-  // No consumer-mailbox check here: the admin may open a personal domain to testers, and only the server knows the list.
+  // Who is asking: the admin reads it in the notification e-mail before deciding.
+  fullName: z.string().trim().min(2).max(255),
+  profession: z.enum(PROFESSIONS),
+  organization: z.string().trim().min(2).max(255),
+  // Any mailbox may ask: an admin reviews every account.
   email: z.email(),
   password: z.string().min(PASSWORD_MIN_LENGTH).max(128),
   termsAccepted: z.literal(true),

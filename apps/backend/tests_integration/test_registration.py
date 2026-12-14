@@ -5,6 +5,7 @@ from litestar.testing import TestClient
 
 from tests_integration.conftest import (
     ADMIN_EMAIL,
+    APPLICANT_PROFILE,
     PASSWORD,
     RecordingMailer,
     activate,
@@ -13,7 +14,6 @@ from tests_integration.conftest import (
     login,
     register,
     requested_user,
-    set_registration,
     sql,
     token_in,
 )
@@ -47,40 +47,49 @@ def test_known_active_address_is_told_by_email_only(client: TestClient, mailer: 
     assert "existe déjà" in mailer.last_to(EMAIL).text
 
 
-def test_consumer_mailboxes_are_refused(client: TestClient, mailer: RecordingMailer):
-    response = register(client, "awa@gmail.com")
-    assert response.status_code == 422
-    assert response.json()["error"] == "email_not_professional"
-    assert mailer.sent == []
-
-
-def test_a_personal_mailbox_listed_by_the_admin_may_register_but_waits_for_review(
-    client: TestClient, mailer: RecordingMailer
+@pytest.mark.parametrize("email", ["awa@gmail.com", "awa.diop@chu-fann.sn"], ids=["personal", "institutional"])
+def test_any_mailbox_may_ask_and_every_request_waits_for_an_admin(
+    client: TestClient, mailer: RecordingMailer, email: str
 ):
-    set_registration("open_domains", ["gmail.com"])
-    tester = "awa@gmail.com"
-    assert register(client, tester).status_code == 202
-    # Never opened without review, even in open_domains: the admin decides.
-    assert sql("SELECT status FROM users WHERE email = $1", tester)[0]["status"] == "pending_review"
+    assert register(client, email).status_code == 202
+    assert sql("SELECT status FROM users WHERE email = $1", email)[0]["status"] == "pending_review"
+    assert "Nouvelle demande" in mailer.last_to(ADMIN_EMAIL).subject
+    assert all(to != email for to, _ in mailer.sent)  # no activation link before the admin decides
 
-    set_registration("open_domains", [])  # access withdrawn for new requests
-    assert register(client, "fatou@gmail.com").json()["error"] == "email_not_professional"
+
+_VALID = {**APPLICANT_PROFILE, "email": EMAIL, "password": PASSWORD, "termsAccepted": True, "noPatientDataPledge": True}
 
 
 @pytest.mark.parametrize(
     "payload",
     [
-        {"email": EMAIL, "password": "short", "termsAccepted": True, "noPatientDataPledge": True},
-        {"email": EMAIL, "password": PASSWORD, "termsAccepted": False, "noPatientDataPledge": True},
-        {"email": EMAIL, "password": PASSWORD, "termsAccepted": True},
-        {"email": "not-an-email", "password": PASSWORD, "termsAccepted": True, "noPatientDataPledge": True},
+        _VALID | {"password": "short"},
+        _VALID | {"termsAccepted": False},
+        {k: v for k, v in _VALID.items() if k != "noPatientDataPledge"},
+        _VALID | {"email": "not-an-email"},
+        {k: v for k, v in _VALID.items() if k != "fullName"},
+        _VALID | {"profession": "student_teacher"},
+        _VALID | {"organization": "  "},
     ],
-    ids=["short-password", "terms-refused", "pledge-missing", "bad-email"],
+    ids=[
+        "short-password", "terms-refused", "pledge-missing", "bad-email",
+        "name-missing", "old-profession", "blank-organization",
+    ],
 )
 def test_invalid_requests(client: TestClient, payload: dict):
     response = client.post("/api/auth/register", json=payload)
     assert response.status_code == 422
     assert response.json()["error"] == "validation_error"
+
+
+def test_the_profile_is_stored_and_summarised_for_the_admin(client: TestClient, mailer: RecordingMailer):
+    register(client, EMAIL)
+    row = sql("SELECT id, full_name, profession, organization FROM users WHERE email = $1", EMAIL)[0]
+    stored = (row["full_name"], row["profession"], row["organization"])
+    assert stored == ("Awa Diop", "medical_biologist", "CHU de Fann")
+    notice = mailer.last_to(ADMIN_EMAIL).text
+    assert "Awa Diop" in notice and "Biologiste médical" in notice and "CHU de Fann" in notice
+    assert f"admin/requests?user={row['id']}" in notice
 
 
 def test_activation_link_works_once(client: TestClient, mailer: RecordingMailer):

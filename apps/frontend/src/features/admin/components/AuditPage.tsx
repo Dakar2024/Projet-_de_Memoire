@@ -1,114 +1,121 @@
 import { useState } from 'react'
-import { useSuspenseQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { ChevronLeft, ChevronRight, ScrollText } from 'lucide-react'
-import { Button } from '@/shared/components/ui/button'
-import type { AdminJsonValue } from '@/shared/api/contracts'
-import { AdminPageHeading, formatDateTime } from './AdminUi'
+import type { AdminAuditEntry } from '@/shared/api/contracts'
+import { LocalizedLink } from '@/shared/components/LocalizedLink'
+import { auditAction, type AuditCategory, type AuditLevel } from '../audit-actions'
 import { adminAuditQuery } from '../hooks'
+import { downloadCsv, toCsv } from '../csv'
+import { PageHeader, Seg, formatDateTime } from './AdminUi'
+import { Icon } from './icons'
 
 const PAGE_SIZE = 50
+const LEVEL_TONE: Record<AuditLevel, string> = { info: 'gx-tag-grey', warn: 'gx-tag-orange', crit: 'gx-tag-red' }
 
+/** Audit screen of the mock-up: every sensitive action, newest first; no question text is ever recorded. */
 export function AuditPage() {
   const { t, i18n } = useLingui()
   const [offset, setOffset] = useState(0)
-  const { data } = useSuspenseQuery(adminAuditQuery(PAGE_SIZE, offset))
+  const [category, setCategory] = useState<'all' | AuditCategory>('all')
+  const [text, setText] = useState('')
+  const audit = useQuery(adminAuditQuery(PAGE_SIZE, offset))
+  const total = audit.data?.total ?? 0
+  const needle = text.trim().toLowerCase()
+  const actionLabel = (entry: AdminAuditEntry) => {
+    const action = auditAction(entry.action)
+    return action ? i18n._(action.label) : entry.action
+  }
+  const rows = (audit.data?.items ?? []).filter((entry) => {
+    const action = auditAction(entry.action)
+    if (category !== 'all' && (action?.category ?? 'system') !== category) return false
+    return !needle || `${entry.actorEmail ?? ''} ${actionLabel(entry)} ${entry.targetType ?? ''}`.toLowerCase().includes(needle)
+  })
+  const levelLabel: Record<AuditLevel, string> = { info: t`Information`, warn: t`Attention`, crit: t`Critique` }
+
+  function exportCsv() {
+    const csv = toCsv(
+      [t`Date`, t`Acteur`, t`Action`, t`Cible`, t`Niveau`],
+      rows.map((entry) => [entry.createdAt, entry.actorEmail ?? t`Système`, actionLabel(entry), [entry.targetType, entry.targetId].filter(Boolean).join(' '), levelLabel[auditAction(entry.action)?.level ?? 'info']]),
+    )
+    downloadCsv(`genomica-journal-${new Date().toISOString().slice(0, 10)}.csv`, csv)
+  }
 
   return (
-    <div className="flex flex-col gap-6">
-      <AdminPageHeading
-        title={<Trans>Journal d’activité administrative</Trans>}
-        description={<Trans>Historique horodaté des décisions et des modifications effectuées par les administrateurs.</Trans>}
+    <>
+      <PageHeader
+        crumb={<Trans>Système / Journal d’audit</Trans>}
+        title={<Trans>Journal d’audit</Trans>}
+        sub={<Trans>Toutes les actions sensibles, horodatées et non modifiables. Aucun texte de question n’y figure.</Trans>}
+        right={<button type="button" className="gx-btn" style={{ height: 38, fontSize: 13 }} disabled={rows.length === 0} onClick={exportCsv}><Trans>Exporter</Trans></button>}
       />
-      <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-        <div className="flex items-center justify-between border-b border-border px-5 py-3.5 text-sm">
-          <span className="font-medium">{i18n.number(data.total)} <Trans>opérations enregistrées</Trans></span>
-          <span className="text-muted-foreground"><Trans>Plus récentes en premier</Trans></span>
-        </div>
-        {data.items.length === 0 ? (
-          <div className="flex flex-col items-center gap-3 px-5 py-14 text-center text-muted-foreground">
-            <ScrollText className="size-8 text-faint" aria-hidden="true" />
-            <p className="font-medium"><Trans>Le journal est vide.</Trans></p>
-            <p className="text-sm"><Trans>Les opérations administratives apparaîtront ici.</Trans></p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-left text-sm">
-              <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
-                <tr>
-                  <th scope="col" className="px-5 py-3 font-medium"><Trans>Date</Trans></th>
-                  <th scope="col" className="px-5 py-3 font-medium"><Trans>Administrateur</Trans></th>
-                  <th scope="col" className="px-5 py-3 font-medium"><Trans>Action</Trans></th>
-                  <th scope="col" className="px-5 py-3 font-medium"><Trans>Cible</Trans></th>
-                  <th scope="col" className="px-5 py-3 font-medium"><Trans>Détails</Trans></th>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between', alignItems: 'center' }}>
+        <Seg
+          label={t`Catégorie`}
+          value={category}
+          onChange={setCategory}
+          options={[['all', t`Tout`], ['security', t`Sécurité`], ['accounts', t`Comptes`], ['system', t`Système`]]}
+        />
+        <label className="gx-search" style={{ flex: '1 1 260px', minWidth: 'min(260px, 100%)' }}>
+          <Icon name="search" size={15} strokeWidth={2} />
+          <span className="sr-only">{t`Rechercher dans le journal`}</span>
+          <input type="search" className="gx-input" value={text} onChange={(event) => setText(event.target.value)} placeholder={t`Acteur, action ou cible`} style={{ height: 38 }} />
+        </label>
+      </div>
+      <div style={{ background: 'var(--gx-surface)', border: '1px solid var(--gx-line)', borderRadius: 14, overflowX: 'auto', opacity: audit.isFetching && !audit.isPending ? 0.7 : 1 }}>
+        <table className="gx-table" style={{ minWidth: 760 }}>
+          <thead>
+            <tr>
+              <th scope="col" style={{ width: '18%' }}><Trans>Date</Trans></th>
+              <th scope="col" style={{ width: '22%' }}><Trans>Acteur</Trans></th>
+              <th scope="col" style={{ width: '28%' }}><Trans>Action</Trans></th>
+              <th scope="col" style={{ width: '18%' }}><Trans>Cible</Trans></th>
+              <th scope="col" style={{ width: '14%' }}><Trans>Niveau</Trans></th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((entry) => {
+              const level = auditAction(entry.action)?.level ?? 'info'
+              return (
+                <tr key={entry.id}>
+                  <td className="gx-num" style={{ color: 'var(--gx-muted)', whiteSpace: 'nowrap' }}>
+                    <time dateTime={entry.createdAt}>{formatDateTime(entry.createdAt, i18n.locale)}</time>
+                  </td>
+                  <td style={{ overflowWrap: 'anywhere' }}>{entry.actorEmail ?? <Trans>Système</Trans>}</td>
+                  <th scope="row" style={{ fontWeight: 500 }}>{actionLabel(entry)}</th>
+                  <td style={{ color: 'var(--gx-text)' }}><AuditTarget entry={entry} /></td>
+                  <td><span className={`gx-tag ${LEVEL_TONE[level]}`}>{levelLabel[level]}</span></td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {data.items.map((entry) => (
-                  <tr key={entry.id}>
-                    <td className="whitespace-nowrap px-5 py-3.5 text-muted-foreground">
-                      <time dateTime={entry.createdAt}>{formatDateTime(entry.createdAt, i18n.locale)}</time>
-                    </td>
-                    <td className="px-5 py-3.5">{entry.actorEmail ?? t`Administrateur supprimé`}</td>
-                    <td className="px-5 py-3.5 font-medium"><AuditAction action={entry.action} /></td>
-                    <td className="px-5 py-3.5 text-muted-foreground">
-                      {entry.targetType ?? '—'}{entry.targetId ? ` · ${entry.targetId}` : ''}
-                    </td>
-                    <td className="px-5 py-3.5 text-muted-foreground"><AuditDetails details={entry.details} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              )
+            })}
+          </tbody>
+        </table>
+        {audit.isPending && <p role="status" className="gx-note" style={{ padding: 24, margin: 0, textAlign: 'center' }}><Trans>Chargement…</Trans></p>}
+        {audit.isError && <p role="alert" style={{ padding: 24, margin: 0, textAlign: 'center', fontSize: 13, color: 'var(--gx-red-text)' }}><Trans>Le journal n’a pas pu être chargé.</Trans></p>}
+        {audit.isSuccess && rows.length === 0 && (
+          <div style={{ padding: 36, textAlign: 'center', fontSize: 13, color: 'var(--gx-muted)' }}><Trans>Aucun événement ne correspond à ces filtres.</Trans></div>
         )}
-        <div className="flex items-center justify-between border-t border-border px-4 py-3">
-          <span className="text-xs text-muted-foreground">
-            {data.total === 0 ? <Trans>Aucun résultat</Trans> : <Trans>{offset + 1}–{Math.min(offset + PAGE_SIZE, data.total)} sur {data.total}</Trans>}
+      </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+        <span className="gx-note">
+          {total === 0 ? <Trans>Aucun événement</Trans> : <Trans>{offset + 1}–{Math.min(offset + PAGE_SIZE, total)} sur {total} événements · filtres appliqués à cette page</Trans>}
+        </span>
+        {total > PAGE_SIZE && (
+          <span style={{ display: 'flex', gap: 6 }}>
+            <button type="button" className="gx-btn gx-btn-sm" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}><Trans>Précédent</Trans></button>
+            <button type="button" className="gx-btn gx-btn-sm" disabled={offset + PAGE_SIZE >= total} onClick={() => setOffset(offset + PAGE_SIZE)}><Trans>Suivant</Trans></button>
           </span>
-          <div className="flex gap-2">
-            <Button type="button" variant="outline" size="sm" disabled={offset === 0} aria-label={t`Page précédente`} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>
-              <ChevronLeft aria-hidden="true" /><span className="hidden sm:inline"><Trans>Précédent</Trans></span>
-            </Button>
-            <Button type="button" variant="outline" size="sm" disabled={offset + PAGE_SIZE >= data.total} aria-label={t`Page suivante`} onClick={() => setOffset(offset + PAGE_SIZE)}>
-              <span className="hidden sm:inline"><Trans>Suivant</Trans></span><ChevronRight aria-hidden="true" />
-            </Button>
-          </div>
-        </div>
-      </section>
-      <p className="text-xs leading-relaxed text-faint">
-        <Trans>Le journal ne contient ni mots de passe ni contenu des conversations.</Trans>
-      </p>
-    </div>
+        )}
+      </div>
+    </>
   )
 }
 
-function AuditAction({ action }: { action: string }) {
-  switch (action) {
-    case 'user.approve':
-      return <Trans>Approbation</Trans>
-    case 'user.reject':
-      return <Trans>Refus</Trans>
-    case 'user.suspend':
-      return <Trans>Suspension</Trans>
-    case 'user.reactivate':
-      return <Trans>Réactivation</Trans>
-    case 'user.update':
-      return <Trans>Modification de compte</Trans>
-    case 'user.delete':
-    case 'user.erase':
-      return <Trans>Suppression de compte</Trans>
-    case 'settings.update':
-      return <Trans>Modification des paramètres</Trans>
-    default:
-      return action
+/** A user opens their window; changed settings list their fields; anything else shows its type. */
+function AuditTarget({ entry }: { entry: AdminAuditEntry }) {
+  const fields = entry.details.fields
+  if (entry.targetType === 'user' && entry.targetId && entry.action !== 'user.erase') {
+    return <LocalizedLink to="/admin/users" search={{ user: entry.targetId }}><Trans>Fiche du compte</Trans></LocalizedLink>
   }
-}
-
-function AuditDetails({ details }: { details: Record<string, AdminJsonValue> }) {
-  const fields = details.fields
-  if (Array.isArray(fields) && fields.every((field) => typeof field === 'string')) {
-    return <><Trans>Champs modifiés</Trans>: {fields.join(', ')}</>
-  }
-  if (details.withReason === true) return <Trans>Motif fourni</Trans>
-  return <>—</>
+  if (Array.isArray(fields) && fields.every((field) => typeof field === 'string')) return <>{fields.join(', ')}</>
+  return <>{entry.targetType ?? '—'}</>
 }

@@ -8,22 +8,23 @@ import type {
   AdminAuditResponse,
   AdminJsonValue,
   AdminDashboardResponse,
+  AdminPresenceSeries,
+  AdminUsageSession,
+  PresencePeriod,
   AdminSession,
   AdminSettings,
   AdminUser,
+  AdminUserFilter,
   AdminUserDetails,
   AdminUserStatus,
   AdminUsersResponse,
   ApiErrorCode,
-  DomainAccounts,
-  MailboxKind,
   VerifyEmailOutcome,
   ProfileUpdateInput,
   SignInInput,
   SignUpInput,
   User,
 } from '@/shared/api/contracts'
-import { isPersonalDomain, isProfessionalEmail } from '@/features/auth/email'
 
 /**
  * In-memory stand-in for the backend `auth` feature, used only when VITE_USE_MOCKS=true.
@@ -53,7 +54,7 @@ const daysAgo = (days: number) => new Date(Date.now() - days * dayMs).toISOStrin
 const users = new Map<string, StoredUser>(
   [
     {
-      id: 'u-demo',
+      id: '00000000-0000-4000-8000-000000000001',
       email: 'demo@genomica.local',
       fullName: 'A. Diop',
       role: 'user',
@@ -68,11 +69,11 @@ const users = new Map<string, StoredUser>(
       intendedUse: 'Consultation de variants pour la recherche clinique.',
       emailVerifiedAt: daysAgo(33),
       approvedAt: daysAgo(32),
-      approvedBy: 'u-admin',
+      approvedBy: '00000000-0000-4000-8000-000000000002',
       rejectionReason: null,
     },
     {
-      id: 'u-admin',
+      id: '00000000-0000-4000-8000-000000000002',
       email: 'admin@genomica.local',
       fullName: 'Administrateur',
       role: 'admin',
@@ -91,7 +92,7 @@ const users = new Map<string, StoredUser>(
       rejectionReason: null,
     },
     {
-      id: 'u-pending',
+      id: '00000000-0000-4000-8000-000000000003',
       email: 'demandeur@genomica.local',
       fullName: 'A. Ndiaye',
       role: 'user',
@@ -110,7 +111,7 @@ const users = new Map<string, StoredUser>(
       rejectionReason: null,
     },
     {
-      id: 'u-suspended',
+      id: '00000000-0000-4000-8000-000000000004',
       email: 'suspendu@genomica.local',
       fullName: 'M. Fall',
       role: 'user',
@@ -125,11 +126,11 @@ const users = new Map<string, StoredUser>(
       intendedUse: null,
       emailVerifiedAt: daysAgo(49),
       approvedAt: daysAgo(48),
-      approvedBy: 'u-admin',
+      approvedBy: '00000000-0000-4000-8000-000000000002',
       rejectionReason: null,
     },
     {
-      id: 'u-inactive',
+      id: '00000000-0000-4000-8000-000000000005',
       email: 'inactif@genomica.local',
       fullName: 'S. Diallo',
       role: 'user',
@@ -144,7 +145,7 @@ const users = new Map<string, StoredUser>(
       intendedUse: null,
       emailVerifiedAt: daysAgo(69),
       approvedAt: daysAgo(68),
-      approvedBy: 'u-admin',
+      approvedBy: '00000000-0000-4000-8000-000000000002',
       rejectionReason: null,
     },
   ].map((u) => [u.email, u as StoredUser]),
@@ -152,18 +153,16 @@ const users = new Map<string, StoredUser>(
 
 const sessions = new Map<string, string>()
 const activityEvents: AdminActivityEvent[] = [
-  { id: 'event-demo-login', userId: 'u-demo', email: 'demo@genomica.local', fullName: 'A. Diop', eventType: 'login', occurredAt: daysAgo(1) },
-  { id: 'event-demo-question', userId: 'u-demo', email: 'demo@genomica.local', fullName: 'A. Diop', eventType: 'question', occurredAt: daysAgo(1) },
-  { id: 'event-admin-login', userId: 'u-admin', email: 'admin@genomica.local', fullName: 'Administrateur', eventType: 'login', occurredAt: daysAgo(0) },
+  { id: 'event-demo-login', userId: '00000000-0000-4000-8000-000000000001', email: 'demo@genomica.local', fullName: 'A. Diop', eventType: 'login', occurredAt: daysAgo(1) },
+  { id: 'event-demo-question', userId: '00000000-0000-4000-8000-000000000001', email: 'demo@genomica.local', fullName: 'A. Diop', eventType: 'question', occurredAt: daysAgo(1) },
+  { id: 'event-admin-login', userId: '00000000-0000-4000-8000-000000000002', email: 'admin@genomica.local', fullName: 'Administrateur', eventType: 'login', occurredAt: daysAgo(0) },
 ]
 const auditEvents: AdminAuditEntry[] = []
 let adminSettings: AdminSettings = {
   registrationMode: 'admin_review',
-  allowedEmailDomains: [],
   defaultDailyQuota: 20,
   monthlyBudgetUsd: 50,
   conversationRetentionDays: null,
-  bannerMessage: '',
   updatedAt: null,
   updatedBy: null,
 }
@@ -227,20 +226,16 @@ export function mockSignUp(input: SignUpInput): MockResult<null> {
   if (adminSettings.registrationMode === 'invite_only') {
     return { ok: false, code: 'registration_closed' }
   }
-  const domain = email.slice(email.lastIndexOf('@') + 1)
-  // Same rule as the backend: a listed institution skips the review, a personal mailbox never does.
-  const autoApproved = adminSettings.registrationMode === 'open_domains' &&
-    adminSettings.allowedEmailDomains.includes(domain) && !isPersonalDomain(domain)
   // Same answer whether the address exists or not, as the real backend does.
   if (!users.has(email)) {
     users.set(email, {
       id: crypto.randomUUID(),
       email,
-      fullName: '',
+      fullName: input.fullName,
       role: 'user',
-      status: autoApproved ? 'pending_activation' : 'pending_review',
-      profession: null,
-      organization: null,
+      status: 'pending_review',
+      profession: input.profession,
+      organization: input.organization,
       password: input.password,
       createdAt: new Date().toISOString(),
       lastLoginAt: null,
@@ -248,12 +243,11 @@ export function mockSignUp(input: SignUpInput): MockResult<null> {
       dailyQuotaOverride: null,
       intendedUse: null,
       emailVerifiedAt: null,
-      approvedAt: autoApproved ? new Date().toISOString() : null,
+      approvedAt: null,
       approvedBy: null,
       rejectionReason: null,
     })
   }
-  if (users.get(email)?.status === 'pending_activation') issueLink(verificationTokens, email, 'verify-email')
   return { ok: true, value: null }
 }
 
@@ -362,7 +356,7 @@ export function mockAccessRequests(): AccessRequest[] {
     }))
 }
 
-export function mockDecide(id: string, decision: 'approve' | 'reject', actorId = 'u-admin'): MockResult<null> {
+export function mockDecide(id: string, decision: 'approve' | 'reject', actorId = '00000000-0000-4000-8000-000000000002'): MockResult<null> {
   const stored = [...users.values()].find((u) => u.id === id)
   if (!stored) return { ok: false, code: 'not_found' }
   if (stored.status !== 'pending_review') return { ok: false, code: 'invalid_transition' }
@@ -391,15 +385,13 @@ export function mockRecordQuestion(userId: string): void {
 
 export function mockAdminListUsers(input: {
   query: string
-  status?: AdminUserStatus
-  mailbox?: MailboxKind
+  status?: AdminUserFilter
   limit: number
   offset: number
 }): AdminUsersResponse {
   const query = input.query.toLocaleLowerCase()
-  const filtered = [...users.values()]
-    .filter((user) => !input.status || toAdminUser(user).status === input.status)
-    .filter((user) => !input.mailbox || toAdminUser(user).personalEmail === (input.mailbox === 'personal'))
+  const filtered = regularUsers()
+    .filter((user) => !input.status || matchesFilter(toAdminUser(user), input.status))
     .filter((user) => !query || `${user.fullName} ${user.email}`.toLocaleLowerCase().includes(query))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   return {
@@ -468,11 +460,12 @@ export function mockAdminDeleteUser(id: string, actorId: string): MockResult<nul
 
 export function mockAdminDashboard(days: 1 | 7 | 30 | 90 | 365): AdminDashboardResponse {
   const now = Date.now()
-  const accounts = [...users.values()]
+  const accounts = regularUsers()
   const activeUsers = accounts.filter((user) => user.status === 'active')
+  const online = activeUsers.filter(isOnline).length
   const activeWithinDays = days
   const activeCutoff = now - activeWithinDays * dayMs
-  const withinRange = activityEvents.filter((event) => Date.parse(event.occurredAt) >= startOfPeriod(days).getTime())
+  const withinRange = userActivity().filter((event) => Date.parse(event.occurredAt) >= startOfPeriod(days).getTime())
   const registrations = countByDate(accounts.map((user) => user.createdAt), days)
   const activity = Array.from({ length: days }, (_, index) => {
     const date = dateForOffset(days - index - 1)
@@ -489,13 +482,16 @@ export function mockAdminDashboard(days: 1 | 7 | 30 | 90 | 365): AdminDashboardR
       total: accounts.length,
       active: activeUsers.filter((user) => user.lastLoginAt !== null && Date.parse(user.lastLoginAt) >= activeCutoff).length,
       inactive: activeUsers.filter((user) => user.lastLoginAt === null || Date.parse(user.lastLoginAt) < activeCutoff).length,
+      online,
+      offline: activeUsers.length - online,
       pending: accounts.filter((user) => user.status === 'pending_review').length,
       suspended: accounts.filter((user) => user.status === 'suspended').length,
     },
+    professions: professionCounts(accounts),
     registrations,
     activity,
     recentActivities: mockAdminAudit({ limit: 6, offset: 0 }).items,
-    recentPlatformActivity: [...activityEvents]
+    recentPlatformActivity: userActivity()
       .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))
       .slice(0, 6),
     periodDays: days,
@@ -505,16 +501,17 @@ export function mockAdminDashboard(days: 1 | 7 | 30 | 90 | 365): AdminDashboardR
 
 export function mockAdminActivity(days: 1 | 7 | 30 | 90 | 365): AdminActivityResponse {
   const cutoff = startOfPeriod(days).getTime()
-  const events = activityEvents
+  const events = userActivity()
     .filter((event) => Date.parse(event.occurredAt) >= cutoff)
     .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))
   const activeWithinDays = Date.now() - days * dayMs
-  const activeUsers = [...users.values()].filter(
+  const activeUsers = regularUsers().filter(
     (user) => user.status === 'active' && user.lastLoginAt !== null && Date.parse(user.lastLoginAt) >= activeWithinDays,
   ).length
-  const inactiveUsers = [...users.values()].filter(
+  const inactiveUsers = regularUsers().filter(
     (user) => user.status === 'active' && (user.lastLoginAt === null || Date.parse(user.lastLoginAt) < activeWithinDays),
   ).length
+  const sessions = sessionsOf(cutoff)
   const loginCount = events.filter((event) => event.eventType === 'login').length
   const questionCount = events.filter((event) => event.eventType === 'question').length
   return {
@@ -526,13 +523,17 @@ export function mockAdminActivity(days: 1 | 7 | 30 | 90 | 365): AdminActivityRes
       sessionCount: loginCount,
       activeUsers,
       inactiveUsers,
+      questioningUsers: new Set(events.filter((event) => event.eventType === 'question').map((event) => event.userId)).size,
+      medianSessionMinutes: median(sessions.flatMap((session) => (session.durationMinutes === null ? [] : [session.durationMinutes]))),
     },
     items: events.slice(0, 100),
-    inactiveUsers: [...users.values()]
+    inactiveUsers: regularUsers()
       .filter((user) => user.status === 'active' && (user.lastLoginAt === null || Date.parse(user.lastLoginAt) < activeWithinDays))
       .sort((a, b) => (a.lastLoginAt ?? '').localeCompare(b.lastLoginAt ?? ''))
       .slice(0, 100)
       .map(toAdminUser),
+    heatmap: heatmapOf(events),
+    sessions: sessions.slice(0, 20),
   }
 }
 
@@ -547,6 +548,7 @@ export function mockAdminAnalytics(days: 1 | 7 | 30 | 90 | 365): AdminAnalyticsR
     requests: questions.length,
     successRate: questions.length ? 1 : 0,
     averageLatencyMs: questions.length ? 1400 : null,
+    p95LatencyMs: questions.length ? 2400 : null,
     totalCostUsd: 0,
     byDay: counts.map(({ date, count }) => ({
       date,
@@ -574,7 +576,7 @@ export function mockAdminAudit(input: { limit: number; offset: number; target?: 
 }
 
 export function mockAdminGetSettings(): AdminSettings {
-  return { ...adminSettings, allowedEmailDomains: [...adminSettings.allowedEmailDomains] }
+  return { ...adminSettings }
 }
 
 export function mockAdminSaveSettings(settings: Omit<AdminSettings, 'updatedAt' | 'updatedBy'>, actorId: string): void {
@@ -586,7 +588,6 @@ export function mockAdminSaveSettings(settings: Omit<AdminSettings, 'updatedAt' 
   if (changedFields.length === 0) return
   adminSettings = {
     ...settings,
-    allowedEmailDomains: [...settings.allowedEmailDomains],
     updatedAt: new Date().toISOString(),
     updatedBy: actorId,
   }
@@ -605,10 +606,112 @@ function toAdminUser(user: StoredUser): AdminUser {
     organization: user.organization,
     createdAt: user.createdAt,
     lastLoginAt: user.lastLoginAt,
+    lastActivityAt: lastActivityAt(user),
+    online: isOnline(user),
     loginCount: user.loginCount,
+    recentQuestionCount: activityEvents.filter(
+      (event) => event.userId === user.id && event.eventType === 'question' && Date.parse(event.occurredAt) >= Date.now() - 30 * dayMs,
+    ).length,
     dailyQuotaOverride: user.dailyQuotaOverride,
-    personalEmail: !isProfessionalEmail(user.email),
   }
+}
+
+export function mockAdminPresence(period: PresencePeriod): AdminPresenceSeries {
+  const hourly = period === 'day'
+  const slotMs = hourly ? 3_600_000 : dayMs
+  const count = { day: 24, week: 7, month: 30 }[period]
+  const last = new Date()
+  last.setMinutes(0, 0, 0)
+  if (!hourly) last.setHours(0)
+  const events = userActivity()
+  return {
+    period,
+    points: Array.from({ length: count }, (_, index) => {
+      const start = last.getTime() - (count - 1 - index) * slotMs
+      const users = new Set(
+        events
+          .filter((event) => Date.parse(event.occurredAt) >= start && Date.parse(event.occurredAt) < start + slotMs)
+          .map((event) => event.userId),
+      )
+      return { at: new Date(start).toISOString(), users: users.size }
+    }),
+  }
+}
+
+function professionCounts(accounts: StoredUser[]): AdminDashboardResponse['professions'] {
+  const counts = new Map<StoredUser['profession'], number>()
+  for (const user of accounts) counts.set(user.profession, (counts.get(user.profession) ?? 0) + 1)
+  return [...counts].map(([profession, count]) => ({ profession, count })).sort((a, b) => b.count - a.count)
+}
+
+/** Same rule as the backend: a session runs from a sign-in to the user's next one. */
+function sessionsOf(since: number): AdminUsageSession[] {
+  const events = userActivity().sort((a, b) => a.occurredAt.localeCompare(b.occurredAt))
+  const sessions: AdminUsageSession[] = []
+  for (const [index, login] of events.entries()) {
+    if (login.eventType !== 'login' || Date.parse(login.occurredAt) < since || login.userId === null) continue
+    const next = events.slice(index + 1).find((event) => event.userId === login.userId && event.eventType === 'login')
+    const inside = events.filter(
+      (event) => event.userId === login.userId && event.eventType !== 'login' &&
+        event.occurredAt >= login.occurredAt && (!next || event.occurredAt < next.occurredAt),
+    )
+    const end = inside.at(-1)?.occurredAt
+    sessions.push({
+      userId: login.userId,
+      email: login.email ?? '',
+      fullName: login.fullName ?? '',
+      startedAt: login.occurredAt,
+      questions: inside.filter((event) => event.eventType === 'question').length,
+      durationMinutes: end ? Math.round((Date.parse(end) - Date.parse(login.occurredAt)) / 6_000) / 10 : null,
+    })
+  }
+  return sessions.reverse()
+}
+
+function heatmapOf(events: AdminActivityEvent[]): AdminActivityResponse['heatmap'] {
+  const cells = new Map<string, number>()
+  for (const event of events.filter((item) => item.eventType === 'question')) {
+    const date = new Date(event.occurredAt)
+    const key = `${date.getUTCDay() || 7}-${date.getUTCHours()}`
+    cells.set(key, (cells.get(key) ?? 0) + 1)
+  }
+  return [...cells].map(([key, questions]) => {
+    const [weekday, hour] = key.split('-').map(Number)
+    return { weekday, hour, questions }
+  })
+}
+
+function median(values: number[]): number | null {
+  if (values.length === 0) return null
+  const sorted = [...values].sort((a, b) => a - b)
+  const middle = Math.floor(sorted.length / 2)
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
+}
+
+/** Same rule as the backend: the admin is a system account, absent from lists and counters. */
+function regularUsers(): StoredUser[] {
+  return [...users.values()].filter((user) => user.role === 'user')
+}
+
+function userActivity(): AdminActivityEvent[] {
+  const ids = new Set(regularUsers().map((user) => user.id))
+  return activityEvents.filter((event) => event.userId !== null && ids.has(event.userId))
+}
+
+/** Mock presence: an open session stands for a recent request (the backend uses last_seen_at). */
+function isOnline(user: StoredUser): boolean {
+  return user.status === 'active' && [...sessions.values()].includes(user.email)
+}
+
+function lastActivityAt(user: StoredUser): string | null {
+  const times = activityEvents.filter((event) => event.userId === user.id).map((event) => event.occurredAt)
+  return times.length === 0 ? null : times.reduce((latest, time) => (time > latest ? time : latest))
+}
+
+function matchesFilter(user: AdminUser, filter: AdminUserFilter): boolean {
+  if (filter === 'online') return user.accountStatus === 'active' && user.online
+  if (filter === 'offline') return user.accountStatus === 'active' && !user.online
+  return user.status === filter
 }
 
 function adminUserStatus(user: StoredUser): AdminUserStatus {
@@ -632,31 +735,6 @@ function toAdminUserDetails(user: StoredUser): AdminUserDetails {
     rejectionReason: user.rejectionReason,
     avatar: user.avatar ?? null,
   }
-}
-
-const domainOf = (email: string) => email.slice(email.lastIndexOf('@') + 1)
-
-export function mockDomainAccounts(domain: string): DomainAccounts {
-  const accounts = [...users.values()].filter((user) => user.role === 'user' && domainOf(user.email) === domain)
-  return {
-    domain,
-    active: accounts.filter((user) => user.status === 'active').length,
-    pending: accounts.filter((user) => user.status === 'pending_review' || user.status === 'pending_activation').length,
-  }
-}
-
-/** Same rules as AdminService.suspend_domain: personal domains only, and only once the domain is closed. */
-export function mockSuspendDomain(domain: string, actorId: string): MockResult<number> {
-  if (!isPersonalDomain(domain)) return { ok: false, code: 'validation_error' }
-  if (adminSettings.allowedEmailDomains.includes(domain)) return { ok: false, code: 'domain_still_allowed' }
-  const targets = [...users.values()].filter(
-    (user) => user.role === 'user' && user.status === 'active' && domainOf(user.email) === domain,
-  )
-  for (const user of targets) {
-    user.status = 'suspended'
-    recordAudit(actorId, 'user.suspend', user.id, { closed_domain: domain })
-  }
-  return { ok: true, value: targets.length }
 }
 
 function activeAdminCount(): number {

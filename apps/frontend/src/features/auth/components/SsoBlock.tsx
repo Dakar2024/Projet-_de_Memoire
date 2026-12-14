@@ -39,7 +39,7 @@ export function SsoBlock({ next }: { next?: string }) {
       )}
       <div className="flex items-center gap-3 text-[13px] text-muted-foreground" aria-hidden="true">
         <span className="h-px flex-1 bg-border" />
-        <Trans>ou avec votre e-mail professionnel</Trans>
+        <Trans>ou avec votre adresse e-mail</Trans>
         <span className="h-px flex-1 bg-border" />
       </div>
     </div>

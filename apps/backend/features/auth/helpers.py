@@ -19,6 +19,11 @@ _ph = PasswordHasher()
 _ALGORITHM = "HS256"
 
 
+def normalize_email(email: str) -> str:
+    """Addresses are stored and compared lower-case, without surrounding spaces."""
+    return email.strip().lower()
+
+
 def hash_password(plain: str) -> str:
     return _ph.hash(plain)
 

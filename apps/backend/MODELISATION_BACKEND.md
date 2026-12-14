@@ -129,6 +129,7 @@ phone, location, profile_picture, is_active, created_at`].
 | `profession` | Varchar null | biologiste, généticien, bioinformaticien… (renseigné par l'utilisateur depuis son profil, après validation) |
 | `organization`, `intended_use` | Varchar / Text | examen de la demande par l'admin |
 | `email_verified_at`, `approved_at`, `last_login_at` | Timestamptz null | traçabilité |
+| `last_seen_at` | Timestamptz null | présence : dernière requête de la session ouverte, effacée à la déconnexion (§ 4.5) |
 | `approved_by` | FK `users` null | qui a validé |
 | `rejection_reason` | Text null | affiché dans l'e-mail de refus |
 | `terms_accepted_at`, `no_patient_data_pledge_at` | Timestamptz | preuve des deux cases cochées |
@@ -176,10 +177,11 @@ bord admin et à l'audit des coûts.
 atomique (§ 4.3). On ne recompte pas `usage_events` à chaque question.
 
 **`app_settings`** — une seule ligne (ou clé/valeur typée) : `registration_mode`
-(`admin_review|open_domains|invite_only`), `allowed_email_domains` (Array), `default_daily_quota`
+(`admin_review|invite_only`), `allowed_email_domains` (Array, plus lue depuis le 13/12/2026, supprimée
+par une migration ultérieure), `default_daily_quota`
 (20), `monthly_budget_usd` (50), `conversation_retention_days` (null = conservé jusqu'à suppression par
 l'utilisateur, décision du 23/10/2026),
-`admin_trace_visible` (colonne historique, non exposée par les routes admin), `banner_message`,
+`admin_trace_visible` (colonne historique, non exposée par les routes admin), `banner_message` (plus lue depuis le 13/12/2026 : la bannière n'était affichée nulle part),
 `updated_by`, `updated_at`.
 
 **`audit_log`** : `actor` FK, `action` (`user.approve`, `user.reject`, `user.suspend`,
@@ -201,7 +203,6 @@ donnée sensible), `created_at`. Append-only.
 ```mermaid
 stateDiagram-v2
     [*] --> pending_review : POST /auth/register (l'admin est prévenu par e-mail)
-    [*] --> pending_activation : POST /auth/register (open_domains + domaine institutionnel autorisé)
     pending_review --> pending_activation : admin valide (e-mail « Compte validé » + lien d'activation)
     pending_review --> rejected : admin refuse (e-mail au demandeur)
     pending_activation --> active : clic sur le lien d'activation
@@ -215,11 +216,14 @@ Règles :
   `transition(user, to_status, actor) -> User`, qui refuse toute transition absente du diagramme
   et écrit l'`audit_log`. Les contrôleurs ne modifient jamais `status` directement. C'est la
   logique à tester en premier (table de transitions exhaustive).
-- **Inscription minimale** : l'écran ne demande que l'e-mail professionnel, le mot de passe (et sa
+- **Inscription en deux étapes** (décision du 13/12/2026) : d'abord le nom complet, la fonction (13 choix)
+  et l'établissement, que l'administrateur lit dans l'e-mail de notification (son bouton ouvre la demande
+  précise, `admin/requests?user=<id>`) ; puis l'e-mail, le mot de passe (et sa
   confirmation, côté navigateur seulement) et une case qui vaut acceptation des conditions et engagement
-  « aucune donnée patient » (les deux dates sont stockées). Les domaines de messageries grand public
-  (Gmail, Outlook.com, Orange…) sont refusés côté serveur, sauf si l'administrateur liste leur domaine
-  dans `allowed_email_domains` (ouverture temporaire à des testeurs ; toujours avec examen).
+  « aucune donnée patient » (les deux dates sont stockées). **Toute adresse est acceptée, y compris
+  Gmail ou Outlook.com, et chaque compte est examiné par un administrateur** (décision du 13/12/2026 :
+  beaucoup d'établissements, d'écoles surtout, ne fournissent pas d'adresse institutionnelle ; le filtrage
+  par domaine excluait des utilisateurs légitimes sans arrêter un nom de domaine acheté).
   Nom, fonction, établissement et photo sont renseignés par l'utilisateur depuis son profil, une fois
   le compte validé ; l'administrateur les consulte sans pouvoir les modifier (décision du 08/12/2026).
 - **La demande part dès l'envoi du formulaire** : les administrateurs reçoivent aussitôt un e-mail avec
@@ -383,13 +387,18 @@ dans ce fuseau. Requête paramétrée, jamais de f-string.
 - **Demandes d'accès** : liste `pending_review` ; approuver ou refuser passe par la fonction de
   transition (§ 4.1), avec e-mail et ligne d'audit.
 - **Utilisateurs** : rôle, suspension, quota individuel. Interdire qu'un admin se retire son propre
-  rôle ou suspende le dernier admin actif.
+  rôle ou suspende le dernier admin actif. **L'administrateur est un compte système** : il n'apparaît
+  ni dans la liste des utilisateurs, ni dans les compteurs, ni dans l'activité (décision du 13/12/2026).
+- **Présence** : chaque requête authentifiée met à jour `users.last_seen_at`, au plus une fois par
+  minute ; la déconnexion l'efface. « En ligne » = une requête dans les 5 dernières minutes
+  (`features/auth/presence.py`), sans connexion temps réel. Filtres `status=online|offline` sur
+  `GET /api/admin/users`, compteurs `online`/`offline` dans le tableau de bord.
 - **Tableau de bord** : agrégats SQL sur `usage_events` et `feedback` (questions du jour, actifs
   sur 7 jours, coût du mois, latence médiane et p95, répartition des statuts, retours négatifs).
 - **Santé** : `GET /ready` du RAG (avec la clé), un `SELECT 1` DuckDB, et en option la date du
   dernier run Airflow via son API REST. Les quatre états affichés : opérationnel, dégradé, en
   panne, planifié, chacun avec icône et libellé (jamais la couleur seule).
-- **Réglages** : `PATCH /api/admin/settings`, validation stricte (domaines, bornes du quota,
+- **Réglages** : `PATCH /api/admin/settings`, validation stricte (bornes du quota,
   budget ≥ 0), audit avant/après.
 
 ### 4.6 Rétention et RGPD
@@ -432,7 +441,7 @@ dans ce fuseau. Requête paramétrée, jamais de f-string.
 
 | Méthode et chemin | Garde | Rôle |
 |---|---|---|
-| `POST /api/auth/register` | public, limité | crée la demande `pending_review` et prévient les admins (e-mail professionnel, mot de passe, consentement) |
+| `POST /api/auth/register` | public, limité | crée la demande `pending_review` et prévient les admins (nom, fonction, établissement, e-mail, mot de passe, consentement) |
 | `PATCH /api/auth/me` | actif | nom, fonction, établissement (renseignés par l'utilisateur) |
 | `GET` · `PUT` · `DELETE /api/auth/me/avatar` | actif | photo (réencodée en WebP 256 px, EXIF supprimé) ou icône |
 | `GET /api/auth/microsoft/start` · `/callback` | public | SSO Entra ID ; `next` validé comme une redirection sûre |

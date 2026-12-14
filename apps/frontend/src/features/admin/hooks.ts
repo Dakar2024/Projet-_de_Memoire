@@ -1,20 +1,19 @@
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
-import type { AdminSettings, AdminUserStatus, MailboxKind } from '@/shared/api/contracts'
+import type { AdminSettings, AdminUserFilter, PresencePeriod } from '@/shared/api/contracts'
 import {
   decideAccessRequestFn,
   deleteAdminUserFn,
   getAdminActivityFn,
   getAdminAnalyticsFn,
   getAdminDashboardFn,
+  getAdminPresenceFn,
   getAdminSettingsFn,
   getAdminUserFn,
-  getDomainAccountsFn,
   listAccessRequestsFn,
   listAdminAuditFn,
   listAdminUsersFn,
   saveAdminSettingsFn,
   setAdminUserStatusFn,
-  suspendDomainFn,
   updateAdminUserFn,
 } from './server'
 
@@ -35,8 +34,7 @@ export const dashboardQuery = (days: PeriodDays) =>
 
 export type AdminUserFilters = {
   query: string
-  status?: AdminUserStatus
-  mailbox?: MailboxKind
+  status?: AdminUserFilter
   limit: number
   offset: number
 }
@@ -49,7 +47,6 @@ export const adminUsersQuery = (filters: AdminUserFilters) =>
   })
 
 /** Every account not yet active (e-mail, profile or review step); a page of 100 covers the expected sign-ups. */
-export const pendingAccountsQuery = adminUsersQuery({ query: '', status: 'pending', limit: 100, offset: 0 })
 
 export const adminUserQuery = (id: string) =>
   queryOptions({
@@ -63,6 +60,24 @@ export const adminActivityQuery = (days: PeriodDays) =>
     queryKey: ['admin', 'activity', days],
     queryFn: () => getAdminActivityFn({ data: { days } }),
     staleTime: 30_000,
+  })
+
+/** The overview's connected-users chart; refreshed with the presence list. */
+export const adminPresenceQuery = (period: PresencePeriod) =>
+  queryOptions({
+    queryKey: ['admin', 'presence', period],
+    queryFn: () => getAdminPresenceFn({ data: { period } }),
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+  })
+
+/** Presence list of the overview: online now, or the latest offline visits. */
+export const presenceListQuery = (status: 'online' | 'offline' | undefined) =>
+  queryOptions({
+    queryKey: ['admin', 'users', 'presence', status ?? 'all'],
+    queryFn: () => listAdminUsersFn({ data: { query: '', status, limit: 6, offset: 0 } }),
+    staleTime: 30_000,
+    refetchInterval: 60_000,
   })
 
 export const adminAnalyticsQuery = (days: PeriodDays) =>
@@ -129,25 +144,6 @@ export function useDeleteAdminUser() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => deleteAdminUserFn({ data: { id } }),
-    onSettled: () => invalidateAdminData(queryClient),
-  })
-}
-
-/** Fetched on demand, right after a personal domain is removed from the allowed list. */
-export const fetchDomainAccounts = (domain: string) => getDomainAccountsFn({ data: { domain } })
-
-/** Colleagues already on the applicant's domain: context shown next to an access request. */
-export const domainAccountsQuery = (domain: string) =>
-  queryOptions({
-    queryKey: ['admin', 'users', 'domain', domain],
-    queryFn: () => fetchDomainAccounts(domain),
-    staleTime: 60_000,
-  })
-
-export function useSuspendDomain() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (domain: string) => suspendDomainFn({ data: { domain } }),
     onSettled: () => invalidateAdminData(queryClient),
   })
 }

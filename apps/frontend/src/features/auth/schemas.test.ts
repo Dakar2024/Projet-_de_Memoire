@@ -24,6 +24,9 @@ describe('passwordStrength', () => {
 
 describe('signUpFormSchema', () => {
   const valid = {
+    fullName: 'Awa Diop',
+    profession: 'medical_biologist',
+    organization: 'CHU de Fann',
     email: 'a.diop@chu-exemple.fr',
     password: 'Abcdefghijk1!',
     passwordConfirm: 'Abcdefghijk1!',
@@ -37,7 +40,7 @@ describe('signUpFormSchema', () => {
     expect(signUpFormSchema.safeParse(valid).success).toBe(true)
   })
 
-  it('leaves personal mailboxes to the server, which knows the domains opened by the admin', () => {
+  it('accepts personal mailboxes: an admin reviews every account', () => {
     expect(failingFields({ ...valid, email: 'a.diop@gmail.com' })).toEqual([])
   })
 
@@ -49,6 +52,14 @@ describe('signUpFormSchema', () => {
     expect(failingFields({ ...valid, password: 'short', passwordConfirm: 'short', termsAccepted: false })).toEqual([
       'password',
       'termsAccepted',
+    ])
+  })
+
+  it('requires the profile the admin decides on', () => {
+    expect(failingFields({ ...valid, fullName: ' ', profession: 'student_teacher', organization: '' })).toEqual([
+      'fullName',
+      'organization',
+      'profession',
     ])
   })
 
@@ -69,14 +80,14 @@ describe('avatarSchema', () => {
 
 describe('profileUpdateSchema', () => {
   it('accepts and trims the expanded professional profile', () => {
-    expect(profileUpdateSchema.parse({ fullName: ' Awa Diop ', profession: 'student_teacher' })).toEqual({
+    expect(profileUpdateSchema.parse({ fullName: ' Awa Diop ', profession: 'student' })).toEqual({
       fullName: 'Awa Diop',
-      profession: 'student_teacher',
+      profession: 'student',
     })
   })
 
   it('requires a valid name and a known profession when one is given', () => {
-    expect(profileUpdateSchema.safeParse({ fullName: ' ', profession: 'student_teacher' }).success).toBe(false)
+    expect(profileUpdateSchema.safeParse({ fullName: ' ', profession: 'student' }).success).toBe(false)
     expect(profileUpdateSchema.safeParse({ fullName: 'Awa Diop', profession: 'astronaut' }).success).toBe(false)
   })
 

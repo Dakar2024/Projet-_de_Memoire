@@ -31,7 +31,6 @@ import { Route as LangAuthPendingRouteImport } from './app/$lang/_auth/pending'
 import { Route as LangAuthForgotPasswordRouteImport } from './app/$lang/_auth/forgot-password'
 import { Route as LangAppWorkspaceRouteImport } from './app/$lang/_app/_workspace'
 import { Route as LangAdminUsersIndexRouteImport } from './app/$lang/admin/users/index'
-import { Route as LangAdminUsersUserIdRouteImport } from './app/$lang/admin/users/$userId'
 import { Route as LangAuthAdminSignInRouteImport } from './app/$lang/_auth/admin.sign-in'
 import { Route as LangAppReportConversationIdRouteImport } from './app/$lang/_app/report/$conversationId'
 import { Route as LangAppWorkspaceAnalyticsRouteRouteImport } from './app/$lang/_app/_workspace/analytics/route'
@@ -147,11 +146,6 @@ const LangAdminUsersIndexRoute = LangAdminUsersIndexRouteImport.update({
   path: '/users/',
   getParentRoute: () => LangAdminRoute,
 } as any)
-const LangAdminUsersUserIdRoute = LangAdminUsersUserIdRouteImport.update({
-  id: '/users/$userId',
-  path: '/users/$userId',
-  getParentRoute: () => LangAdminRoute,
-} as any)
 const LangAuthAdminSignInRoute = LangAuthAdminSignInRouteImport.update({
   id: '/admin/sign-in',
   path: '/admin/sign-in',
@@ -216,7 +210,6 @@ export interface FileRoutesByFullPath {
   '/$lang/analytics': typeof LangAppWorkspaceAnalyticsRouteRouteWithChildren
   '/$lang/report/$conversationId': typeof LangAppReportConversationIdRoute
   '/$lang/admin/sign-in': typeof LangAuthAdminSignInRoute
-  '/$lang/admin/users/$userId': typeof LangAdminUsersUserIdRoute
   '/$lang/admin/users': typeof LangAdminUsersIndexRoute
   '/$lang/assistant/$conversationId': typeof LangAppWorkspaceAssistantConversationIdRoute
   '/$lang/analytics/': typeof LangAppWorkspaceAnalyticsIndexRoute
@@ -242,7 +235,6 @@ export interface FileRoutesByTo {
   '/$lang/admin': typeof LangAdminIndexRoute
   '/$lang/report/$conversationId': typeof LangAppReportConversationIdRoute
   '/$lang/admin/sign-in': typeof LangAuthAdminSignInRoute
-  '/$lang/admin/users/$userId': typeof LangAdminUsersUserIdRoute
   '/$lang/admin/users': typeof LangAdminUsersIndexRoute
   '/$lang/assistant/$conversationId': typeof LangAppWorkspaceAssistantConversationIdRoute
   '/$lang/analytics': typeof LangAppWorkspaceAnalyticsIndexRoute
@@ -275,7 +267,6 @@ export interface FileRoutesById {
   '/$lang/_app/_workspace/analytics': typeof LangAppWorkspaceAnalyticsRouteRouteWithChildren
   '/$lang/_app/report/$conversationId': typeof LangAppReportConversationIdRoute
   '/$lang/_auth/admin/sign-in': typeof LangAuthAdminSignInRoute
-  '/$lang/admin/users/$userId': typeof LangAdminUsersUserIdRoute
   '/$lang/admin/users/': typeof LangAdminUsersIndexRoute
   '/$lang/_app/_workspace/assistant/$conversationId': typeof LangAppWorkspaceAssistantConversationIdRoute
   '/$lang/_app/_workspace/analytics/': typeof LangAppWorkspaceAnalyticsIndexRoute
@@ -306,7 +297,6 @@ export interface FileRouteTypes {
     | '/$lang/analytics'
     | '/$lang/report/$conversationId'
     | '/$lang/admin/sign-in'
-    | '/$lang/admin/users/$userId'
     | '/$lang/admin/users'
     | '/$lang/assistant/$conversationId'
     | '/$lang/analytics/'
@@ -332,7 +322,6 @@ export interface FileRouteTypes {
     | '/$lang/admin'
     | '/$lang/report/$conversationId'
     | '/$lang/admin/sign-in'
-    | '/$lang/admin/users/$userId'
     | '/$lang/admin/users'
     | '/$lang/assistant/$conversationId'
     | '/$lang/analytics'
@@ -364,7 +353,6 @@ export interface FileRouteTypes {
     | '/$lang/_app/_workspace/analytics'
     | '/$lang/_app/report/$conversationId'
     | '/$lang/_auth/admin/sign-in'
-    | '/$lang/admin/users/$userId'
     | '/$lang/admin/users/'
     | '/$lang/_app/_workspace/assistant/$conversationId'
     | '/$lang/_app/_workspace/analytics/'
@@ -532,13 +520,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LangAdminUsersIndexRouteImport
       parentRoute: typeof LangAdminRoute
     }
-    '/$lang/admin/users/$userId': {
-      id: '/$lang/admin/users/$userId'
-      path: '/users/$userId'
-      fullPath: '/$lang/admin/users/$userId'
-      preLoaderRoute: typeof LangAdminUsersUserIdRouteImport
-      parentRoute: typeof LangAdminRoute
-    }
     '/$lang/_auth/admin/sign-in': {
       id: '/$lang/_auth/admin/sign-in'
       path: '/admin/sign-in'
@@ -670,7 +651,6 @@ interface LangAdminRouteChildren {
   LangAdminRequestsRoute: typeof LangAdminRequestsRoute
   LangAdminSettingsRoute: typeof LangAdminSettingsRoute
   LangAdminIndexRoute: typeof LangAdminIndexRoute
-  LangAdminUsersUserIdRoute: typeof LangAdminUsersUserIdRoute
   LangAdminUsersIndexRoute: typeof LangAdminUsersIndexRoute
 }
 
@@ -682,7 +662,6 @@ const LangAdminRouteChildren: LangAdminRouteChildren = {
   LangAdminRequestsRoute: LangAdminRequestsRoute,
   LangAdminSettingsRoute: LangAdminSettingsRoute,
   LangAdminIndexRoute: LangAdminIndexRoute,
-  LangAdminUsersUserIdRoute: LangAdminUsersUserIdRoute,
   LangAdminUsersIndexRoute: LangAdminUsersIndexRoute,
 }
 

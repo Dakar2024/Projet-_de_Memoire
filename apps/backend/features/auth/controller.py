@@ -19,6 +19,7 @@ from core.settings import settings
 from features.auth.admin_sign_in import AdminSession, AdminSignInService
 from features.auth.emails import Mailer
 from features.auth.helpers import decode_mfa_challenge, decode_token, session_lifetime, user_to_response
+from features.auth.presence import mark_signed_out
 from features.auth.schemas import (
     AdminChallengeResponse,
     AdminCodeRequest,
@@ -177,6 +178,7 @@ class AuthController(Controller):
                     and AccountStatus(user.status) in LOGIN_STATUSES
                 ):
                     await record_activity(user.id, "logout")
+                    await mark_signed_out(user.id)
             except UnauthorizedError:
                 # Logout remains idempotent even for an expired or malformed cookie.
                 pass

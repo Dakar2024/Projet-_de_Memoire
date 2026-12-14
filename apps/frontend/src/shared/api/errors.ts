@@ -28,8 +28,6 @@ const MESSAGES: Record<ApiErrorCode, MessageDescriptor> = {
   account_rejected: msg`Votre demande d'accès n'a pas été acceptée.`,
   account_suspended: msg`Ce compte est suspendu. Contactez un administrateur.`,
   invalid_image: msg`Image refusée : choisissez une photo JPEG, PNG ou WebP de 2 Mo maximum.`,
-  domain_still_allowed: msg`Retirez d'abord ce domaine de la liste des domaines autorisés.`,
-  email_not_professional: msg`Utilisez l'adresse de votre établissement ou laboratoire, pas une messagerie personnelle.`,
   registration_closed: msg`Les inscriptions sont fermées pour le moment.`,
   invalid_token: msg`Ce lien n'est plus valable : il a expiré ou a déjà servi.`,
   invalid_transition: msg`Cette demande a déjà été traitée.`,

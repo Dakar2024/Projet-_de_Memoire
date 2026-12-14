@@ -3,6 +3,8 @@
 @import 'tailwindcss';
 
 @import 'tw-animate-css';
+/* Back-office look of the validated mock-up, scoped under .gx. */
+@import './features/admin/admin.css';
 
 @custom-variant dark (&:is(.dark *));
 

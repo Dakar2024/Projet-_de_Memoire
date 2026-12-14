@@ -10,12 +10,16 @@ export type Role = 'user' | 'admin'
 export const PROFESSIONS = [
   'medical_biologist',
   'clinical_geneticist',
-  'bioinformatician',
   'genetic_counselor',
+  'oncologist',
+  'hematologist',
+  'pediatrician',
+  'bioinformatician',
   'researcher',
-  'oncology_hematology_pediatrics',
-  'student_teacher',
-  'lab_intern_technician',
+  'lab_technician',
+  'intern',
+  'teacher',
+  'student',
   'other',
 ] as const
 export type Profession = (typeof PROFESSIONS)[number]
@@ -26,7 +30,7 @@ export type User = {
   fullName: string
   role: Role
   status: AccountStatus
-  /** Null until the user fills it in from the profile, after approval. */
+  /** Asked at sign-up; null for accounts created before the form asked for it. */
   profession: Profession | null
   organization: string | null
 }
@@ -65,23 +69,20 @@ export type AdminUser = {
   organization: string | null
   createdAt: string
   lastLoginAt: string | null
+  /** Latest sign-in, question or sign-out. */
+  lastActivityAt: string | null
+  /** A request in the last few minutes (apps/backend/features/auth/presence.py). */
+  online: boolean
   loginCount: number
+  /** Questions over the last 30 days. */
+  recentQuestionCount: number
   dailyQuotaOverride: number | null
-  /** Consumer mailbox (gmail.com…): admitted because the admin listed its domain. */
-  personalEmail: boolean
-}
-
-/** Filter of the users list by kind of address. */
-export type MailboxKind = 'personal' | 'institutional'
-
-/** Accounts on a personal domain the admin just closed (GET /api/admin/domains/{domain}/accounts). */
-export type DomainAccounts = {
-  domain: string
-  active: number
-  pending: number
 }
 
 export type AdminUserStatus = 'active' | 'inactive' | 'pending' | 'suspended' | 'rejected'
+
+/** Users list filters: the display statuses, plus presence among active accounts. */
+export type AdminUserFilter = AdminUserStatus | 'online' | 'offline'
 
 export type AdminUserDetails = AdminUser & {
   intendedUse: string | null
@@ -131,9 +132,33 @@ export type AdminActivityResponse = {
     sessionCount: number
     activeUsers: number
     inactiveUsers: number
+    /** Asked at least one question in the period. */
+    questioningUsers: number
+    medianSessionMinutes: number | null
   }
   items: AdminActivityEvent[]
   inactiveUsers: AdminUser[]
+  /** Questions per ISO weekday (1 = Monday) and hour, UTC. */
+  heatmap: Array<{ weekday: number; hour: number; questions: number }>
+  /** A session runs from a sign-in to the next one. */
+  sessions: AdminUsageSession[]
+}
+
+export type AdminUsageSession = {
+  userId: string
+  email: string
+  fullName: string
+  startedAt: string
+  questions: number
+  durationMinutes: number | null
+}
+
+export type PresencePeriod = 'day' | 'week' | 'month'
+
+/** Distinct users active in each slot: hours over a day, days over a week or a month. */
+export type AdminPresenceSeries = {
+  period: PresencePeriod
+  points: Array<{ at: string; users: number }>
 }
 
 export type AdminTimeSeriesPoint = {
@@ -152,9 +177,12 @@ export type AdminDashboardResponse = {
     total: number
     active: number
     inactive: number
+    online: number
+    offline: number
     pending: number
     suspended: number
   }
+  professions: Array<{ profession: Profession | null; count: number }>
   registrations: AdminTimeSeriesPoint[]
   activity: AdminActivityPoint[]
   recentActivities: AdminAuditEntry[]
@@ -168,6 +196,7 @@ export type AdminAnalyticsResponse = {
   requests: number
   successRate: number
   averageLatencyMs: number | null
+  p95LatencyMs: number | null
   totalCostUsd: number
   byDay: Array<{
     date: string
@@ -192,12 +221,11 @@ export type AdminAuditResponse = {
 }
 
 export type AdminSettings = {
-  registrationMode: 'admin_review' | 'open_domains' | 'invite_only'
-  allowedEmailDomains: string[]
+  /** Every account is reviewed by an admin; invite_only closes new requests. */
+  registrationMode: 'admin_review' | 'invite_only'
   defaultDailyQuota: number
   monthlyBudgetUsd: number
   conversationRetentionDays: number | null
-  bannerMessage: string
   updatedAt: string | null
   updatedBy: string | null
 }
@@ -214,6 +242,9 @@ export type SignInInput = {
  * One checkbox covers both the terms and the no-patient-data pledge; the backend stores both dates.
  */
 export type SignUpInput = {
+  fullName: string
+  profession: Profession
+  organization: string
   email: string
   password: string
   termsAccepted: true
@@ -347,13 +378,11 @@ export type ApiErrorCode =
   | 'account_pending_activation'
   | 'account_rejected'
   | 'account_suspended'
-  | 'email_not_professional'
   | 'registration_closed'
   | 'invalid_token'
   | 'invalid_transition'
   | 'last_admin'
   | 'invalid_image'
-  | 'domain_still_allowed'
   | 'validation_error'
   | 'rate_limited'
   | 'not_found'

@@ -257,7 +257,7 @@ connexions réussies enregistrées. `inactiveUsers` liste jusqu'à 100 comptes s
 
 Codes d'erreur propres aux comptes : `invalid_credentials`, `admin_sign_in_required`, `invalid_mfa_code`,
 `mfa_already_enabled`, `mfa_not_enabled`, `account_pending_review`,
-`account_pending_activation`, `account_rejected`, `account_suspended`, `email_not_professional`,
+`account_pending_activation`, `account_rejected`, `account_suspended`,
 `registration_closed`, `invalid_token`, `invalid_password`, `invalid_transition`, `last_admin`.
 
 ---

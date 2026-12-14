@@ -48,7 +48,7 @@ export function ForgotPasswordForm() {
           <Trans>Indiquez votre e-mail : nous vous enverrons un lien pour en choisir un nouveau.</Trans>
         </p>
       </div>
-      <Field label={<Trans>E-mail professionnel</Trans>} error={error}>
+      <Field label={<Trans>Adresse e-mail</Trans>} error={error}>
         {(a11y) => <input {...a11y} name="email" type="email" autoComplete="email" className={inputClass} />}
       </Field>
       <Button type="submit" size="lg" className="h-[46px] text-[15px]" disabled={!hydrated || forgot.isPending}>
