@@ -48,7 +48,7 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      { title: 'Genomica — les variants de l’ADN, expliqués avec leurs sources' },
+      { title: 'Genomica : les variants de l’ADN, expliqués avec leurs sources' },
       {
         name: 'description',
         content:
