@@ -183,12 +183,12 @@ msgid "{label}, {amount}"
 msgstr "{label}, {amount}"
 
 #: src/features/auth/components/ResetPasswordForm.tsx:93
-#: src/features/auth/components/SignUpForm.tsx:283
+#: src/features/auth/components/SignUpForm.tsx:284
 msgid "{PASSWORD_MIN_LENGTH} caractères minimum"
 msgstr "{PASSWORD_MIN_LENGTH} caractères minimum"
 
 #: src/features/auth/components/ResetPasswordForm.tsx:35
-#: src/features/auth/components/SignUpForm.tsx:78
+#: src/features/auth/components/SignUpForm.tsx:79
 msgid "{PASSWORD_MIN_LENGTH} caractères minimum."
 msgstr "{PASSWORD_MIN_LENGTH} caractères minimum."
 
@@ -455,7 +455,7 @@ msgstr "Administration"
 #: src/features/admin/components/AccessRequests.tsx:190
 #: src/features/auth/components/ForgotPasswordForm.tsx:51
 #: src/features/auth/components/SignInForm.tsx:97
-#: src/features/auth/components/SignUpForm.tsx:259
+#: src/features/auth/components/SignUpForm.tsx:260
 msgid "Adresse e-mail"
 msgstr "Adresse e-mail"
 
@@ -886,15 +886,15 @@ msgstr "Choisissez une photo JPEG, PNG ou WebP."
 msgid "Choisissez une question ci-dessous : la réponse cite chaque fiche d'origine."
 msgstr "Choisissez une question ci-dessous : la réponse cite chaque fiche d'origine."
 
-#: src/features/auth/components/SignUpForm.tsx:210
+#: src/features/auth/components/SignUpForm.tsx:211
 msgid "Choisissez votre fonction"
 msgstr "Choisissez votre fonction"
 
-#: src/features/auth/components/SignUpForm.tsx:75
+#: src/features/auth/components/SignUpForm.tsx:76
 msgid "Choisissez votre fonction."
 msgstr "Choisissez votre fonction."
 
-#: src/features/auth/components/SignUpForm.tsx:229
+#: src/features/auth/components/SignUpForm.tsx:230
 msgid "CHU, laboratoire, université…"
 msgstr "CHU, laboratoire, université…"
 
@@ -1064,7 +1064,7 @@ msgid "Confidentialité"
 msgstr "Confidentialité"
 
 #: src/features/auth/components/ResetPasswordForm.tsx:101
-#: src/features/auth/components/SignUpForm.tsx:291
+#: src/features/auth/components/SignUpForm.tsx:292
 msgid "Confirmer le mot de passe"
 msgstr "Confirmer le mot de passe"
 
@@ -1121,7 +1121,7 @@ msgid "Console d’administration"
 msgstr "Console d’administration"
 
 #: src/features/auth/components/AdminSignIn.tsx:110
-#: src/features/auth/components/SignUpForm.tsx:237
+#: src/features/auth/components/SignUpForm.tsx:238
 msgid "Continuer"
 msgstr "Continuer"
 
@@ -1225,7 +1225,7 @@ msgstr "Demande refusée"
 msgid "Demande refusée : le demandeur a été prévenu par e-mail."
 msgstr "Demande refusée : le demandeur a été prévenu par e-mail."
 
-#: src/features/auth/components/SignUpForm.tsx:162
+#: src/features/auth/components/SignUpForm.tsx:163
 #: src/features/landing/components/Hero.tsx:37
 #: src/features/landing/components/SiteHeader.tsx:64
 #: src/features/landing/components/SiteHeader.tsx:104
@@ -1264,7 +1264,7 @@ msgstr "Dernière activité"
 msgid "Dernière connexion"
 msgstr "Dernière connexion"
 
-#: src/features/auth/components/SignUpForm.tsx:182
+#: src/features/auth/components/SignUpForm.tsx:183
 msgid "Dernière étape : l'adresse où vous recevrez la réponse, et votre mot de passe."
 msgstr "Dernière étape : l'adresse où vous recevrez la réponse, et votre mot de passe."
 
@@ -1301,7 +1301,7 @@ msgstr "Désactivé, plus personne ne peut demander de compte"
 msgid "Désépingler"
 msgstr "Désépingler"
 
-#: src/features/auth/components/SignUpForm.tsx:163
+#: src/features/auth/components/SignUpForm.tsx:164
 msgid "Deux étapes courtes. Un administrateur examine chaque demande avant d'ouvrir l'accès."
 msgstr "Deux étapes courtes. Un administrateur examine chaque demande avant d'ouvrir l'accès."
 
@@ -1460,7 +1460,7 @@ msgstr "Enregistrer"
 msgid "Enseignant"
 msgstr "Enseignant"
 
-#: src/features/auth/components/SignUpForm.tsx:337
+#: src/features/auth/components/SignUpForm.tsx:338
 msgid "Envoi…"
 msgstr "Envoi…"
 
@@ -1480,7 +1480,7 @@ msgstr "Envoyer la question"
 msgid "Envoyer le lien"
 msgstr "Envoyer le lien"
 
-#: src/features/auth/components/SignUpForm.tsx:337
+#: src/features/auth/components/SignUpForm.tsx:338
 msgid "Envoyer ma demande"
 msgstr "Envoyer ma demande"
 
@@ -1505,11 +1505,11 @@ msgstr "Espace administrateur"
 #: src/features/admin/components/AdminUsers.tsx:77
 #: src/features/admin/components/AdminUsers.tsx:136
 #: src/features/assistant/components/ProfileSettings.tsx:409
-#: src/features/auth/components/SignUpForm.tsx:220
+#: src/features/auth/components/SignUpForm.tsx:221
 msgid "Établissement"
 msgstr "Établissement"
 
-#: src/features/auth/components/SignUpForm.tsx:173
+#: src/features/auth/components/SignUpForm.tsx:174
 msgid "Étape {step} sur 2"
 msgstr "Étape {step} sur 2"
 
@@ -1637,7 +1637,7 @@ msgstr "Filtrées par gène et par classe."
 
 #: src/features/admin/components/AdminUserDetails.tsx:104
 #: src/features/admin/components/AdminUsers.tsx:77
-#: src/features/auth/components/SignUpForm.tsx:201
+#: src/features/auth/components/SignUpForm.tsx:202
 msgid "Fonction"
 msgstr "Fonction"
 
@@ -1759,7 +1759,7 @@ msgstr "Historique du compte"
 msgid "Hôpital"
 msgstr "Hôpital"
 
-#: src/features/auth/components/SignUpForm.tsx:222
+#: src/features/auth/components/SignUpForm.tsx:223
 msgid "Hôpital, laboratoire ou université où vous exercez."
 msgstr "Hôpital, laboratoire ou université où vous exercez."
 
@@ -1856,11 +1856,11 @@ msgstr "Indiquez un nom de 1 à 255 caractères."
 msgid "Indiquez votre e-mail : nous vous enverrons un lien pour en choisir un nouveau."
 msgstr "Indiquez votre e-mail : nous vous enverrons un lien pour en choisir un nouveau."
 
-#: src/features/auth/components/SignUpForm.tsx:76
+#: src/features/auth/components/SignUpForm.tsx:77
 msgid "Indiquez votre établissement."
 msgstr "Indiquez votre établissement."
 
-#: src/features/auth/components/SignUpForm.tsx:74
+#: src/features/auth/components/SignUpForm.tsx:75
 msgid "Indiquez votre nom complet."
 msgstr "Indiquez votre nom complet."
 
@@ -1894,7 +1894,7 @@ msgstr "Interne (médecine, pharmacie)"
 msgid "Interrogez ClinVar en langage naturel, avec les sources."
 msgstr "Interrogez ClinVar en langage naturel, avec les sources."
 
-#: src/features/auth/components/SignUpForm.tsx:313
+#: src/features/auth/components/SignUpForm.tsx:314
 msgid "J'accepte les <0>conditions d'utilisation</0> et la <1>politique de confidentialité</1>, et je m'engage à ne saisir aucune donnée permettant d'identifier un patient."
 msgstr "J'accepte les <0>conditions d'utilisation</0> et la <1>politique de confidentialité</1>, et je m'engage à ne saisir aucune donnée permettant d'identifier un patient."
 
@@ -1932,7 +1932,7 @@ msgstr "L'accès est réservé aux professionnels. Chaque demande est examinée 
 msgid "L’activité n’a pas pu être chargée."
 msgstr "L’activité n’a pas pu être chargée."
 
-#: src/features/auth/components/SignUpForm.tsx:180
+#: src/features/auth/components/SignUpForm.tsx:181
 msgid "L'administrateur s'appuie sur ces informations pour valider votre accès."
 msgstr "L'administrateur s'appuie sur ces informations pour valider votre accès."
 
@@ -2107,7 +2107,7 @@ msgid "Les liens de confirmation et de réinitialisation, jusqu'à leur expirati
 msgstr "Les liens de confirmation et de réinitialisation, jusqu'à leur expiration, puis ils sont effacés chaque nuit."
 
 #: src/features/auth/components/ResetPasswordForm.tsx:36
-#: src/features/auth/components/SignUpForm.tsx:79
+#: src/features/auth/components/SignUpForm.tsx:80
 msgid "Les mots de passe ne correspondent pas."
 msgstr "Les mots de passe ne correspondent pas."
 
@@ -2245,7 +2245,7 @@ msgid "Modifications non enregistrées"
 msgstr "Modifications non enregistrées"
 
 #: src/features/assistant/components/Thread.tsx:177
-#: src/features/auth/components/SignUpForm.tsx:255
+#: src/features/auth/components/SignUpForm.tsx:256
 msgid "Modifier"
 msgstr "Modifier"
 
@@ -2272,7 +2272,7 @@ msgstr "Moins"
 #: src/features/auth/components/AdminSignIn.tsx:106
 #: src/features/auth/components/ResetPasswordForm.tsx:86
 #: src/features/auth/components/SignInForm.tsx:109
-#: src/features/auth/components/SignUpForm.tsx:276
+#: src/features/auth/components/SignUpForm.tsx:277
 msgid "Mot de passe"
 msgstr "Mot de passe"
 
@@ -2375,7 +2375,7 @@ msgid "Nom"
 msgstr "Nom"
 
 #: src/features/admin/components/AdminUserDetails.tsx:103
-#: src/features/auth/components/SignUpForm.tsx:188
+#: src/features/auth/components/SignUpForm.tsx:189
 msgid "Nom complet"
 msgstr "Nom complet"
 
@@ -2673,7 +2673,7 @@ msgstr "Précédent"
 msgid "Première connexion : scannez le QR code, puis saisissez le code affiché par l'application. La connexion se fait dès le 6e chiffre."
 msgstr "Première connexion : scannez le QR code, puis saisissez le code affiché par l'application. La connexion se fait dès le 6e chiffre."
 
-#: src/features/auth/components/SignUpForm.tsx:194
+#: src/features/auth/components/SignUpForm.tsx:195
 msgid "Prénom Nom"
 msgstr "Prénom Nom"
 
@@ -2807,7 +2807,7 @@ msgstr "Questions posées"
 msgid "Questions posées par jour de la semaine et par heure (heure de Dakar, UTC)"
 msgstr "Questions posées par jour de la semaine et par heure (heure de Dakar, UTC)"
 
-#: src/features/auth/components/SignUpForm.tsx:176
+#: src/features/auth/components/SignUpForm.tsx:177
 msgid "Qui êtes-vous ?"
 msgstr "Qui êtes-vous ?"
 
@@ -3032,12 +3032,12 @@ msgstr "Ressources"
 msgid "Résultats"
 msgstr "Résultats"
 
-#: src/features/auth/components/SignUpForm.tsx:334
+#: src/features/auth/components/SignUpForm.tsx:335
 msgid "Retour"
 msgstr "Retour"
 
 #: src/features/auth/components/PendingStatus.tsx:59
-#: src/features/auth/components/SignUpForm.tsx:150
+#: src/features/auth/components/SignUpForm.tsx:151
 #: src/shared/components/NotFound.tsx:18
 msgid "Retour à l'accueil"
 msgstr "Retour à l'accueil"
@@ -3100,7 +3100,7 @@ msgstr "Saisissez un code de secours complet (XXXXX-XXXXX)."
 #: src/features/auth/components/ForgotPasswordForm.tsx:20
 #: src/features/auth/components/ResendVerification.tsx:21
 #: src/features/auth/components/SignInForm.tsx:47
-#: src/features/auth/components/SignUpForm.tsx:77
+#: src/features/auth/components/SignUpForm.tsx:78
 msgid "Saisissez une adresse e-mail valide."
 msgstr "Saisissez une adresse e-mail valide."
 
@@ -3384,7 +3384,7 @@ msgstr "Tout marquer comme lu"
 msgid "Toute adresse e-mail est acceptée : chaque compte est validé à la main. Vérifiez la fonction et l’établissement avant d’ouvrir l’accès."
 msgstr "Toute adresse e-mail est acceptée : chaque compte est validé à la main. Vérifiez la fonction et l’établissement avant d’ouvrir l’accès."
 
-#: src/features/auth/components/SignUpForm.tsx:261
+#: src/features/auth/components/SignUpForm.tsx:262
 msgid "Toute adresse est acceptée. La réponse de l'administrateur y sera envoyée."
 msgstr "Toute adresse est acceptée. La réponse de l'administrateur y sera envoyée."
 
@@ -3612,7 +3612,7 @@ msgid "Vérifiez votre messagerie"
 msgstr "Vérifiez votre messagerie"
 
 #. placeholder {0}: values.email
-#: src/features/auth/components/SignUpForm.tsx:144
+#: src/features/auth/components/SignUpForm.tsx:145
 msgid "Veuillez patienter : un administrateur doit valider votre compte. Vous recevrez un e-mail à <0>{0}</0> dès sa décision."
 msgstr "Veuillez patienter : un administrateur doit valider votre compte. Vous recevrez un e-mail à <0>{0}</0> dès sa décision."
 
@@ -3668,7 +3668,7 @@ msgstr "Vos droits"
 msgid "Vos engagements"
 msgstr "Vos engagements"
 
-#: src/features/auth/components/SignUpForm.tsx:176
+#: src/features/auth/components/SignUpForm.tsx:177
 #: src/features/auth/components/SignUpStepper.tsx:6
 msgid "Votre compte"
 msgstr "Votre compte"
@@ -3694,7 +3694,7 @@ msgid "Votre demande d'accès n'a pas été acceptée."
 msgstr "Votre demande d'accès n'a pas été acceptée."
 
 #: src/features/auth/components/PendingStatus.tsx:25
-#: src/features/auth/components/SignUpForm.tsx:141
+#: src/features/auth/components/SignUpForm.tsx:142
 msgid "Votre demande de création de compte a bien été reçue"
 msgstr "Votre demande de création de compte a bien été reçue"
 
@@ -3719,7 +3719,7 @@ msgstr "Votre session a expiré. Reconnectez-vous."
 msgid "Vous"
 msgstr "Vous"
 
-#: src/features/auth/components/SignUpForm.tsx:80
+#: src/features/auth/components/SignUpForm.tsx:81
 msgid "Vous devez accepter ces conditions pour continuer."
 msgstr "Vous devez accepter ces conditions pour continuer."
 
