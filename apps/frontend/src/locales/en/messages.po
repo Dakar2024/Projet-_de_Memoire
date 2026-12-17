@@ -35,7 +35,7 @@ msgid "{0} à signification incertaine"
 msgstr "{0} of uncertain significance"
 
 #. placeholder {0}: item.name || item.email
-#: src/features/admin/components/NotificationBell.tsx:141
+#: src/features/admin/components/NotificationBell.tsx:142
 msgid "{0} attend une validation."
 msgstr ""
 
@@ -192,7 +192,7 @@ msgstr ""
 msgid "{PASSWORD_MIN_LENGTH} caractères minimum."
 msgstr ""
 
-#: src/features/landing/components/AnswerPreview.tsx:200
+#: src/features/landing/components/AnswerPreview.tsx:177
 msgid "{stars} étoiles"
 msgstr "{stars} stars"
 
@@ -265,7 +265,7 @@ msgid "<0>Votre photo de profil</0>, si vous en ajoutez une : réduite à 256 pi
 msgstr ""
 
 #: src/features/analytics/components/ExplorerCharts.tsx:33
-#: src/features/landing/components/AnswerPreview.tsx:200
+#: src/features/landing/components/AnswerPreview.tsx:177
 msgid "1 étoile"
 msgstr "1 star"
 
@@ -280,10 +280,6 @@ msgstr ""
 #: src/app/$lang/privacy.tsx:16
 #: src/app/$lang/terms.tsx:17
 msgid "12 décembre 2026"
-msgstr ""
-
-#: src/features/landing/components/ReliabilityMetrics.tsx:33
-msgid "17 s"
 msgstr ""
 
 #: src/features/analytics/components/ExplorerCharts.tsx:34
@@ -338,10 +334,6 @@ msgstr ""
 #: src/features/landing/components/Features.tsx:36
 msgid "Abstention plutôt qu'invention"
 msgstr "Abstain rather than invent"
-
-#: src/features/landing/components/ReliabilityMetrics.tsx:28
-msgid "Abstentions à tort"
-msgstr ""
 
 #: src/features/auth/components/AdminSignIn.tsx:331
 msgid "Accéder à l'administration"
@@ -445,6 +437,10 @@ msgstr ""
 msgid "Activité dans les 5 dernières minutes"
 msgstr ""
 
+#: src/features/landing/components/StatsBand.tsx:12
+msgid "actualisation des sources"
+msgstr "source refresh"
+
 #: src/features/admin/components/AdminShell.tsx:113
 #: src/features/admin/components/AdminShell.tsx:164
 msgid "Administrateur"
@@ -491,11 +487,11 @@ msgstr ""
 msgid "Aide à la consultation de bases publiques. Ne remplace pas l'interprétation clinique d'un biologiste."
 msgstr ""
 
-#: src/features/landing/components/Trust.tsx:125
-msgid "Aide à la consultation de ClinVar, MedGen, HPO, NCBI Gene et RefSeq."
-msgstr ""
+#: src/features/landing/components/Trust.tsx:99
+msgid "Aide à la consultation de ClinVar, MedGen, HPO et NCBI Gene."
+msgstr "A consultation aid for ClinVar, MedGen, HPO and NCBI Gene."
 
-#: src/features/landing/components/Trust.tsx:26
+#: src/features/landing/components/Trust.tsx:25
 msgid "Aide, pas diagnostic"
 msgstr "An aid, not a diagnosis"
 
@@ -523,8 +519,8 @@ msgstr "ClinVar analytics"
 msgid "Annuler"
 msgstr ""
 
-#: src/features/landing/components/AnswerPreview.tsx:112
-#: src/features/landing/components/Trust.tsx:133
+#: src/features/landing/components/AnswerPreview.tsx:104
+#: src/features/landing/components/Trust.tsx:107
 msgid "Aperçu"
 msgstr "Preview"
 
@@ -627,11 +623,11 @@ msgstr ""
 msgid "Aucune demande en attente."
 msgstr ""
 
-#: src/features/landing/components/Trust.tsx:12
+#: src/features/landing/components/Trust.tsx:11
 msgid "Aucune donnée patient"
 msgstr "No patient data"
 
-#: src/features/landing/components/Hero.tsx:40
+#: src/features/landing/components/Hero.tsx:45
 msgid "Aucune donnée patient requise"
 msgstr "No patient data required"
 
@@ -655,11 +651,11 @@ msgstr ""
 msgid "Aucune maladie liée pour cette sélection."
 msgstr "No linked disease for this selection."
 
-#: src/features/admin/components/NotificationBell.tsx:104
+#: src/features/admin/components/NotificationBell.tsx:105
 msgid "Aucune notification non lue."
 msgstr ""
 
-#: src/features/admin/components/NotificationBell.tsx:104
+#: src/features/admin/components/NotificationBell.tsx:105
 msgid "Aucune notification."
 msgstr ""
 
@@ -838,10 +834,6 @@ msgstr ""
 msgid "Chaque affirmation reliée à sa fiche"
 msgstr ""
 
-#: src/features/landing/components/ReliabilityMetrics.tsx:46
-msgid "Chaque chiffre vient d'un protocole écrit avant la mesure : données contrôlées contre ClinVar, réponses relues par un humain."
-msgstr ""
-
 #: src/features/landing/components/Features.tsx:29
 msgid "Chaque réponse liste ses fiches ClinVar, NCBI Gene ou MedGen, avec un lien vers l'original. Pour un variant : Variation ID, statut de revue en étoiles, archive consultée."
 msgstr "Every answer lists its ClinVar, NCBI Gene or MedGen records, with a link to the original. For a variant: Variation ID, review status in stars, archive consulted."
@@ -890,7 +882,7 @@ msgstr ""
 msgid "Choisissez une photo JPEG, PNG ou WebP."
 msgstr ""
 
-#: src/features/landing/components/AnswerPreview.tsx:114
+#: src/features/landing/components/AnswerPreview.tsx:106
 msgid "Choisissez une question ci-dessous : la réponse cite chaque fiche d'origine."
 msgstr "Pick a question below: the answer cites every source record."
 
@@ -1063,11 +1055,11 @@ msgid "Comptes ouverts, sans activité ces 5 dernières minutes"
 msgstr ""
 
 #: src/app/$lang/terms.tsx:17
-#: src/features/landing/components/Trust.tsx:153
+#: src/features/landing/components/Trust.tsx:127
 msgid "Conditions d'utilisation"
 msgstr "Terms of use"
 
-#: src/features/landing/components/Trust.tsx:152
+#: src/features/landing/components/Trust.tsx:126
 msgid "Confidentialité"
 msgstr "Privacy"
 
@@ -1234,10 +1226,10 @@ msgid "Demande refusée : le demandeur a été prévenu par e-mail."
 msgstr ""
 
 #: src/features/auth/components/SignUpForm.tsx:163
-#: src/features/landing/components/Hero.tsx:32
+#: src/features/landing/components/Hero.tsx:37
 #: src/features/landing/components/SiteHeader.tsx:64
-#: src/features/landing/components/SiteHeader.tsx:110
-#: src/features/landing/components/Trust.tsx:73
+#: src/features/landing/components/SiteHeader.tsx:104
+#: src/features/landing/components/Trust.tsx:63
 msgid "Demander un accès"
 msgstr "Request access"
 
@@ -1266,10 +1258,6 @@ msgstr ""
 #: src/features/admin/components/AdminUsers.tsx:77
 #: src/features/admin/components/AdminUsers.tsx:139
 msgid "Dernière activité"
-msgstr ""
-
-#: src/features/landing/components/StatsBand.tsx:60
-msgid "dernière archive"
 msgstr ""
 
 #: src/features/admin/components/AdminUserDetails.tsx:66
@@ -1305,10 +1293,6 @@ msgstr ""
 msgid "Des panels de gènes cliniques, extensibles."
 msgstr "Clinical gene panels, built to grow."
 
-#: src/features/landing/components/ReliabilityMetrics.tsx:44
-msgid "Des résultats vérifiés, pas des promesses."
-msgstr ""
-
 #: src/features/admin/components/AdminSettings.tsx:102
 msgid "Désactivé, plus personne ne peut demander de compte"
 msgstr ""
@@ -1335,11 +1319,11 @@ msgstr ""
 
 #: src/features/admin/components/AdminSettings.tsx:120
 #: src/features/landing/components/SiteHeader.tsx:24
-#: src/features/landing/components/Trust.tsx:134
+#: src/features/landing/components/Trust.tsx:108
 msgid "Données"
 msgstr "Data"
 
-#: src/features/landing/components/AnswerPreview.tsx:156
+#: src/features/landing/components/AnswerPreview.tsx:133
 msgid "Données de l'archive {archive} ; aide à la consultation, ne remplace pas l'interprétation clinique d'un biologiste."
 msgstr "Data from the {archive} archive; a consultation aid that does not replace a laboratory geneticist's clinical interpretation."
 
@@ -1404,22 +1388,6 @@ msgstr ""
 
 #: src/shared/api/errors.ts:20
 msgid "E-mail ou mot de passe incorrect."
-msgstr ""
-
-#: src/features/landing/components/ReliabilityMetrics.tsx:24
-msgid "E3a · 14 réponses annotées"
-msgstr ""
-
-#: src/features/landing/components/ReliabilityMetrics.tsx:30
-msgid "E3a · 2 sur 70"
-msgstr ""
-
-#: src/features/landing/components/ReliabilityMetrics.tsx:36
-msgid "E3a · médiane 16,8 s"
-msgstr ""
-
-#: src/features/landing/components/ReliabilityMetrics.tsx:18
-msgid "E3b · Wilson 95 % ≥ 99 %"
 msgstr ""
 
 #: src/features/assistant/components/ConversationReport.tsx:76
@@ -1573,7 +1541,7 @@ msgstr ""
 msgid "Excellent"
 msgstr ""
 
-#: src/features/landing/components/AnswerPreview.tsx:166
+#: src/features/landing/components/AnswerPreview.tsx:143
 msgid "Exemples de questions"
 msgstr "Example questions"
 
@@ -1611,18 +1579,14 @@ msgstr "Close menu"
 msgid "Fermer les demandes de compte ? Plus personne ne pourra en déposer tant qu’elles restent fermées."
 msgstr ""
 
-#: src/features/admin/components/NotificationBell.tsx:86
+#: src/features/admin/components/NotificationBell.tsx:87
 msgid "Fermer les notifications"
 msgstr ""
 
 #: src/features/landing/components/SiteHeader.tsx:26
-#: src/features/landing/components/Trust.tsx:144
+#: src/features/landing/components/Trust.tsx:118
 msgid "Fiabilité"
 msgstr "Reliability"
-
-#: src/features/landing/components/ReliabilityMetrics.tsx:43
-msgid "Fiabilité mesurée"
-msgstr ""
 
 #: src/features/admin/components/AuditPage.tsx:117
 msgid "Fiche du compte"
@@ -1655,10 +1619,6 @@ msgstr ""
 msgid "Fiches NCBI"
 msgstr ""
 
-#: src/features/landing/components/ReliabilityMetrics.tsx:22
-msgid "Fidélité aux sources"
-msgstr ""
-
 #: src/features/admin/components/AccessRequests.tsx:36
 msgid "Filtre"
 msgstr ""
@@ -1667,7 +1627,7 @@ msgstr ""
 msgid "Filtre de présence"
 msgstr ""
 
-#: src/features/admin/components/NotificationBell.tsx:93
+#: src/features/admin/components/NotificationBell.tsx:94
 msgid "Filtre des notifications"
 msgstr ""
 
@@ -1688,7 +1648,7 @@ msgstr ""
 
 #: src/features/landing/components/Features.tsx:60
 #: src/features/landing/components/SiteHeader.tsx:23
-#: src/features/landing/components/Trust.tsx:132
+#: src/features/landing/components/Trust.tsx:106
 msgid "Fonctionnalités"
 msgstr "Features"
 
@@ -1704,10 +1664,6 @@ msgstr ""
 msgid "Fréquence en population"
 msgstr ""
 
-#: src/features/landing/components/AnswerPreview.tsx:104
-msgid "gène"
-msgstr ""
-
 #: src/features/analytics/components/ReclassificationChart.tsx:87
 msgid "Gène"
 msgstr ""
@@ -1721,13 +1677,9 @@ msgstr "Gene {0}"
 msgid "Gène hors panel"
 msgstr ""
 
-#: src/features/landing/components/ReliabilityMetrics.tsx:35
-msgid "Génération d'une réponse sourcée, vérifications comprises."
-msgstr ""
-
-#: src/features/landing/components/StatsBand.tsx:39
-msgid "gènes cliniques"
-msgstr ""
+#: src/features/landing/components/StatsBand.tsx:9
+msgid "gènes d'intérêt clinique"
+msgstr "genes of clinical interest"
 
 #: src/features/assistant/components/ProfileSettings.tsx:67
 msgid "Génétique ADN"
@@ -1761,7 +1713,7 @@ msgstr ""
 msgid "Genomica restitue ClinVar et peut se tromper : vérifiez chaque fiche citée avant toute décision."
 msgstr ""
 
-#: src/features/landing/components/Trust.tsx:28
+#: src/features/landing/components/Trust.tsx:27
 msgid "Genomica restitue les classifications déposées ; l'interprétation clinique reste l'acte du biologiste."
 msgstr "Genomica reports the submitted classifications; clinical interpretation remains the laboratory geneticist's call."
 
@@ -1770,8 +1722,8 @@ msgid "Genomica s'étendra à d'autres maladies et à d'autres bases publiques. 
 msgstr "Genomica will extend to other diseases and other public databases. Working on a specific condition? Mention it in your access request."
 
 #: src/app/$lang/_auth.tsx:37
-#: src/features/landing/components/SiteHeader.tsx:34
-#: src/features/landing/components/Trust.tsx:121
+#: src/features/landing/components/SiteHeader.tsx:36
+#: src/features/landing/components/Trust.tsx:95
 msgid "Genomica, accueil"
 msgstr "Genomica, home"
 
@@ -1789,10 +1741,6 @@ msgstr ""
 
 #: src/features/auth/professions.ts:11
 msgid "Hématologue"
-msgstr ""
-
-#: src/features/landing/components/AnswerPreview.tsx:102
-msgid "HGVS codant"
 msgstr ""
 
 #: src/features/assistant/components/AppSidebar.tsx:192
@@ -1828,10 +1776,6 @@ msgstr ""
 
 #: src/app/$lang/_app/_workspace/analytics/genes/$symbol.tsx:170
 msgid "HPO"
-msgstr ""
-
-#: src/features/landing/components/AnswerPreview.tsx:101
-msgid "identifiant rs"
 msgstr ""
 
 #: src/features/auth/components/AuthArt.tsx:44
@@ -1924,7 +1868,7 @@ msgstr ""
 msgid "Information"
 msgstr ""
 
-#: src/features/landing/components/Trust.tsx:148
+#: src/features/landing/components/Trust.tsx:122
 msgid "Informations légales"
 msgstr "Legal information"
 
@@ -1946,7 +1890,7 @@ msgstr ""
 msgid "Interne (médecine, pharmacie)"
 msgstr ""
 
-#: src/features/landing/components/Trust.tsx:67
+#: src/features/landing/components/Trust.tsx:57
 msgid "Interrogez ClinVar en langage naturel, avec les sources."
 msgstr "Query ClinVar in natural language, with sources."
 
@@ -1980,7 +1924,7 @@ msgstr ""
 msgid "L'accès est réservé aux professionnels et étudiants du domaine. Chaque demande est examinée par un administrateur, qui peut la refuser, suspendre un compte en cas d'usage contraire à ces conditions, ou fixer un nombre maximal de questions par jour. Vos identifiants sont personnels : ne les partagez pas."
 msgstr ""
 
-#: src/features/landing/components/Trust.tsx:70
+#: src/features/landing/components/Trust.tsx:60
 msgid "L'accès est réservé aux professionnels. Chaque demande est examinée par un administrateur."
 msgstr "Access is reserved for professionals. Every request is reviewed by an administrator."
 
@@ -2024,7 +1968,7 @@ msgstr "The identifier rs334 matches two distinct alleles in ClinVar. The varian
 msgid "L'image doit faire 2 Mo maximum."
 msgstr ""
 
-#: src/features/landing/components/Trust.tsx:14
+#: src/features/landing/components/Trust.tsx:13
 msgid "L'outil interroge des bases publiques. Ne saisissez jamais d'information permettant d'identifier une personne."
 msgstr "The tool queries public databases. Never enter information that could identify a person."
 
@@ -2116,7 +2060,7 @@ msgstr "The variant <0>BRCA1 c.68_69del (p.Glu23fs)</0>, also known as rs8035791
 msgid "Le variant rs334 de HBB est-il pathogène ?"
 msgstr "Is the HBB variant rs334 pathogenic?"
 
-#: src/features/landing/components/Trust.tsx:150
+#: src/features/landing/components/Trust.tsx:124
 msgid "Légal"
 msgstr "Legal"
 
@@ -2154,7 +2098,7 @@ msgstr ""
 msgid "Les inscriptions sont fermées pour le moment."
 msgstr ""
 
-#: src/features/landing/components/Trust.tsx:22
+#: src/features/landing/components/Trust.tsx:21
 msgid "Les journaux techniques ne contiennent ni la question, ni la réponse, ni aucune clé."
 msgstr "Technical logs contain neither the question, nor the answer, nor any key."
 
@@ -2171,7 +2115,7 @@ msgstr ""
 msgid "Les transferts vers les États-Unis s'appuient sur les garanties prévues par le RGPD (clauses contractuelles types ou cadre de protection des données UE–États-Unis, selon le prestataire)."
 msgstr ""
 
-#: src/features/landing/components/Hero.tsx:19
+#: src/features/landing/components/Hero.tsx:24
 msgid "Les variants de l'ADN, expliqués <0>avec leurs sources.</0>"
 msgstr "DNA variants, explained <0>with their sources.</0>"
 
@@ -2204,9 +2148,9 @@ msgstr ""
 msgid "Maintenant"
 msgstr ""
 
-#: src/features/landing/components/StatsBand.tsx:40
-msgid "maladies"
-msgstr ""
+#: src/features/landing/components/StatsBand.tsx:10
+msgid "maladies (MedGen, OMIM, Orphanet)"
+msgstr "diseases (MedGen, OMIM, Orphanet)"
 
 #: src/features/landing/components/AnswerPreview.tsx:74
 msgid "Maladies associées à PALB2 ?"
@@ -2242,6 +2186,10 @@ msgstr ""
 msgid "Médicament"
 msgstr ""
 
+#: src/features/landing/components/StatsBand.tsx:12
+msgid "Mensuelle"
+msgstr "Monthly"
+
 #: src/features/assistant/components/AppSidebar.tsx:287
 msgid "Menu réduit"
 msgstr ""
@@ -2258,13 +2206,9 @@ msgstr ""
 msgid "Mesurer la qualité des réponses, de façon agrégée."
 msgstr ""
 
-#: src/features/landing/components/ReliabilityMetrics.tsx:63
-msgid "Mesures de décembre 2026. La fidélité repose sur 14 réponses relues : intervalle de confiance large (0,83 à 1,00), détaillé dans la méthodologie."
-msgstr ""
-
 #: src/features/landing/components/Method.tsx:40
 #: src/features/landing/components/SiteHeader.tsx:25
-#: src/features/landing/components/Trust.tsx:142
+#: src/features/landing/components/Trust.tsx:116
 msgid "Méthode"
 msgstr "Method"
 
@@ -2276,7 +2220,7 @@ msgstr "Microsatellite"
 msgid "Microscope"
 msgstr ""
 
-#: src/features/landing/components/Hero.tsx:40
+#: src/features/landing/components/Hero.tsx:45
 msgid "Mise à jour mensuelle"
 msgstr "Monthly update"
 
@@ -2390,7 +2334,7 @@ msgstr ""
 msgid "Ne pas présenter une réponse de Genomica comme un résultat d'analyse ou un compte rendu médical."
 msgstr ""
 
-#: src/features/landing/components/Trust.tsx:162
+#: src/features/landing/components/Trust.tsx:147
 msgid "Ne remplace pas l'interprétation clinique d'un biologiste."
 msgstr "Does not replace a laboratory geneticist's clinical interpretation."
 
@@ -2447,11 +2391,11 @@ msgstr ""
 msgid "Nombre de personnes connectées, heure par heure sur 24 heures"
 msgstr ""
 
-#: src/features/admin/components/NotificationBell.tsx:137
+#: src/features/admin/components/NotificationBell.tsx:138
 msgid "non lue"
 msgstr ""
 
-#: src/features/admin/components/NotificationBell.tsx:94
+#: src/features/admin/components/NotificationBell.tsx:95
 msgid "Non lues ({unread})"
 msgstr ""
 
@@ -2472,17 +2416,13 @@ msgstr "Normalisation"
 msgid "Notation HGVS, identifiant rs, nom de protéine ou question libre : l'assistant reconnaît la forme, retrouve les fiches pertinentes et répond dans la langue de la question, avec un numéro de source sur chaque affirmation."
 msgstr "HGVS notation, rs identifier, protein name or free question: the assistant recognises the form, finds the relevant records and answers in the language of the question, with a source number on every statement."
 
-#: src/features/landing/components/AnswerPreview.tsx:119
-msgid "Notations comprises :"
-msgstr ""
-
-#: src/features/admin/components/NotificationBell.tsx:65
-#: src/features/admin/components/NotificationBell.tsx:71
-#: src/features/admin/components/NotificationBell.tsx:73
+#: src/features/admin/components/NotificationBell.tsx:66
+#: src/features/admin/components/NotificationBell.tsx:72
+#: src/features/admin/components/NotificationBell.tsx:74
 msgid "Notifications"
 msgstr ""
 
-#: src/features/admin/components/NotificationBell.tsx:65
+#: src/features/admin/components/NotificationBell.tsx:66
 msgid "Notifications, {unread} non lues"
 msgstr ""
 
@@ -2497,7 +2437,7 @@ msgstr ""
 msgid "Nouvelle conversation"
 msgstr ""
 
-#: src/features/admin/components/NotificationBell.tsx:136
+#: src/features/admin/components/NotificationBell.tsx:137
 msgid "Nouvelle demande d’accès"
 msgstr ""
 
@@ -2603,10 +2543,6 @@ msgstr ""
 msgid "Paramètres modifiés"
 msgstr ""
 
-#: src/features/landing/components/ReliabilityMetrics.tsx:23
-msgid "Part des affirmations appuyées par les fiches citées, relue par un humain."
-msgstr ""
-
 #: src/features/analytics/components/ExplorerCharts.tsx:40
 msgid "Pas de critère d'assertion fourni"
 msgstr "No assertion criteria provided"
@@ -2636,7 +2572,7 @@ msgstr "Switch to French"
 msgid "Pathogène"
 msgstr "Pathogenic"
 
-#: src/features/landing/components/Hero.tsx:72
+#: src/features/landing/components/Hero.tsx:77
 msgid "Pathogène · ClinVar VCV 15333"
 msgstr "Pathogenic · ClinVar VCV 15333"
 
@@ -2666,7 +2602,7 @@ msgstr ""
 msgid "Phénotype"
 msgstr ""
 
-#: src/features/landing/components/StatsBand.tsx:41
+#: src/features/landing/components/StatsBand.tsx:11
 msgid "phénotypes HPO"
 msgstr "HPO phenotypes"
 
@@ -2720,9 +2656,9 @@ msgstr ""
 msgid "Poser votre question à Genomica"
 msgstr ""
 
-#: src/features/landing/components/Hero.tsx:24
-msgid "Posez votre question en langage naturel. Genomica cherche dans ClinVar, MedGen, HPO et NCBI Gene, vérifie les notations avec RefSeq, et relie chaque affirmation à sa fiche d'origine. Quand la donnée n'existe pas, l'assistant le dit plutôt que d'inventer."
-msgstr ""
+#: src/features/landing/components/Hero.tsx:29
+msgid "Posez votre question en langage naturel. Genomica cherche dans ClinVar, MedGen, HPO et NCBI Gene, et relie chaque affirmation à sa fiche d'origine. Quand la donnée n'existe pas, l'assistant le dit plutôt que d'inventer."
+msgstr "Ask your question in natural language. Genomica searches ClinVar, MedGen, HPO and NCBI Gene, and links every statement to its source record. When the data does not exist, the assistant says so rather than inventing it."
 
 #: src/app/$lang/privacy.tsx:93
 msgid "Pourquoi"
@@ -2762,8 +2698,8 @@ msgstr "Likely benign"
 msgid "Probablement pathogène"
 msgstr ""
 
-#: src/features/landing/components/Trust.tsx:128
-#: src/features/landing/components/Trust.tsx:130
+#: src/features/landing/components/Trust.tsx:102
+#: src/features/landing/components/Trust.tsx:104
 msgid "Produit"
 msgstr "Product"
 
@@ -2797,10 +2733,6 @@ msgstr ""
 msgid "Protéger le service : limiter les abus, respecter les quotas, tracer les actions des administrateurs."
 msgstr ""
 
-#: src/features/landing/components/AnswerPreview.tsx:103
-msgid "protéine"
-msgstr ""
-
 #: src/features/auth/components/AdminSignIn.tsx:276
 msgid "QR code à scanner avec l'application d'authentification"
 msgstr ""
@@ -2817,10 +2749,6 @@ msgstr ""
 msgid "Quel variant examinons-nous aujourd'hui ?"
 msgstr ""
 
-#: src/features/landing/components/AnswerPreview.tsx:105
-msgid "Quels variants…"
-msgstr ""
-
 #. placeholder {0}: index + 1
 #: src/features/assistant/components/ConversationReport.tsx:89
 msgid "Question {0}"
@@ -2832,10 +2760,6 @@ msgstr ""
 
 #: src/features/assistant/components/AnswerBlock.tsx:21
 msgid "Question hors du périmètre de l'outil."
-msgstr ""
-
-#: src/features/landing/components/AnswerPreview.tsx:105
-msgid "question libre"
 msgstr ""
 
 #: src/features/admin/components/ActivityPage.tsx:96
@@ -2855,11 +2779,7 @@ msgstr ""
 msgid "Questions à l’assistant"
 msgstr ""
 
-#: src/features/landing/components/ReliabilityMetrics.tsx:29
-msgid "Questions documentées auxquelles l'assistant a refusé de répondre."
-msgstr ""
-
-#: src/features/landing/components/Trust.tsx:21
+#: src/features/landing/components/Trust.tsx:20
 msgid "Questions non journalisées"
 msgstr "Questions are not logged"
 
@@ -3103,8 +3023,8 @@ msgstr "Sourced answer"
 msgid "Réponses réussies"
 msgstr ""
 
-#: src/features/landing/components/Trust.tsx:138
-#: src/features/landing/components/Trust.tsx:140
+#: src/features/landing/components/Trust.tsx:112
+#: src/features/landing/components/Trust.tsx:114
 msgid "Ressources"
 msgstr "Resources"
 
@@ -3206,7 +3126,7 @@ msgstr ""
 #: src/features/auth/components/SignInForm.tsx:121
 #: src/features/auth/components/VerifyEmailStatus.tsx:63
 #: src/features/landing/components/SiteHeader.tsx:58
-#: src/features/landing/components/SiteHeader.tsx:102
+#: src/features/landing/components/SiteHeader.tsx:97
 msgid "Se connecter"
 msgstr "Sign in"
 
@@ -3237,7 +3157,7 @@ msgstr "selection: {selectionName}"
 msgid "Séquençage"
 msgstr ""
 
-#: src/features/landing/components/Hero.tsx:62
+#: src/features/landing/components/Hero.tsx:67
 msgid "Séquence codante de <0>HBB</0>, positions c.1 à c.24."
 msgstr "Coding sequence of <0>HBB</0>, positions c.1 to c.24."
 
@@ -3294,11 +3214,11 @@ msgstr ""
 
 #: src/features/assistant/components/AnswerBlock.tsx:92
 #: src/features/landing/components/Features.tsx:28
-#: src/features/landing/components/Hero.tsx:40
+#: src/features/landing/components/Hero.tsx:45
 msgid "Sources citées"
 msgstr "Cited sources"
 
-#: src/features/landing/components/Trust.tsx:143
+#: src/features/landing/components/Trust.tsx:117
 msgid "Sources de données"
 msgstr "Data sources"
 
@@ -3342,7 +3262,7 @@ msgstr ""
 msgid "Supprimer définitivement ce compte ? Cette action est irréversible."
 msgstr ""
 
-#: src/features/landing/components/Hero.tsx:56
+#: src/features/landing/components/Hero.tsx:61
 msgid "Survolez l'hélice"
 msgstr "Hover over the helix"
 
@@ -3375,7 +3295,7 @@ msgstr ""
 #: src/features/admin/components/AuditPage.tsx:38
 #: src/features/admin/components/AuditPage.tsx:56
 #: src/features/admin/components/AuditPage.tsx:83
-#: src/features/admin/components/NotificationBell.tsx:142
+#: src/features/admin/components/NotificationBell.tsx:143
 #: src/features/analytics/components/AdminAnalyticsShell.tsx:93
 #: src/features/assistant/components/AppSidebar.tsx:467
 msgid "Système"
@@ -3405,10 +3325,6 @@ msgstr ""
 msgid "Télécharger le CSV des sources"
 msgstr ""
 
-#: src/features/landing/components/ReliabilityMetrics.tsx:34
-msgid "Temps de réponse médian"
-msgstr ""
-
 #: src/features/admin/components/AdminShell.tsx:171
 #: src/features/analytics/components/AdminAnalyticsShell.tsx:87
 #: src/features/assistant/components/AppSidebar.tsx:461
@@ -3423,11 +3339,7 @@ msgstr ""
 msgid "Thermomètre"
 msgstr ""
 
-#: src/features/landing/components/ReliabilityMetrics.tsx:17
-msgid "Tirage aléatoire de variants, comparés un à un à l'API officielle de ClinVar."
-msgstr ""
-
-#: src/features/landing/components/Hero.tsx:59
+#: src/features/landing/components/Hero.tsx:64
 msgid "Touchez l'hélice"
 msgstr "Touch the helix"
 
@@ -3464,7 +3376,7 @@ msgstr ""
 msgid "Tout"
 msgstr ""
 
-#: src/features/admin/components/NotificationBell.tsx:81
+#: src/features/admin/components/NotificationBell.tsx:82
 msgid "Tout marquer comme lu"
 msgstr ""
 
@@ -3476,7 +3388,7 @@ msgstr ""
 msgid "Toute adresse est acceptée. La réponse de l'administrateur y sera envoyée."
 msgstr ""
 
-#: src/features/admin/components/NotificationBell.tsx:94
+#: src/features/admin/components/NotificationBell.tsx:95
 msgid "Toutes"
 msgstr ""
 
@@ -3542,7 +3454,7 @@ msgstr "An inconsistency between steps stops the update: the database consulted 
 msgid "Une question posée"
 msgstr ""
 
-#: src/features/landing/components/AnswerPreview.tsx:113
+#: src/features/landing/components/AnswerPreview.tsx:105
 msgid "Une question, une réponse, ses preuves."
 msgstr "One question, one answer, its evidence."
 
@@ -3682,13 +3594,9 @@ msgstr "variants"
 msgid "Variants"
 msgstr "Variants"
 
-#: src/features/landing/components/StatsBand.tsx:38
-msgid "variants ClinVar"
-msgstr ""
-
-#: src/features/landing/components/ReliabilityMetrics.tsx:16
-msgid "Variants conformes à ClinVar"
-msgstr ""
+#: src/features/landing/components/StatsBand.tsx:8
+msgid "variants ClinVar courants"
+msgstr "current ClinVar variants"
 
 #: src/features/auth/components/AdminSignIn.tsx:110
 #: src/features/auth/components/AdminSignIn.tsx:228
@@ -3732,11 +3640,11 @@ msgstr ""
 msgid "Voir le profil de {name}"
 msgstr ""
 
-#: src/features/admin/components/NotificationBell.tsx:113
+#: src/features/admin/components/NotificationBell.tsx:114
 msgid "Voir tout le journal d’audit"
 msgstr ""
 
-#: src/features/landing/components/Hero.tsx:36
+#: src/features/landing/components/Hero.tsx:41
 msgid "Voir un exemple de réponse"
 msgstr "See an example answer"
 

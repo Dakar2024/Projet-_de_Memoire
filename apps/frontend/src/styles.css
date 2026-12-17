@@ -425,41 +425,6 @@
   }
 }
 
-/* Footer glyphs: they answer a touch or a hover with a spin, the page margins stay quiet. */
-.dna-foot {
-  pointer-events: auto;
-  cursor: pointer;
-  opacity: 0.3;
-  transition:
-    opacity 0.3s,
-    color 0.3s,
-    transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1),
-    filter 0.3s;
-}
-.dna-foot:hover {
-  opacity: 1;
-  color: var(--sig-lb);
-  transform: scale(1.7) rotate(-28deg);
-  filter: drop-shadow(0 0 8px color-mix(in oklab, var(--primary) 45%, transparent));
-  animation-play-state: paused;
-}
-.dna-foot:active {
-  transform: scale(1.25) rotate(200deg);
-  transition-duration: 0.25s;
-}
-
-/* Stats pill: the archive month flips in once the figures have counted up. */
-.month-flip {
-  display: inline-block;
-  animation: month-flip 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-@keyframes month-flip {
-  from {
-    transform: translateY(-70%) rotateX(80deg);
-    opacity: 0;
-  }
-}
-
 /* Typing preview: the question types in, the answer fades in after it. */
 .typing {
   display: inline-block;

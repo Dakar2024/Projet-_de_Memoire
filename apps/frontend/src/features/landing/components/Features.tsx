@@ -53,7 +53,7 @@ export function Features() {
     <section
       id="fonctionnalites"
       aria-labelledby="features-title"
-      className="mx-auto flex max-w-[1240px] scroll-mt-28 flex-col gap-10 px-6 py-24"
+      className="mx-auto flex max-w-[1240px] scroll-mt-20 flex-col gap-10 px-6 py-24"
     >
       <SectionHeading
         id="features-title"
