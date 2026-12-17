@@ -131,18 +131,7 @@ export function SiteFooter() {
       </div>
       <div className="border-t border-border">
         <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-x-8 gap-y-2 px-6 py-5 text-xs">
-          <span>
-            ©{' '}
-            <a
-              href="https://yokkutelabs.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-medium text-foreground/80 transition-colors hover:text-foreground"
-            >
-              Yokkute Labs
-            </a>{' '}
-            · Genomica
-          </span>
+          <span>© {new Date().getFullYear()} Genomica</span>
           <span>
             <Trans>Ne remplace pas l'interprétation clinique d'un biologiste.</Trans>
           </span>
