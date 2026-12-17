@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { sessionQuery } from '@/features/auth/hooks'
 import { LocalizedLink } from '@/shared/components/LocalizedLink'
-import { accessRequestsQuery, adminAuditQuery } from '../hooks'
+import { bellAuditQuery, bellRequestsQuery } from '../hooks'
 import { auditAction } from '../audit-actions'
 import { NOTIFICATIONS_SEEN_KEY, buildNotifications, type AdminNotification } from '../notifications'
 import { formatRelative } from './AdminUi'
@@ -22,8 +22,8 @@ const LOOK = {
 export function NotificationBell() {
   const { t } = useLingui()
   const admin = useQuery(sessionQuery).data
-  const requests = useQuery(accessRequestsQuery).data ?? []
-  const audit = useQuery(adminAuditQuery(50, 0)).data?.items ?? []
+  const requests = useQuery(bellRequestsQuery).data ?? []
+  const audit = useQuery(bellAuditQuery).data?.items ?? []
   const [open, setOpen] = useState(false)
   const [tab, setTab] = useState<Tab>('all')
   const [seenAt, setSeenAt] = useState<string | null>(null)
@@ -45,8 +45,7 @@ export function NotificationBell() {
     }
   }, [open])
 
-  const items = buildNotifications(requests, audit, admin?.id ?? '', seenAt)
-  const unread = items.filter((item) => item.unread).length
+  const { shown: items, unread } = buildNotifications(requests, audit, admin?.id ?? '', seenAt)
   const shown = tab === 'unread' ? items.filter((item) => item.unread) : items
 
   function markAllRead() {
@@ -66,7 +65,7 @@ export function NotificationBell() {
         aria-label={unread ? t`Notifications, ${unread} non lues` : t`Notifications`}
       >
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><path d={ICON_PATHS.bell} /></svg>
-        {unread > 0 && <span className="gx-bell-count" aria-hidden="true">{unread}</span>}
+        {unread > 0 && <span className="gx-bell-count" aria-hidden="true">{unread > 9 ? '9+' : unread}</span>}
       </button>
       {open && (
         <div role="dialog" aria-label={t`Notifications`} className="gx-notif-panel">

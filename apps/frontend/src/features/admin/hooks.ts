@@ -16,8 +16,11 @@ import {
   setAdminUserStatusFn,
   updateAdminUserFn,
 } from './server'
+import { NOTIFICATIONS_REFRESH_MS } from './notifications'
 
 export type PeriodDays = 1 | 7 | 30 | 90 | 365
+
+const BELL_AUDIT_LIMIT = 50
 
 export const accessRequestsQuery = queryOptions({
   queryKey: ['admin', 'access-requests'],
@@ -93,6 +96,15 @@ export const adminAuditQuery = (limit: number, offset: number) =>
     queryFn: () => listAdminAuditFn({ data: { limit, offset } }),
     staleTime: 30_000,
   })
+
+// The app's default skips focus refetches; the bell needs them, plus polling, to stay current.
+const BELL_REFRESH = { refetchInterval: NOTIFICATIONS_REFRESH_MS, refetchOnWindowFocus: true } as const
+
+/** Waiting requests seen by the notification bell, refreshed on their own. */
+export const bellRequestsQuery = queryOptions({ ...accessRequestsQuery, ...BELL_REFRESH })
+
+/** Latest journal entries seen by the notification bell, refreshed on their own. */
+export const bellAuditQuery = queryOptions({ ...adminAuditQuery(BELL_AUDIT_LIMIT, 0), ...BELL_REFRESH })
 
 /** History tab of a user page: the journal entries about this account only. */
 export const userAuditQuery = (userId: string) =>
