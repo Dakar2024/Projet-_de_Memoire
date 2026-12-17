@@ -96,15 +96,38 @@ export function AnswerPreview({ archive }: { archive: string }) {
     },
   ]
   const example = examples[selected]
+  // What the assistant understands, so visitors know they can paste their own notation.
+  const notations = [
+    { code: 'rs334', kind: t`identifiant rs` },
+    { code: 'HBB c.20A>T', kind: t`HGVS codant` },
+    { code: 'p.Glu7Val', kind: t`protéine` },
+    { code: 'BRCA1', kind: t`gène` },
+    { code: t`Quels variants…`, kind: t`question libre` },
+  ]
 
   return (
-    <section id="apercu" className="mx-auto flex max-w-[1240px] scroll-mt-20 flex-col items-center gap-10 px-6 pb-10 pt-28">
+    <section id="apercu" className="mx-auto flex max-w-[1240px] scroll-mt-28 flex-col items-center gap-10 px-6 pb-10 pt-18 sm:pt-28">
       <SectionHeading
         centered
         eyebrow={<Trans>Aperçu</Trans>}
         title={<Trans>Une question, une réponse, ses preuves.</Trans>}
         lead={<Trans>Choisissez une question ci-dessous : la réponse cite chaque fiche d'origine.</Trans>}
       />
+
+      <div className="flex max-w-[920px] flex-wrap items-center justify-center gap-2">
+        <span className="mr-1 text-[13px] text-muted-foreground">
+          <Trans>Notations comprises :</Trans>
+        </span>
+        {notations.map((notation) => (
+          <span
+            key={notation.code}
+            className="inline-flex flex-col items-center gap-0.5 rounded-xl border border-dashed border-border bg-card px-3 py-1.5"
+          >
+            <code className="font-mono text-[13px] font-medium">{notation.code}</code>
+            <span className="text-[11px] text-faint">{notation.kind}</span>
+          </span>
+        ))}
+      </div>
 
       <figure className="w-full max-w-[920px] overflow-hidden rounded-[18px] border border-border bg-card shadow-elevated">
         <div className="flex items-center gap-2 border-b border-border bg-muted px-4 py-3" aria-hidden="true">
@@ -147,7 +170,7 @@ export function AnswerPreview({ archive }: { archive: string }) {
               type="button"
               aria-pressed={i === selected}
               onClick={() => setSelected(i)}
-              className="inline-flex min-h-10 items-center gap-2 rounded-full border border-border bg-card px-3.5 text-sm transition-colors hover:border-primary hover:bg-primary/5 aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary"
+              className="inline-flex min-h-10 items-center gap-2 rounded-full border border-border bg-card px-3.5 text-sm transition-colors hover:border-primary hover:bg-primary/5 aria-pressed:border-[1.5px] aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:font-medium aria-pressed:text-primary aria-pressed:ring-[3px] aria-pressed:ring-primary/18"
             >
               <Search className="size-3.5 text-primary" aria-hidden="true" />
               {item.question}

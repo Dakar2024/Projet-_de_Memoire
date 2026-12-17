@@ -8,6 +8,7 @@ import { AnswerPreview } from '@/features/landing/components/AnswerPreview'
 import { Features } from '@/features/landing/components/Features'
 import { Method } from '@/features/landing/components/Method'
 import { Panels } from '@/features/landing/components/Panels'
+import { ReliabilityMetrics } from '@/features/landing/components/ReliabilityMetrics'
 import { FinalCta, SiteFooter, Trust } from '@/features/landing/components/Trust'
 import { FloatingDna } from '@/features/landing/components/DnaHelix'
 
@@ -40,6 +41,7 @@ function LandingPage() {
           <Features />
           <Method />
           <Panels data={data} />
+          <ReliabilityMetrics />
           <Trust />
           <FinalCta />
         </div>

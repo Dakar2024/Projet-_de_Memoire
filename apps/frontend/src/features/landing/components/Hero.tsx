@@ -8,36 +8,31 @@ import { DnaHelix, FloatingDna } from './DnaHelix'
 export function Hero() {
   return (
     <section className="relative overflow-hidden">
-      <div
-        className="pointer-events-none absolute -right-32 -top-44 size-[620px] rounded-full blur-[10px]"
-        style={{ background: 'radial-gradient(closest-side, color-mix(in oklab, var(--primary) 22%, transparent), transparent)' }}
-        aria-hidden="true"
-      />
       <FloatingDna size={34} style={{ top: 90, left: '3%', animationDelay: '-1s' }} />
       <FloatingDna size={26} style={{ bottom: 70, left: '40%', animationDelay: '-4s' }} />
       <FloatingDna size={40} style={{ top: 46, right: '4%', animationDelay: '-6s' }} />
       <FloatingDna size={22} style={{ bottom: 40, right: '6%', animationDelay: '-2.5s' }} />
 
-      <div className="relative z-[1] mx-auto grid max-w-[1240px] grid-cols-1 items-start gap-12 px-6 pb-22 pt-10 lg:grid-cols-2">
+      <div className="relative z-[1] mx-auto grid max-w-[1240px] grid-cols-1 items-start gap-12 px-6 pb-16 pt-10 lg:grid-cols-2 lg:pb-22">
         <div className="flex flex-col gap-7 lg:pt-12">
           <h1 className="text-[clamp(40px,5.4vw,68px)] font-semibold leading-[1.02] tracking-[-0.035em]">
             <Trans>
               Les variants de l'ADN, expliqués <span className="text-primary">avec leurs sources.</span>
             </Trans>
           </h1>
-          <p className="max-w-[560px] text-[19px] leading-relaxed text-muted-foreground">
+          <p className="max-w-[560px] text-[17px] leading-relaxed sm:text-[19px] text-muted-foreground">
             <Trans>
-              Posez votre question en langage naturel. Genomica cherche dans ClinVar, MedGen, HPO et NCBI Gene, et relie
-              chaque affirmation à sa fiche d'origine. Quand la donnée n'existe pas, l'assistant le dit plutôt que
+              Posez votre question en langage naturel. Genomica cherche dans ClinVar, MedGen, HPO et NCBI Gene, vérifie les
+              notations avec RefSeq, et relie chaque affirmation à sa fiche d'origine. Quand la donnée n'existe pas, l'assistant le dit plutôt que
               d'inventer.
             </Trans>
           </p>
           <div className="flex flex-wrap gap-3">
-            <LocalizedLink to="/sign-up" className={cn(buttonVariants({ size: 'lg' }), 'h-[50px] px-6 text-[15px]')}>
+            <LocalizedLink to="/sign-up" className={cn(buttonVariants({ size: 'lg' }), 'h-[50px] px-6 text-[15px] max-sm:w-full')}>
               <Trans>Demander un accès</Trans>
               <ArrowRight />
             </LocalizedLink>
-            <a href="#apercu" className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'h-[50px] px-6 text-[15px]')}>
+            <a href="#apercu" className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'h-[50px] px-6 text-[15px] max-sm:w-full')}>
               <Trans>Voir un exemple de réponse</Trans>
             </a>
           </div>

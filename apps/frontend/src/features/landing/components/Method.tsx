@@ -33,7 +33,7 @@ const STEPS = [
 
 export function Method() {
   return (
-    <section id="methode" aria-labelledby="method-title" className="scroll-mt-20 border-y border-border bg-card">
+    <section id="methode" aria-labelledby="method-title" className="scroll-mt-28 border-y border-border bg-card">
       <div className="mx-auto flex max-w-[1240px] flex-col gap-12 px-6 py-24">
         <SectionHeading
           id="method-title"
