@@ -56,10 +56,10 @@ const DNA_GLYPH_PATHS = [
 ]
 
 /** Small decorative DNA glyph that drifts and reacts to hover; placed in margins, never behind text. */
-export function FloatingDna({ size, style }: { size: number; style: CSSProperties }) {
+export function FloatingDna({ size, style, className }: { size: number; style: CSSProperties; className?: string }) {
   return (
     <svg
-      className="dna-float"
+      className={className ? `dna-float ${className}` : 'dna-float'}
       style={style}
       width={size}
       height={size}
