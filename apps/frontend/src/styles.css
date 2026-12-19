@@ -237,6 +237,15 @@
 
 /* ---------- DNA helix (landing) ---------- */
 
+/* Only the bars and nodes react to the pointer: the empty space around them no longer pauses the helix. */
+.dna-helix {
+  pointer-events: none;
+}
+.dna-rung .dna-bar,
+.dna-rung .dna-a,
+.dna-rung .dna-b {
+  pointer-events: auto;
+}
 .dna-rung {
   position: relative;
   width: 240px;
@@ -271,10 +280,6 @@
   color: transparent;
   animation: dna-node 5s infinite;
   transition:
-    width 0.25s,
-    height 0.25s,
-    margin 0.25s,
-    top 0.25s,
     color 0.25s,
     box-shadow 0.25s;
 }
@@ -294,20 +299,13 @@
 .dna-helix:focus-within .dna-bar {
   animation-play-state: paused;
 }
-.dna-helix:hover .dna-a,
-.dna-helix:hover .dna-b {
-  width: 20px;
-  height: 20px;
-  margin-left: -10px;
-  top: -3px;
-  color: var(--primary-foreground);
-}
 .dna-rung:hover .dna-bar {
   opacity: 1;
   height: 3px;
 }
 .dna-rung:hover .dna-a,
 .dna-rung:hover .dna-b {
+  color: var(--primary-foreground);
   box-shadow: 0 0 0 4px color-mix(in oklab, var(--primary) 25%, transparent);
 }
 .dna-rung .dna-tip {
