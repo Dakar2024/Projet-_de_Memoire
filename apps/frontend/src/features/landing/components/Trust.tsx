@@ -96,7 +96,7 @@ export function SiteFooter() {
             <Logo size={30} />
           </LocalizedLink>
           <p className="leading-relaxed">
-            <Trans>Aide à la consultation de ClinVar, MedGen, HPO et NCBI Gene.</Trans>
+            <Trans>Aide à la consultation de ClinVar, MedGen, HPO, NCBI Gene et RefSeq.</Trans>
           </p>
         </div>
         <nav aria-label={t`Produit`}>

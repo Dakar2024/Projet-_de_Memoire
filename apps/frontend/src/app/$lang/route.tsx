@@ -6,13 +6,13 @@ const HEAD_TEXT: Record<Locale, { title: string; description: string; tagline: s
   fr: {
     title: 'Genomica : les variants de l’ADN, expliqués avec leurs sources',
     description:
-      'Interrogez ClinVar, MedGen, HPO et NCBI Gene en langage naturel : réponses sourcées sur les variants d’intérêt clinique.',
+      'Interrogez ClinVar, MedGen, HPO, NCBI Gene et RefSeq en langage naturel : réponses sourcées sur les variants d’intérêt clinique.',
     tagline: 'Les variants de l’ADN, expliqués avec leurs sources.',
   },
   en: {
     title: 'Genomica: DNA variants, explained with their sources',
     description:
-      'Query ClinVar, MedGen, HPO and NCBI Gene in natural language: sourced answers on variants of clinical interest.',
+      'Query ClinVar, MedGen, HPO, NCBI Gene and RefSeq in natural language: sourced answers on variants of clinical interest.',
     tagline: 'DNA variants, explained with their sources.',
   },
 }

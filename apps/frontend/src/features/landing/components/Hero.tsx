@@ -27,7 +27,7 @@ export function Hero() {
           </h1>
           <p className="max-w-[560px] text-[19px] leading-relaxed text-muted-foreground">
             <Trans>
-              Posez votre question en langage naturel. Genomica cherche dans ClinVar, MedGen, HPO et NCBI Gene, et relie
+              Posez votre question en langage naturel. Genomica cherche dans ClinVar, MedGen, HPO, NCBI Gene et RefSeq, et relie
               chaque affirmation à sa fiche d'origine. Quand la donnée n'existe pas, l'assistant le dit plutôt que
               d'inventer.
             </Trans>

@@ -49,7 +49,7 @@ export function AuthArt({ data }: { data: PanelsResponse }) {
     {
       icon: BookOpen,
       title: <Trans>Des fiches retrouvées</Trans>,
-      text: <Trans>ClinVar, MedGen, HPO et NCBI Gene</Trans>,
+      text: <Trans>ClinVar, MedGen, HPO, NCBI Gene et RefSeq</Trans>,
       tone: 'light',
       indent: 'ml-6',
       delay: '0.75s',
