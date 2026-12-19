@@ -52,7 +52,7 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
       {
         name: 'description',
         content:
-          'Interrogez ClinVar, MedGen, HPO et NCBI Gene en langage naturel : réponses sourcées sur les variants d’intérêt clinique.',
+          'Interrogez ClinVar, MedGen, HPO, NCBI Gene et RefSeq en langage naturel : réponses sourcées sur les variants d’intérêt clinique.',
       },
       { property: 'og:title', content: 'Genomica' },
       {

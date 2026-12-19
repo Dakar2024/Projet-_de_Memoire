@@ -35,7 +35,7 @@ msgid "{0} à signification incertaine"
 msgstr "{0} à signification incertaine"
 
 #. placeholder {0}: item.name || item.email
-#: src/features/admin/components/NotificationBell.tsx:142
+#: src/features/admin/components/NotificationBell.tsx:141
 msgid "{0} attend une validation."
 msgstr "{0} attend une validation."
 
@@ -488,8 +488,8 @@ msgid "Aide à la consultation de bases publiques. Ne remplace pas l'interpréta
 msgstr "Aide à la consultation de bases publiques. Ne remplace pas l'interprétation clinique d'un biologiste."
 
 #: src/features/landing/components/Trust.tsx:99
-msgid "Aide à la consultation de ClinVar, MedGen, HPO et NCBI Gene."
-msgstr "Aide à la consultation de ClinVar, MedGen, HPO et NCBI Gene."
+msgid "Aide à la consultation de ClinVar, MedGen, HPO, NCBI Gene et RefSeq."
+msgstr "Aide à la consultation de ClinVar, MedGen, HPO, NCBI Gene et RefSeq."
 
 #: src/features/landing/components/Trust.tsx:25
 msgid "Aide, pas diagnostic"
@@ -651,11 +651,11 @@ msgstr "Aucune maladie liée enregistrée."
 msgid "Aucune maladie liée pour cette sélection."
 msgstr "Aucune maladie liée pour cette sélection."
 
-#: src/features/admin/components/NotificationBell.tsx:105
+#: src/features/admin/components/NotificationBell.tsx:104
 msgid "Aucune notification non lue."
 msgstr "Aucune notification non lue."
 
-#: src/features/admin/components/NotificationBell.tsx:105
+#: src/features/admin/components/NotificationBell.tsx:104
 msgid "Aucune notification."
 msgstr "Aucune notification."
 
@@ -931,8 +931,8 @@ msgid "Clic : filtrer toute la page sur ce gène"
 msgstr "Clic : filtrer toute la page sur ce gène"
 
 #: src/features/auth/components/AuthArt.tsx:52
-msgid "ClinVar, MedGen, HPO et NCBI Gene"
-msgstr "ClinVar, MedGen, HPO et NCBI Gene"
+msgid "ClinVar, MedGen, HPO, NCBI Gene et RefSeq"
+msgstr "ClinVar, MedGen, HPO, NCBI Gene et RefSeq"
 
 #: src/features/landing/components/Method.tsx:8
 msgid "ClinVar, NCBI Gene, MedGen, HPO et RefSeq, téléchargés chaque mois. La copie brute est conservée telle quelle."
@@ -1579,7 +1579,7 @@ msgstr "Fermer le menu"
 msgid "Fermer les demandes de compte ? Plus personne ne pourra en déposer tant qu’elles restent fermées."
 msgstr "Fermer les demandes de compte ? Plus personne ne pourra en déposer tant qu’elles restent fermées."
 
-#: src/features/admin/components/NotificationBell.tsx:87
+#: src/features/admin/components/NotificationBell.tsx:86
 msgid "Fermer les notifications"
 msgstr "Fermer les notifications"
 
@@ -1627,7 +1627,7 @@ msgstr "Filtre"
 msgid "Filtre de présence"
 msgstr "Filtre de présence"
 
-#: src/features/admin/components/NotificationBell.tsx:94
+#: src/features/admin/components/NotificationBell.tsx:93
 msgid "Filtre des notifications"
 msgstr "Filtre des notifications"
 
@@ -2334,7 +2334,7 @@ msgstr "Ne pas chercher à contourner les quotas, les contrôles ou la sécurit�
 msgid "Ne pas présenter une réponse de Genomica comme un résultat d'analyse ou un compte rendu médical."
 msgstr "Ne pas présenter une réponse de Genomica comme un résultat d'analyse ou un compte rendu médical."
 
-#: src/features/landing/components/Trust.tsx:147
+#: src/features/landing/components/Trust.tsx:136
 msgid "Ne remplace pas l'interprétation clinique d'un biologiste."
 msgstr "Ne remplace pas l'interprétation clinique d'un biologiste."
 
@@ -2391,11 +2391,11 @@ msgstr "Nombre d’étoiles de revue (0 à 4) reflétant le consensus des labora
 msgid "Nombre de personnes connectées, heure par heure sur 24 heures"
 msgstr "Nombre de personnes connectées, heure par heure sur 24 heures"
 
-#: src/features/admin/components/NotificationBell.tsx:138
+#: src/features/admin/components/NotificationBell.tsx:137
 msgid "non lue"
 msgstr "non lue"
 
-#: src/features/admin/components/NotificationBell.tsx:95
+#: src/features/admin/components/NotificationBell.tsx:94
 msgid "Non lues ({unread})"
 msgstr "Non lues ({unread})"
 
@@ -2416,13 +2416,13 @@ msgstr "Normalisation"
 msgid "Notation HGVS, identifiant rs, nom de protéine ou question libre : l'assistant reconnaît la forme, retrouve les fiches pertinentes et répond dans la langue de la question, avec un numéro de source sur chaque affirmation."
 msgstr "Notation HGVS, identifiant rs, nom de protéine ou question libre : l'assistant reconnaît la forme, retrouve les fiches pertinentes et répond dans la langue de la question, avec un numéro de source sur chaque affirmation."
 
-#: src/features/admin/components/NotificationBell.tsx:66
-#: src/features/admin/components/NotificationBell.tsx:72
-#: src/features/admin/components/NotificationBell.tsx:74
+#: src/features/admin/components/NotificationBell.tsx:65
+#: src/features/admin/components/NotificationBell.tsx:71
+#: src/features/admin/components/NotificationBell.tsx:73
 msgid "Notifications"
 msgstr "Notifications"
 
-#: src/features/admin/components/NotificationBell.tsx:66
+#: src/features/admin/components/NotificationBell.tsx:65
 msgid "Notifications, {unread} non lues"
 msgstr "Notifications, {unread} non lues"
 
@@ -2437,7 +2437,7 @@ msgstr "Nouveau mot de passe"
 msgid "Nouvelle conversation"
 msgstr "Nouvelle conversation"
 
-#: src/features/admin/components/NotificationBell.tsx:137
+#: src/features/admin/components/NotificationBell.tsx:136
 msgid "Nouvelle demande d’accès"
 msgstr "Nouvelle demande d’accès"
 
@@ -2657,8 +2657,8 @@ msgid "Poser votre question à Genomica"
 msgstr "Poser votre question à Genomica"
 
 #: src/features/landing/components/Hero.tsx:29
-msgid "Posez votre question en langage naturel. Genomica cherche dans ClinVar, MedGen, HPO et NCBI Gene, et relie chaque affirmation à sa fiche d'origine. Quand la donnée n'existe pas, l'assistant le dit plutôt que d'inventer."
-msgstr "Posez votre question en langage naturel. Genomica cherche dans ClinVar, MedGen, HPO et NCBI Gene, et relie chaque affirmation à sa fiche d'origine. Quand la donnée n'existe pas, l'assistant le dit plutôt que d'inventer."
+msgid "Posez votre question en langage naturel. Genomica cherche dans ClinVar, MedGen, HPO, NCBI Gene et RefSeq, et relie chaque affirmation à sa fiche d'origine. Quand la donnée n'existe pas, l'assistant le dit plutôt que d'inventer."
+msgstr "Posez votre question en langage naturel. Genomica cherche dans ClinVar, MedGen, HPO, NCBI Gene et RefSeq, et relie chaque affirmation à sa fiche d'origine. Quand la donnée n'existe pas, l'assistant le dit plutôt que d'inventer."
 
 #: src/app/$lang/privacy.tsx:93
 msgid "Pourquoi"
@@ -3295,7 +3295,7 @@ msgstr "Suspendus"
 #: src/features/admin/components/AuditPage.tsx:38
 #: src/features/admin/components/AuditPage.tsx:56
 #: src/features/admin/components/AuditPage.tsx:83
-#: src/features/admin/components/NotificationBell.tsx:143
+#: src/features/admin/components/NotificationBell.tsx:142
 #: src/features/analytics/components/AdminAnalyticsShell.tsx:93
 #: src/features/assistant/components/AppSidebar.tsx:467
 msgid "Système"
@@ -3376,7 +3376,7 @@ msgstr "Tous les utilisateurs"
 msgid "Tout"
 msgstr "Tout"
 
-#: src/features/admin/components/NotificationBell.tsx:82
+#: src/features/admin/components/NotificationBell.tsx:81
 msgid "Tout marquer comme lu"
 msgstr "Tout marquer comme lu"
 
@@ -3388,7 +3388,7 @@ msgstr "Toute adresse e-mail est acceptée : chaque compte est validé à la mai
 msgid "Toute adresse est acceptée. La réponse de l'administrateur y sera envoyée."
 msgstr "Toute adresse est acceptée. La réponse de l'administrateur y sera envoyée."
 
-#: src/features/admin/components/NotificationBell.tsx:95
+#: src/features/admin/components/NotificationBell.tsx:94
 msgid "Toutes"
 msgstr "Toutes"
 
@@ -3640,7 +3640,7 @@ msgstr "Vide : quota global."
 msgid "Voir le profil de {name}"
 msgstr "Voir le profil de {name}"
 
-#: src/features/admin/components/NotificationBell.tsx:114
+#: src/features/admin/components/NotificationBell.tsx:113
 msgid "Voir tout le journal d’audit"
 msgstr "Voir tout le journal d’audit"
 

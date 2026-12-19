@@ -35,7 +35,7 @@ msgid "{0} à signification incertaine"
 msgstr "{0} of uncertain significance"
 
 #. placeholder {0}: item.name || item.email
-#: src/features/admin/components/NotificationBell.tsx:142
+#: src/features/admin/components/NotificationBell.tsx:141
 msgid "{0} attend une validation."
 msgstr ""
 
@@ -488,8 +488,8 @@ msgid "Aide à la consultation de bases publiques. Ne remplace pas l'interpréta
 msgstr ""
 
 #: src/features/landing/components/Trust.tsx:99
-msgid "Aide à la consultation de ClinVar, MedGen, HPO et NCBI Gene."
-msgstr "A consultation aid for ClinVar, MedGen, HPO and NCBI Gene."
+msgid "Aide à la consultation de ClinVar, MedGen, HPO, NCBI Gene et RefSeq."
+msgstr "A consultation aid for ClinVar, MedGen, HPO, NCBI Gene and RefSeq."
 
 #: src/features/landing/components/Trust.tsx:25
 msgid "Aide, pas diagnostic"
@@ -651,11 +651,11 @@ msgstr ""
 msgid "Aucune maladie liée pour cette sélection."
 msgstr "No linked disease for this selection."
 
-#: src/features/admin/components/NotificationBell.tsx:105
+#: src/features/admin/components/NotificationBell.tsx:104
 msgid "Aucune notification non lue."
 msgstr ""
 
-#: src/features/admin/components/NotificationBell.tsx:105
+#: src/features/admin/components/NotificationBell.tsx:104
 msgid "Aucune notification."
 msgstr ""
 
@@ -931,8 +931,8 @@ msgid "Clic : filtrer toute la page sur ce gène"
 msgstr "Click: filter the whole page on this gene"
 
 #: src/features/auth/components/AuthArt.tsx:52
-msgid "ClinVar, MedGen, HPO et NCBI Gene"
-msgstr ""
+msgid "ClinVar, MedGen, HPO, NCBI Gene et RefSeq"
+msgstr "ClinVar, MedGen, HPO, NCBI Gene and RefSeq"
 
 #: src/features/landing/components/Method.tsx:8
 msgid "ClinVar, NCBI Gene, MedGen, HPO et RefSeq, téléchargés chaque mois. La copie brute est conservée telle quelle."
@@ -1579,7 +1579,7 @@ msgstr "Close menu"
 msgid "Fermer les demandes de compte ? Plus personne ne pourra en déposer tant qu’elles restent fermées."
 msgstr ""
 
-#: src/features/admin/components/NotificationBell.tsx:87
+#: src/features/admin/components/NotificationBell.tsx:86
 msgid "Fermer les notifications"
 msgstr ""
 
@@ -1627,7 +1627,7 @@ msgstr ""
 msgid "Filtre de présence"
 msgstr ""
 
-#: src/features/admin/components/NotificationBell.tsx:94
+#: src/features/admin/components/NotificationBell.tsx:93
 msgid "Filtre des notifications"
 msgstr ""
 
@@ -2334,7 +2334,7 @@ msgstr ""
 msgid "Ne pas présenter une réponse de Genomica comme un résultat d'analyse ou un compte rendu médical."
 msgstr ""
 
-#: src/features/landing/components/Trust.tsx:147
+#: src/features/landing/components/Trust.tsx:136
 msgid "Ne remplace pas l'interprétation clinique d'un biologiste."
 msgstr "Does not replace a laboratory geneticist's clinical interpretation."
 
@@ -2391,11 +2391,11 @@ msgstr ""
 msgid "Nombre de personnes connectées, heure par heure sur 24 heures"
 msgstr ""
 
-#: src/features/admin/components/NotificationBell.tsx:138
+#: src/features/admin/components/NotificationBell.tsx:137
 msgid "non lue"
 msgstr ""
 
-#: src/features/admin/components/NotificationBell.tsx:95
+#: src/features/admin/components/NotificationBell.tsx:94
 msgid "Non lues ({unread})"
 msgstr ""
 
@@ -2416,13 +2416,13 @@ msgstr "Normalisation"
 msgid "Notation HGVS, identifiant rs, nom de protéine ou question libre : l'assistant reconnaît la forme, retrouve les fiches pertinentes et répond dans la langue de la question, avec un numéro de source sur chaque affirmation."
 msgstr "HGVS notation, rs identifier, protein name or free question: the assistant recognises the form, finds the relevant records and answers in the language of the question, with a source number on every statement."
 
-#: src/features/admin/components/NotificationBell.tsx:66
-#: src/features/admin/components/NotificationBell.tsx:72
-#: src/features/admin/components/NotificationBell.tsx:74
+#: src/features/admin/components/NotificationBell.tsx:65
+#: src/features/admin/components/NotificationBell.tsx:71
+#: src/features/admin/components/NotificationBell.tsx:73
 msgid "Notifications"
 msgstr ""
 
-#: src/features/admin/components/NotificationBell.tsx:66
+#: src/features/admin/components/NotificationBell.tsx:65
 msgid "Notifications, {unread} non lues"
 msgstr ""
 
@@ -2437,7 +2437,7 @@ msgstr ""
 msgid "Nouvelle conversation"
 msgstr ""
 
-#: src/features/admin/components/NotificationBell.tsx:137
+#: src/features/admin/components/NotificationBell.tsx:136
 msgid "Nouvelle demande d’accès"
 msgstr ""
 
@@ -2657,8 +2657,8 @@ msgid "Poser votre question à Genomica"
 msgstr ""
 
 #: src/features/landing/components/Hero.tsx:29
-msgid "Posez votre question en langage naturel. Genomica cherche dans ClinVar, MedGen, HPO et NCBI Gene, et relie chaque affirmation à sa fiche d'origine. Quand la donnée n'existe pas, l'assistant le dit plutôt que d'inventer."
-msgstr "Ask your question in natural language. Genomica searches ClinVar, MedGen, HPO and NCBI Gene, and links every statement to its source record. When the data does not exist, the assistant says so rather than inventing it."
+msgid "Posez votre question en langage naturel. Genomica cherche dans ClinVar, MedGen, HPO, NCBI Gene et RefSeq, et relie chaque affirmation à sa fiche d'origine. Quand la donnée n'existe pas, l'assistant le dit plutôt que d'inventer."
+msgstr "Ask your question in natural language. Genomica searches ClinVar, MedGen, HPO, NCBI Gene and RefSeq, and links every statement to its source record. When the data does not exist, the assistant says so rather than inventing it."
 
 #: src/app/$lang/privacy.tsx:93
 msgid "Pourquoi"
@@ -3295,7 +3295,7 @@ msgstr ""
 #: src/features/admin/components/AuditPage.tsx:38
 #: src/features/admin/components/AuditPage.tsx:56
 #: src/features/admin/components/AuditPage.tsx:83
-#: src/features/admin/components/NotificationBell.tsx:143
+#: src/features/admin/components/NotificationBell.tsx:142
 #: src/features/analytics/components/AdminAnalyticsShell.tsx:93
 #: src/features/assistant/components/AppSidebar.tsx:467
 msgid "Système"
@@ -3376,7 +3376,7 @@ msgstr ""
 msgid "Tout"
 msgstr ""
 
-#: src/features/admin/components/NotificationBell.tsx:82
+#: src/features/admin/components/NotificationBell.tsx:81
 msgid "Tout marquer comme lu"
 msgstr ""
 
@@ -3388,7 +3388,7 @@ msgstr ""
 msgid "Toute adresse est acceptée. La réponse de l'administrateur y sera envoyée."
 msgstr ""
 
-#: src/features/admin/components/NotificationBell.tsx:95
+#: src/features/admin/components/NotificationBell.tsx:94
 msgid "Toutes"
 msgstr ""
 
@@ -3640,7 +3640,7 @@ msgstr ""
 msgid "Voir le profil de {name}"
 msgstr ""
 
-#: src/features/admin/components/NotificationBell.tsx:114
+#: src/features/admin/components/NotificationBell.tsx:113
 msgid "Voir tout le journal d’audit"
 msgstr ""
 
