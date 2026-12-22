@@ -148,6 +148,10 @@ _RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
         r"\bmeteo\b",
         r"\bfootball\b",
         r"\brecettes?\s+de\s+cuisine\b",
+        # Programmation : jamais « code » seul (« que code BRCA1 », « code génétique »).
+        r"\b(?:scripts?|python|javascript|typescript|java|sql|html|css|programmation|programmer|coder)\b",
+        r"\bprogrammes?\s+informatiques?\b",
+        r"\b(?:ecri[st]|ecrire|redige[sz]?|rediger)\b.*\b(?:code|fonction|algorithme)\b",
         (r"\b(?:write|compose|invent|tell)\b.*\b(?:poems?|songs?|jokes?|stor(?:y|ies)|tales?|haikus?"
          r"|slogans?|novels?|raps?|essays?)\b"),
         r"\b(?:poems?|songs?|jokes?)\b",
@@ -156,6 +160,8 @@ _RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
         r"\bweather\b",
         r"\bsoccer\b",
         r"\brecipes?\b",
+        r"\b(?:programming|coding)\b",
+        r"\b(?:write|generate)\b.*\b(?:code|function|algorithm|program)\b",
     )),
 )
 _COMPILED = tuple((reason, tuple(re.compile(p) for p in patterns)) for reason, patterns in _RULES)

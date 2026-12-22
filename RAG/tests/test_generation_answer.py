@@ -68,10 +68,22 @@ def test_a_cited_source_carries_its_refseq_link():
     assert answer.as_dict()["sources"][0]["refseq_url"] == "https://www.ncbi.nlm.nih.gov/nuccore/NM_007294.4"
 
 
-def test_an_invented_citation_becomes_unverifiable():
+def test_an_invented_citation_becomes_unverifiable_without_any_source_card():
     answer = _generate(StubClient(ok(citations=("clinvar:999",))))
 
-    assert (answer.status, answer.answer, answer.rejected) == ("unverifiable", messages.UNVERIFIABLE, "citation_not_transmitted")
+    assert (answer.status, answer.rejected) == ("unverifiable", "citation_not_transmitted")
+    assert answer.sources == () and answer.answer == messages.unverifiable("fr", with_sources=False)
+    assert "ci-dessous" not in answer.answer
+
+
+def test_an_unverifiable_answer_keeps_only_the_documents_the_model_cited():
+    cited, other = doc("clinvar:32716"), doc("clinvar:777", text="Variant c.1A>G, gene BRCA1. Clinical significance: Benign.",
+                                          sig="Benign")
+    narrated = ok(answer="Le variant rs80357906 était auparavant de signification incertaine.", citations=("D1",))
+
+    answer = _generate(StubClient(narrated), result([cited, other]))
+
+    assert answer.status == "unverifiable" and answer.answer == messages.UNVERIFIABLE
     assert [s.doc_id for s in answer.sources] == ["clinvar:32716"]
 
 

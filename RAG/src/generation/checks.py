@@ -877,6 +877,43 @@ def check_no_history_narration(answer: str, language: Language = "fr") -> None:
         raise GenerationRejectedError("history_narrated", [f"marqueur d'historique : {match.group()}"])
 
 
+# Mode de transmission cité dans la réponse → mot qui doit figurer dans un document cité (texte Gold, en anglais).
+_INHERITANCE_TERMS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"\bautosom\w*", re.IGNORECASE), "autosomal"),
+    (re.compile(r"\bdominan\w*", re.IGNORECASE), "dominant"),
+    (re.compile(r"\br[ée]cessi\w*", re.IGNORECASE), "recessive"),
+    (re.compile(r"\bli[ée]e?s?\s+(?:à|a)\s+l['’]\s*X\b|\bX[- ]linked\b", re.IGNORECASE), "x-linked"),
+    (re.compile(r"\bmitochondri\w*", re.IGNORECASE), "mitochondrial"),
+)
+# Case de gabarit non remplie : « OMIM ? », « <date> ».
+_UNFILLED_SLOT = re.compile(r"<[^<>\n]{1,60}>|\b(?:OMIM|MedGen|Orphanet|dbSNP|NM_)\s*\?", re.IGNORECASE)
+# « et N autres » laissé tel quel quand le document ne donne pas le nombre.
+_UNFILLED_COUNT = re.compile(r"\b(?:et|and)\s+N\s+(autres|others|more)\b")
+_COUNT_WITHOUT_NUMBER = {"autres": "et d'autres", "others": "and others", "more": "and more"}
+
+
+def check_inheritance(answer: str, cited: Sequence[RetrievedDocument], question: str = "") -> None:
+    """Rejette un mode de transmission absent des documents cités et de la question (le modèle le prête à tort)."""
+    sources = " ".join(d.text for d in cited).lower()
+    text, asked = _clean(answer), _clean(question)
+    missing = sorted({key for pattern, key in _INHERITANCE_TERMS
+                      if pattern.search(text) and key not in sources and not pattern.search(asked)})
+    if missing:
+        raise GenerationRejectedError("inheritance_not_in_sources", missing)
+
+
+def check_no_unfilled_slot(answer: str) -> None:
+    """Rejette une réponse qui laisse une case du gabarit vide ou devinée (« OMIM ? »)."""
+    match = _UNFILLED_SLOT.search(_clean(answer))
+    if match:
+        raise GenerationRejectedError("unfilled_slot", [match.group()])
+
+
+def fill_unknown_counts(answer: str) -> str:
+    """Remplace « et N autres » par « et d'autres » : le nombre manquait au document, rien n'est inventé."""
+    return _UNFILLED_COUNT.sub(lambda m: _COUNT_WITHOUT_NUMBER[m.group(1)], answer)
+
+
 def check_not_empty(text: str) -> None:
     """Rejette une réponse vide."""
     if not text.strip():
@@ -898,6 +935,8 @@ def verify_answer(text: str, documents: Sequence[RetrievedDocument], citations: 
     check_identifiers(text, documents, status=status)
     cited = [by_id[c] for c in citations]
     check_identifiers_cited(text, cited)
+    check_no_unfilled_slot(text)
+    check_inheritance(text, cited, question)
     check_no_history_narration(text, language)
     check_significances(text, cited, question, language)
 
