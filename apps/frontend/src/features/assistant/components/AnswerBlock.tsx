@@ -14,17 +14,16 @@ type Notice = { icon: LucideIcon; title: MessageDescriptor; tone: 'warning' | 'n
 const NOTICES: Partial<Record<AnswerStatus, Notice>> = {
   partial: {
     icon: CircleAlert,
-    title: msg`Réponse partielle : les fiches retrouvées ne couvrent qu'une partie de la question.`,
+    title: msg`Réponse partielle : les sources ne couvrent qu'une partie de la question.`,
     tone: 'warning',
   },
-  not_in_sources: { icon: SearchX, title: msg`Aucune fiche correspondante dans les sources.`, tone: 'neutral' },
-  out_of_scope: { icon: Ban, title: msg`Question hors du périmètre de l'outil.`, tone: 'neutral' },
-  unverifiable: {
-    icon: ShieldAlert,
-    title: msg`Réponse non vérifiable : seules les fiches retrouvées sont affichées.`,
-    tone: 'warning',
-  },
+  not_in_sources: { icon: SearchX, title: msg`Aucun résultat dans les sources.`, tone: 'neutral' },
+  out_of_scope: { icon: Ban, title: msg`Question hors du périmètre de Genomica.`, tone: 'neutral' },
+  unverifiable: { icon: ShieldAlert, title: msg`Réponse retenue par les contrôles de fidélité.`, tone: 'warning' },
 }
+
+/** Only these statuses rest on records: a refusal or a conversation never shows source cards, whatever it carries. */
+const STATUSES_WITH_SOURCES: ReadonlySet<AnswerStatus> = new Set<AnswerStatus>(['answered', 'partial', 'unverifiable'])
 
 const SCOPE_LABELS: Record<ScopeReason, MessageDescriptor> = {
   counting: msg`Comptage ou liste exhaustive`,
@@ -48,6 +47,7 @@ export function AnswerBlock({
 }) {
   const { t, i18n } = useLingui()
   const notice = NOTICES[message.status]
+  const sources = STATUSES_WITH_SOURCES.has(message.status) ? message.sources : []
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -88,13 +88,13 @@ export function AnswerBlock({
         </ul>
       )}
 
-      {message.sources.length > 0 && (
+      {sources.length > 0 && (
         <section className="flex flex-col gap-2.5" aria-label={t`Sources citées`}>
           <h3 className="text-xs font-medium uppercase tracking-[0.06em] text-muted-foreground">
-            <Trans>Sources ({message.sources.length})</Trans>
+            <Trans>Sources ({sources.length})</Trans>
           </h3>
           <ol className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-2.5">
-            {message.sources.map((source) => (
+            {sources.map((source) => (
               <SourceCard key={source.rank} source={source} />
             ))}
           </ol>
@@ -104,7 +104,7 @@ export function AnswerBlock({
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border/70 pt-2">
         {/* The warning is about interpreting records: with none cited, there is nothing to interpret. */}
         <p className="min-w-0 flex-1 text-xs leading-normal text-faint">
-          {message.sources.length > 0 ? message.disclaimer : null}
+          {sources.length > 0 ? message.disclaimer : null}
         </p>
         <button
           type="button"

@@ -598,6 +598,14 @@ msgstr ""
 msgid "Aucun phénotype HPO associé."
 msgstr ""
 
+#: src/features/assistant/components/ConversationReport.tsx:15
+msgid "Aucun résultat dans les sources"
+msgstr "No result in the sources"
+
+#: src/features/assistant/components/AnswerBlock.tsx:20
+msgid "Aucun résultat dans les sources."
+msgstr "No result in the sources."
+
 #: src/features/admin/components/AdminUsers.tsx:184
 msgid "Aucun utilisateur ne correspond"
 msgstr ""
@@ -634,14 +642,6 @@ msgstr "No patient data required"
 #: src/features/analytics/components/ExplorerCharts.tsx:32
 msgid "Aucune étoile"
 msgstr "No stars"
-
-#: src/features/assistant/components/ConversationReport.tsx:15
-msgid "Aucune fiche correspondante dans les sources"
-msgstr ""
-
-#: src/features/assistant/components/AnswerBlock.tsx:20
-msgid "Aucune fiche correspondante dans les sources."
-msgstr ""
 
 #: src/app/$lang/_app/_workspace/analytics/genes/$symbol.tsx:132
 msgid "Aucune maladie liée enregistrée."
@@ -689,7 +689,7 @@ msgstr "Other"
 msgid "Autre fonction"
 msgstr ""
 
-#: src/features/assistant/components/AnswerBlock.tsx:34
+#: src/features/assistant/components/AnswerBlock.tsx:33
 msgid "Autre sujet"
 msgstr ""
 
@@ -913,7 +913,7 @@ msgstr ""
 msgid "Classification"
 msgstr ""
 
-#: src/features/assistant/components/AnswerBlock.tsx:31
+#: src/features/assistant/components/AnswerBlock.tsx:30
 msgid "Classification ACMG"
 msgstr ""
 
@@ -974,7 +974,7 @@ msgstr ""
 msgid "Comment et quand les professionnels utilisent Genomica."
 msgstr ""
 
-#: src/features/assistant/components/AnswerBlock.tsx:30
+#: src/features/assistant/components/AnswerBlock.tsx:29
 msgid "Comptage ou liste exhaustive"
 msgstr ""
 
@@ -1104,7 +1104,7 @@ msgstr ""
 msgid "Connexions"
 msgstr ""
 
-#: src/features/assistant/components/AnswerBlock.tsx:33
+#: src/features/assistant/components/AnswerBlock.tsx:32
 msgid "Conseil clinique"
 msgstr ""
 
@@ -1660,7 +1660,7 @@ msgstr ""
 msgid "Fréquence"
 msgstr ""
 
-#: src/features/assistant/components/AnswerBlock.tsx:32
+#: src/features/assistant/components/AnswerBlock.tsx:31
 msgid "Fréquence en population"
 msgstr ""
 
@@ -1673,7 +1673,7 @@ msgstr ""
 msgid "Gène {0}"
 msgstr "Gene {0}"
 
-#: src/features/assistant/components/AnswerBlock.tsx:35
+#: src/features/assistant/components/AnswerBlock.tsx:34
 msgid "Gène hors panel"
 msgstr ""
 
@@ -2755,12 +2755,12 @@ msgid "Question {0}"
 msgstr ""
 
 #: src/features/assistant/components/ConversationReport.tsx:16
-msgid "Question hors du périmètre de l'outil"
-msgstr ""
+msgid "Question hors du périmètre de Genomica"
+msgstr "Question outside the scope of Genomica"
 
 #: src/features/assistant/components/AnswerBlock.tsx:21
-msgid "Question hors du périmètre de l'outil."
-msgstr ""
+msgid "Question hors du périmètre de Genomica."
+msgstr "Question outside the scope of Genomica."
 
 #: src/features/admin/components/ActivityPage.tsx:96
 #: src/features/admin/components/AnalyticsPage.tsx:59
@@ -2998,21 +2998,21 @@ msgstr ""
 msgid "Réponse fondée sur les sources"
 msgstr ""
 
-#: src/features/assistant/components/AnswerBlock.tsx:24
-msgid "Réponse non vérifiable : seules les fiches retrouvées sont affichées."
-msgstr ""
-
-#: src/features/assistant/components/ConversationReport.tsx:17
-msgid "Réponse non vérifiable : seules les fiches retrouvées sont citées"
-msgstr ""
-
 #: src/features/assistant/components/ConversationReport.tsx:14
 msgid "Réponse partielle"
 msgstr ""
 
 #: src/features/assistant/components/AnswerBlock.tsx:17
-msgid "Réponse partielle : les fiches retrouvées ne couvrent qu'une partie de la question."
-msgstr ""
+msgid "Réponse partielle : les sources ne couvrent qu'une partie de la question."
+msgstr "Partial answer: the sources cover only part of the question."
+
+#: src/features/assistant/components/ConversationReport.tsx:17
+msgid "Réponse retenue par les contrôles de fidélité : seules les sources citées sont listées"
+msgstr "Answer withheld by the source-fidelity checks: only the cited sources are listed"
+
+#: src/features/assistant/components/AnswerBlock.tsx:22
+msgid "Réponse retenue par les contrôles de fidélité."
+msgstr "Answer withheld by the source-fidelity checks."
 
 #: src/features/landing/components/Method.tsx:24
 msgid "Réponse sourcée"
@@ -3207,7 +3207,7 @@ msgstr ""
 msgid "Sources : ClinVar et RefSeq (NCBI). Chaque lien ouvre la fiche exacte du variant ou du transcrit cité ; l’archive indique la version mensuelle de ClinVar utilisée."
 msgstr ""
 
-#. placeholder {0}: message.sources.length
+#. placeholder {0}: sources.length
 #: src/features/assistant/components/AnswerBlock.tsx:94
 msgid "Sources ({0})"
 msgstr ""
