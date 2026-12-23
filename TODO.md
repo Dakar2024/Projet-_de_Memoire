@@ -64,8 +64,8 @@ et Gemini régénérées ; dossiers `e2a-groq` et `e3a-groq` créés sur l'hôte
       (l'actuelle est compromise). Dernière recette : échec P2 19/20 et P3 9/10.
 - [ ] **Décider du nettoyage des listes de phénotypes** (« Autosomal dominant inheritance »,
       « Middle age onset » occupent des places sur dix) d'après la première mesure E3a.
-- [ ] **E3b — niveau 7a** : cocher `reference/grille_justesse_e3b.md` (onze fiches, aucune cochée au 18/11,
-      ~2 h 30), puis reporter le taux dans `reference/evaluation.md` § 11 et `reference/rapport_e3b.md`.
+- [x] **E3b — niveau 7a** (23/12/2026) : 11/11 fiches conformes, reporté dans `reference/evaluation.md` § 11
+      et `reference/rapport_e3b.md`. Reste : rouvrir soi-même deux fiches avant la soutenance.
 - [ ] **E3c — audit général et politique de garantie** : spec, plan, implémentation.
 - [ ] **Fusion des branches** vers `main`, avec accord. `reference/recette_e2b.md` est sur `main`
       (04d5973) mais pas sur `qualite/clean-code` : la fusion le ramènera.
