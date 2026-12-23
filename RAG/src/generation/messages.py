@@ -156,6 +156,12 @@ NO_DOCUMENT = ("Je n'ai trouvé aucune information ClinVar qui réponde à cette
 NO_DOCUMENT_EN = ("I found no ClinVar information answering this question among the 18 genes covered by "
                   "Genomica.\nFor a precise search, give the gene and the variant (c. or p. notation, or rs "
                   f"identifier), for example: {_EXAMPLE_EN}")
+# Variant trouvé par son identifiant, mais sans la donnée demandée : lui redemander gène et variant serait absurde.
+VARIANT_WITHOUT_ANSWER = ("Les informations ClinVar de ce variant ne permettent pas de répondre à cette question "
+                          "telle qu'elle est posée.\nVous pouvez demander sa classification, ses maladies associées "
+                          "ou ses phénotypes.")
+VARIANT_WITHOUT_ANSWER_EN = ("The ClinVar information on this variant does not answer this question as asked.\n"
+                             "You can ask for its classification, associated diseases or phenotypes.")
 # Avec sources : le lecteur peut les consulter ; sans, seule une reformulation l'aide.
 UNVERIFIABLE = ("La réponse rédigée n'a pas passé les contrôles de fidélité aux sources : par prudence, "
                 "elle n'est pas affichée. Consultez directement les entrées ClinVar citées ci-dessous.")
@@ -175,6 +181,11 @@ def out_of_scope(reason: str, language: Language = "fr") -> str:
 def no_document(language: Language = "fr") -> str:
     """Rend le message d'une question sans fiche."""
     return NO_DOCUMENT_EN if language == "en" else NO_DOCUMENT
+
+
+def variant_without_answer(language: Language = "fr") -> str:
+    """Rend le message d'un variant trouvé dont les données ne répondent pas à la question."""
+    return VARIANT_WITHOUT_ANSWER_EN if language == "en" else VARIANT_WITHOUT_ANSWER
 
 
 def unverifiable(language: Language = "fr", *, with_sources: bool = True) -> str:

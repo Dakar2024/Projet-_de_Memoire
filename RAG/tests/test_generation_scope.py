@@ -271,6 +271,25 @@ def test_submitter_count_of_a_named_variant_is_not_counting(question):
     assert detect_out_of_scope(question) is None
 
 
+# Essai utilisateur du 23/12 : le nombre de phénotypes d'un variant nommé est donné par sa fiche.
+@pytest.mark.parametrize("question", [
+    "Combien de phénotypes sont associés à BRCA2 c.5946del ?",
+    "Quel est le nombre de maladies associées à rs80359550 ?",
+    "How many phenotypes are linked to BRCA2 c.5946del?",
+    "What is the number of conditions for HBB c.20A>T?",
+])
+def test_record_list_size_of_a_named_variant_is_not_counting(question):
+    assert detect_out_of_scope(question) is None
+
+
+@pytest.mark.parametrize("question", [
+    "Combien de phénotypes sont associés aux variants de BRCA2 ?",
+    "How many diseases are linked to BRCA2 variants?",
+])
+def test_record_list_size_without_a_variant_stays_counting(question):
+    assert detect_out_of_scope(question) == "counting"
+
+
 @pytest.mark.parametrize("question", [
     "Combien de laboratoires ont classé des variants de BRCA1 ?",
     "How many laboratories submitted BRCA1 variants?",

@@ -43,6 +43,26 @@ posé après une réponse de plus de 4 000 caractères.
    - `unfilled_slot` : une case du gabarit restée vide (« OMIM ? », « <date> ») rejette la réponse.
 
    Un « et N autres » sans nombre devient « et d'autres ».
+7. **Corrections après l'essai utilisateur du 23/12/2026** (20 questions, captures d'écran). Toutes sont
+   déterministes, aucune ne touche au prompt ni aux statuts mesurés par E3a :
+   - **Nombre restant recalculé** (`fix_list_counts`). Défaut vu dans 10 réponses sur 10 : le modèle coupe
+     la liste à 8 éléments mais recopie le « and N more » de la fiche (BRCA2 c.5946del : « et 32 autres »
+     au lieu de 34 ; HBB c.20A>T : « et 5 autres » maladies au lieu de 10). Le reste vaut désormais la taille
+     de la liste de la fiche citée moins les éléments affichés. La correction n'est faite que si une seule
+     fiche citée porte cette liste, sinon la ligne et sa fiche ne s'apparient pas. Avec un séparateur
+     virgule, le nombre affiché est incertain : on écrit « et d'autres ».
+   - **`absence_not_in_sources`** (`check_absence_claims`). Défaut vu une fois, le plus grave : « ClinVar ne
+     documente pas de phénotype pour ce variant » sur BRCA2 c.5946del, dont la fiche en liste 42. Une
+     absence de phénotypes ou de maladies est rejetée quand toutes les fiches citées portent cette liste.
+   - **Comptage** (`scope.py`). « Combien de phénotypes / maladies » pour un variant nommé n'est plus un
+     comptage : c'est la taille d'une liste de sa fiche, comme le nombre de soumissionnaires.
+   - **Message `VARIANT_WITHOUT_ANSWER`**. Quand le variant est trouvé par son identifiant exact mais que le
+     modèle répond `not_in_sources`, le message ne demande plus de « préciser le gène et le variant ».
+
+   Restent à décider par la mesure, parce qu'ils changent le prompt ou un statut compté par E3a : corriger une
+   prémisse fausse (« pourquoi c.5946del est classé bénin ? ») au lieu de s'abstenir ; répondre à la question
+   dès la première phrase ; traduire les modes de transmission par une table fixe et ne les attribuer qu'à la
+   maladie qui les porte.
 
 ## 3. Essai réel (21/12/2026, 15 questions, processus séparé du service)
 

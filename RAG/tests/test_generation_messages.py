@@ -146,6 +146,7 @@ def test_system_prompt_forbids_document_ids_in_the_text():
 
 @pytest.mark.parametrize("message", [
     messages.NO_DOCUMENT, messages.NO_DOCUMENT_EN, messages.UNVERIFIABLE_NO_SOURCE,
+    messages.VARIANT_WITHOUT_ANSWER, messages.VARIANT_WITHOUT_ANSWER_EN,
     messages.identifiers_not_found(["c.1A>G"]), messages.OUT_OF_SCOPE["other"], messages.OUT_OF_SCOPE["gene_out_of_panel"],
 ])
 def test_no_answer_messages_speak_the_reader_s_language(message):

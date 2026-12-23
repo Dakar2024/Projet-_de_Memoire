@@ -914,6 +914,77 @@ def fill_unknown_counts(answer: str) -> str:
     return _UNFILLED_COUNT.sub(lambda m: _COUNT_WITHOUT_NUMBER[m.group(1)], answer)
 
 
+# Ligne de liste du gabarit → ligne de la fiche qui la nourrit.
+_LIST_FIELDS = {"maladies associées": "Associated conditions", "associated diseases": "Associated conditions",
+                "phénotypes": "Related phenotypes (HPO)", "phenotypes": "Related phenotypes (HPO)"}
+_LIST_LINE = re.compile(
+    r"^(?P<head>[\s*_]*(?P<label>Maladies associées|Associated diseases|Phénotypes|Phenotypes)[\s*_]*:\s*)"
+    r"(?P<items>.+?)\s*;?\s*\b(?P<word>et|and)\s+(?P<n>\d+)\s+(?P<rest>autres?|others?|more)\b"
+    r"(?P<see>[ \t]*\((?:voir|see)\b[^()\n]*\))?",
+    re.IGNORECASE | re.MULTILINE)
+# Dernier élément d'une liste de fiche tronquée par silver_to_gold_rag.format_list.
+_SOURCE_REMAINDER = re.compile(r"^and (\d+) more$")
+
+
+def _record_list_size(d: RetrievedDocument, field: str) -> int | None:
+    """Renvoie la taille complète d'une liste de fiche (éléments écrits + « and N more »), ou None si absente."""
+    match = re.search(rf"^{re.escape(field)}:\s*(.+)$", d.text, re.MULTILINE)
+    if not match:
+        return None
+    items = [item for item in match.group(1).rstrip(".").split("; ") if item]
+    more = _SOURCE_REMAINDER.match(items[-1]) if items else None
+    return len(items) - 1 + int(more.group(1)) if more else len(items)
+
+
+def _remainder(match: re.Match, size: int) -> str:
+    """Réécrit une ligne de liste avec le reste juste : taille de la fiche moins les éléments affichés."""
+    head, items, french = match.group("head"), match.group("items").rstrip(), match.group("word").lower() == "et"
+    see = match.group("see") or ""
+    if ";" not in items and "," in items:
+        # Séparateur virgule : les noms de maladie en contiennent, le nombre affiché est incertain.
+        return f"{head}{items} {_COUNT_WITHOUT_NUMBER['autres' if french else 'others']}{see}"
+    left = size - len([item for item in items.split(";") if item.strip()])
+    if left <= 0:
+        return f"{head}{items}"
+    if french:
+        return f"{head}{items} ; et {left} {'autre' if left == 1 else 'autres'}{see}"
+    noun = "more" if match.group("rest").lower() == "more" else "other" if left == 1 else "others"
+    return f"{head}{items}; and {left} {noun}{see}"
+
+
+def fix_list_counts(answer: str, cited: Sequence[RetrievedDocument]) -> str:
+    """Recalcule « et N autres » sur la fiche citée : le modèle recopie le reste de la fiche sans compter ce qu'il coupe."""
+
+    def replace(match: re.Match) -> str:
+        """Corrige une ligne si une seule fiche citée porte cette liste (sinon la ligne et sa fiche ne s'apparient pas)."""
+        field = _LIST_FIELDS[match.group("label").lower()]
+        sizes = [size for d in cited if (size := _record_list_size(d, field)) is not None]
+        return _remainder(match, sizes[0]) if len(sizes) == 1 else match.group()
+
+    return _LIST_LINE.sub(replace, answer)
+
+
+# Absence imposée par la règle 4 du prompt : fausse quand chaque fiche citée porte la liste.
+_ABSENCE_CLAIMS = (
+    (re.compile(r"\bne\s+documente\s+pas\s+de\s+ph[ée]notypes?\b|\baucun\s+ph[ée]notype"
+                r"|\bdoes\s+not\s+document\s+any\s+phenotypes?\b|\bno\s+phenotypes?\b", re.IGNORECASE),
+     "Related phenotypes (HPO)", "phénotypes"),
+    (re.compile(r"\bne\s+documente\s+pas\s+de\s+maladies?\b|\baucune\s+maladie"
+                r"|\bdoes\s+not\s+document\s+any\s+(?:diseases?|conditions?)\b|\bno\s+associated\s+"
+                r"(?:diseases?|conditions?)\b", re.IGNORECASE),
+     "Associated conditions", "maladies"),
+)
+
+
+def check_absence_claims(answer: str, cited: Sequence[RetrievedDocument]) -> None:
+    """Rejette une absence affirmée (« aucun phénotype ») quand toutes les fiches citées portent cette liste."""
+    text = _clean(answer)
+    false_claims = [label for pattern, field, label in _ABSENCE_CLAIMS
+                    if cited and pattern.search(text) and all(f"\n{field}:" in f"\n{d.text}" for d in cited)]
+    if false_claims:
+        raise GenerationRejectedError("absence_not_in_sources", false_claims)
+
+
 def check_not_empty(text: str) -> None:
     """Rejette une réponse vide."""
     if not text.strip():
@@ -936,6 +1007,7 @@ def verify_answer(text: str, documents: Sequence[RetrievedDocument], citations: 
     cited = [by_id[c] for c in citations]
     check_identifiers_cited(text, cited)
     check_no_unfilled_slot(text)
+    check_absence_claims(text, cited)
     check_inheritance(text, cited, question)
     check_no_history_narration(text, language)
     check_significances(text, cited, question, language)
