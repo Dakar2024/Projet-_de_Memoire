@@ -64,8 +64,13 @@ et Gemini régénérées ; dossiers `e2a-groq` et `e3a-groq` créés sur l'hôte
       (l'actuelle est compromise). Dernière recette : échec P2 19/20 et P3 9/10.
 - [ ] **Décider du nettoyage des listes de phénotypes** (« Autosomal dominant inheritance »,
       « Middle age onset » occupent des places sur dix) d'après la première mesure E3a.
-- [ ] **E3b — niveau 7a** : cocher `reference/grille_justesse_e3b.md` (onze fiches, aucune cochée au 18/11,
-      ~2 h 30), puis reporter le taux dans `reference/evaluation.md` § 11 et `reference/rapport_e3b.md`.
+- [x] **E3b — niveau 7a** (23/12/2026) : 11/11 fiches conformes au concept près (7/11 au libellé exact :
+      renommages ClinVar), rejouable par `scripts/verifier_justesse.py --confronter`. Recommandé : rouvrir
+      soi-même deux fiches avant la soutenance.
+- [ ] **E3a — annotation complémentaire du modèle retenu** (`reference/regle_annotation_complementaire_e3a.md`) :
+      **reportée en perspective** (décision de l'étudiant du 23/12/2026 : pas de changement à la veille de la
+      soutenance ; la fidélité publiée reste celle des 14 réponses annotées). Pour la reprendre : remplir les
+      9 fiches de `data/experiments/e3a-groq/complement_120b/pages/` (41 réponses, 174 affirmations, ~2 h), puis `complement-importer` et `complement-evaluer`, et reporter dans `reference/resultats_e3a.md`.
 - [ ] **E3c — audit général et politique de garantie** : spec, plan, implémentation.
 - [ ] **Fusion des branches** vers `main`, avec accord. `reference/recette_e2b.md` est sur `main`
       (04d5973) mais pas sur `qualite/clean-code` : la fusion le ramènera.

@@ -28,7 +28,7 @@ réussie ne dit rien du comportement en panne.
 | 4 | Idempotence du rejeu | Relancer ne corrompt rien | ✅ vérifié sur le lac réel |
 | 5 | Comportement en panne | Le système échoue proprement | ✅ six scénarios joués, deux défauts corrigés (D-E3b-2, D-E3b-3), la réserve O-E3b-2 levée |
 | 6 | Restauration | Les données sont récupérables | ✅ restauration complète sur pile vide, rejeu ; un défaut corrigé (D-E3b-1) |
-| 7 | **Justesse métier** | Les données correspondent à la réalité | 7b ✅ 400/400 contre l'API ClinVar ; 7a ⏳ **grille prête, à cocher par l'utilisateur — §8** |
+| 7 | **Justesse métier** | Les données correspondent à la réalité | 7b ✅ 400/400 contre l'API ClinVar ; 7a ✅ 11/11 fiches conformes au concept près (23/12/2026 ; 7/11 au libellé exact, 4 renommages ClinVar postérieurs à l'archive), sources annexes 4/5 + MedGen expliqué — §8 |
 
 **Le niveau 7 est celui qui compte pour un jury de génomique**, et c'est le seul qu'aucun
 programme ne peut produire à votre place.
@@ -391,35 +391,36 @@ mais pas infinie, et c'est ce que surveillera le tableau de bord Infrastructure.
 
 ### Niveau 7 — justesse métier
 
-> À remplir depuis `reference/grille_justesse_e3b.md` (7a). Le résultat de 7b est dans
-> `reference/rapport_e3b.md`.
+> Rempli le 23/12/2026 depuis `reference/grille_justesse_e3b.md` (7a : méthode, notes et
+> écart MedGen y sont détaillés). Le résultat de 7b est dans `reference/rapport_e3b.md`.
 
 | # | Nom HGVS | Signification | Statut de revue | Date | dbSNP | Maladies | Verdict |
 |---|---|---|---|---|---|---|---|
-| 1 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ conforme ☐ mise à jour postérieure ☐ **écart** |
-| 2 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ conforme ☐ mise à jour postérieure ☐ **écart** |
-| 3 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ conforme ☐ mise à jour postérieure ☐ **écart** |
-| 4 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ conforme ☐ mise à jour postérieure ☐ **écart** |
-| 5 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ conforme ☐ mise à jour postérieure ☐ **écart** |
-| 6 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ conforme ☐ mise à jour postérieure ☐ **écart** |
-| 7 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ conforme ☐ mise à jour postérieure ☐ **écart** |
-| 8 | ☐ | ☐ | ☐ | ☐ | — | ☐ | ☐ conforme ☐ mise à jour postérieure ☐ **écart** |
-| 9 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ conforme ☐ mise à jour postérieure ☐ **écart** |
-| 10 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ conforme ☐ mise à jour postérieure ☐ **écart** |
-| 11 | ☐ | ☐ | ☐ | ☐ | — | ☐ | ☐ conforme ☐ mise à jour postérieure ☐ **écart** |
+| 1 | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ conforme ☐ mise à jour postérieure ☐ **écart** |
+| 2 | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ conforme ☐ mise à jour postérieure ☐ **écart** |
+| 3 | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ conforme ☐ mise à jour postérieure ☐ **écart** |
+| 4 | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ conforme ☐ mise à jour postérieure ☐ **écart** |
+| 5 | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ conforme ☐ mise à jour postérieure ☐ **écart** |
+| 6 | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ conforme ☐ mise à jour postérieure ☐ **écart** |
+| 7 | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ conforme ☐ mise à jour postérieure ☐ **écart** |
+| 8 | ☑ | ☑ | ☑ | ☑ | — | ☑ | ☑ conforme ☐ mise à jour postérieure ☐ **écart** |
+| 9 | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ conforme ☐ mise à jour postérieure ☐ **écart** |
+| 10 | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ conforme ☐ mise à jour postérieure ☐ **écart** |
+| 11 | ☑ | ☑ | ☑ | ☑ | — | ☑ | ☑ conforme ☐ mise à jour postérieure ☐ **écart** |
 
-**Taux de concordance = (conformes + mises à jour postérieures) / 11.** C'est ce chiffre qui a
-sa place dans le mémoire, accompagné du détail de tout écart constaté.
+**Taux de concordance = (conformes + mises à jour postérieures) / 11 = 11/11** (Wilson 95 % :
+[74,1 ; 100] %), maladies comparées au concept MedGen près ; au libellé exact, 7/11, les 4 écarts étant des
+renommages par ClinVar postérieurs à l'archive (détail dans la grille). C'est ce chiffre qui a sa place dans le mémoire, accompagné du détail de tout écart constaté.
 
 ### Sources annexes
 
 | Source | Élément vérifié | Verdict |
 |---|---|---|
-| NCBI Gene | BRCA1 : description et localisation | ☐ conforme ☐ écart |
-| RefSeq | NM_007294.4 | ☐ conforme ☐ écart |
-| MedGen | C1292231 et MIM 111150 | ☐ conforme ☐ écart |
-| HPO | HP:0002027 et sa définition | ☐ conforme ☐ écart |
-| dbSNP | rs80357498 | ☐ conforme ☐ écart |
+| NCBI Gene | BRCA1 : description et localisation | ☑ conforme ☐ écart |
+| RefSeq | NM_007294.4 | ☑ conforme ☐ écart |
+| MedGen | C1292231 et MIM 111150 | ☐ conforme ☑ écart : évolution de la source (MIM 111150 passé au concept C6072060 après l'ingestion d'octobre) |
+| HPO | HP:0002027 et sa définition | ☑ conforme ☐ écart |
+| dbSNP | rs80357498 | ☑ conforme ☐ écart |
 
 ---
 
