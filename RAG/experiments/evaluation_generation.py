@@ -12,6 +12,12 @@ Spec : docs/superpowers/specs/2026-10-14-sous-projet-e3a-evaluation-generation-d
   evaluer         n'importe où : métriques, kappas, règle de choix ; refuse de conclure s'il
                   manque quelque chose ou si deux séries divergent
 
+Annotation complémentaire du modèle retenu (reference/regle_annotation_complementaire_e3a.md) :
+  complement-tirer      n'importe où : réponses du modèle retenu hors échantillon, ordre figé
+  complement-pages      sur l'hôte : pages de lecture et fiches à remplir, par groupes de 5
+  complement-importer   sur l'hôte : lit les fiches remplies, refuse une fiche mal comptée
+  complement-evaluer    n'importe où : fidélité humaine et kappas sur toutes les réponses annotées
+
 Toutes les sorties vont dans data/experiments/e3a-groq (non versionné), écrites de façon atomique.
 """
 
@@ -833,6 +839,122 @@ def judge_stability(sample: list[str], judgements: dict[str, dict]) -> dict | No
                                                    if a["faithfulness"] is not None and b["faithfulness"] is not None])}
 
 
+# --- Annotation complémentaire du modèle retenu (reference/regle_annotation_complementaire_e3a.md) ----
+
+COMPLEMENT_PROFILE = "groq-gpt-oss-120b"
+# Graine propre au complément, fixée par la règle avant le tirage : l'échantillon officiel garde la sienne.
+COMPLEMENT_SEED = 20261223
+COMPLEMENT_GROUP_SIZE = 5
+COMPLEMENT = OUT / "complement_120b"
+COMPLEMENT_SAMPLE = COMPLEMENT / "echantillon.json"
+COMPLEMENT_PAGES = COMPLEMENT / "pages"
+COMPLEMENT_ANNOTATIONS = COMPLEMENT / "annotations.json"
+COMPLEMENT_EVALUATION = COMPLEMENT / "evaluation.json"
+_SHEET_HEADER = re.compile(r"^\[(\d+)\].*$", re.MULTILINE)
+# `[ \t]*` et non `\s*` : un champ laissé vide ne doit pas avaler la ligne suivante.
+_SHEET_FIELD = re.compile(r"^(affirmations|oubliee|pertinence)[ \t]*:[ \t]*(.*?)[ \t]*$", re.MULTILINE)
+# Saisie de la fiche -> (soutenue, mal découpée), mêmes codes que `annotate`.
+_SHEET_VERDICTS = {"s": (True, False), "n": (False, False), "sm": (True, True), "nm": (False, True)}
+
+
+def complement_population(generations: dict[tuple[str, int], dict], judgements: dict[str, dict],
+                          official_sample: list[str], profile: str) -> list[str]:
+    """Réponses jugées du passage 1 du profil, avec au moins une affirmation, hors échantillon officiel (triées)."""
+    official = set(official_sample)
+    keys, missing = [], []
+    for qid, record in sorted(generations[(profile, 1)]["records"].items()):
+        if not judgeable(record):
+            continue
+        key = judge_key(profile, 1, qid)
+        if key not in judgements:
+            missing.append(key)
+        elif judgements[key]["claims"] and key not in official:
+            keys.append(key)
+    if missing:
+        raise SystemExit(f"{len(missing)} réponse(s) du passage 1 non jugée(s) : {missing[:3]}")
+    return keys
+
+
+def complement_order(keys: list[str], *, seed: int) -> list[str]:
+    """Ordre d'annotation : permutation aléatoire reproductible, indépendante de l'ordre reçu."""
+    ordered = sorted(keys)
+    rng = np.random.default_rng(seed)
+    return [ordered[int(j)] for j in rng.permutation(len(ordered))]
+
+
+def render_complement_page(items: list[dict], *, total: int) -> str:
+    """Page de lecture d'un groupe : question, documents lisibles, réponse et affirmations, sans modèle ni juge."""
+    lines = ["# Annotation complémentaire E3a", "",
+             ("Pour chaque affirmation : s (soutenue par les documents), n (non soutenue), sm / nm (même verdict, "
+              "phrase mal découpée). Oubliée : o / n. Pertinence : 2 traite la question, 1 en partie, 0 non."), ""]
+    for item in items:
+        claims = item["claims"]
+        lines += ["---", "", f"## Réponse {item['n']}/{total}", "",
+                  f"**QUESTION :** {_safe(item['question'])}", "", "**DOCUMENTS :**", "", "```",
+                  _readable(item["context"], item["question"]), "```", "", "**RÉPONSE :**", "",
+                  _safe(item["answer"]), "", f"**AFFIRMATIONS ({len(claims)}) :**", "",
+                  *(f"{i}. {_safe(claim)}" for i, claim in enumerate(claims, start=1)), ""]
+    return "\n".join(lines)
+
+
+def render_complement_sheet(items: list[dict]) -> str:
+    """Fiche à remplir à la main pour un groupe : une entrée par réponse, avec son nombre d'affirmations."""
+    lines = [f"# Fiche — annotation complémentaire E3a, réponses {items[0]['n']} à {items[-1]['n']}",
+             "# Verdicts : un par affirmation, dans l'ordre (s n sm nm)",
+             "# oubliee : o ou n    pertinence : 2, 1 ou 0", ""]
+    for item in items:
+        lines += [f"[{item['n']}] ({len(item['claims'])} affirmations)", "affirmations : ", "oubliee : ",
+                  "pertinence : ", ""]
+    return "\n".join(lines)
+
+
+def _parse_sheet_entry(n: int, fields: dict[str, str], claims: int | None) -> dict:
+    """Valide et convertit une entrée de fiche ; `claims` à None quand la réponse n'est pas attendue."""
+    tokens = fields.get("affirmations", "").lower().split()
+    if any(token not in _SHEET_VERDICTS for token in tokens):
+        raise ValueError(f"réponse {n} : verdict invalide dans {tokens} (s, n, sm ou nm)")
+    if claims is not None and len(tokens) != claims:
+        raise ValueError(f"réponse {n} : {len(tokens)} verdict(s) pour {claims} affirmation(s)")
+    missed = fields.get("oubliee", "").lower()
+    if missed not in ("o", "n"):
+        raise ValueError(f"réponse {n} : oubliee vaut {missed!r} (o ou n)")
+    relevance = fields.get("pertinence", "")
+    if relevance not in ("0", "1", "2"):
+        raise ValueError(f"réponse {n} : pertinence vaut {relevance!r} (0, 1 ou 2)")
+    return {"verdicts": [_SHEET_VERDICTS[token][0] for token in tokens],
+            "mal_decoupees": [i for i, token in enumerate(tokens, start=1) if _SHEET_VERDICTS[token][1]],
+            "oubliee": missed == "o", "pertinence": int(relevance)}
+
+
+def parse_complement_sheet(text: str, expected: dict[int, int]) -> dict[str, dict]:
+    """Lit une fiche remplie au schéma des annotations ; `expected` : numéro -> nombre d'affirmations."""
+    parts = _SHEET_HEADER.split(text)
+    entries = {int(number): _parse_sheet_entry(int(number), dict(_SHEET_FIELD.findall(body)),
+                                               expected.get(int(number)))
+               for number, body in zip(parts[1::2], parts[2::2])}
+    if set(entries) != set(expected):
+        raise ValueError(f"réponses lues {sorted(entries)}, attendues {sorted(expected)}")
+    return {str(n): entries[n] for n in sorted(entries)}
+
+
+def complement_report(official_sample: list[str], official_annotations: dict, complement_keys: list[str],
+                      complement_annotations: dict, judgements: dict[str, dict], *, profile: str, seed: int) -> dict:
+    """Bilan sur toutes les réponses annotées du profil : celles de l'échantillon officiel et le complément."""
+    if set(complement_annotations) != {str(n) for n in range(1, len(complement_keys) + 1)}:
+        raise SystemExit(f"complément annoté à {len(complement_annotations)}/{len(complement_keys)} : "
+                         "terminer les fiches puis `complement-importer`")
+    pooled = [(key, official_annotations[str(n)]) for n, key in enumerate(official_sample, start=1)
+              if parse_judge_key(key)[0] == profile]
+    official_count = len(pooled)
+    pooled += [(key, complement_annotations[str(n)]) for n, key in enumerate(complement_keys, start=1)]
+    report = agreement_report([key for key, _ in pooled], {str(n): ann for n, (_, ann) in enumerate(pooled, start=1)},
+                              judgements, seed=seed)
+    # Seul l'échantillon officiel a été rejugé : une stabilité calculée sur une partie des réponses tromperait.
+    report.pop("stabilite_juge", None)
+    report["reponses"] = {"echantillon_officiel": official_count, "complement": len(complement_keys)}
+    return report
+
+
 # --- Commandes -------------------------------------------------------------------------------
 
 def _e2a_identifier_doc_ids() -> set[str]:
@@ -1087,14 +1209,9 @@ def cmd_echantillonner(args) -> None:
     print(f"échantillon : {len(keys)} réponses -> {SAMPLE} (fichier à ne pas ouvrir avant la fin de l'annotation)")
 
 
-def cmd_annoter(args) -> None:
-    """Lance l'annotation humaine en aveugle."""
-    from RAG.src.evaluation.settings import load_settings
-    settings = load_settings()
-    keys = _manifest_file(SAMPLE).get("cles")
-    if not keys:
-        raise SystemExit("échantillon absent : lancer `echantillonner`")
-    questions = {q["id"]: q for q in load_questions(QUESTIONS_PATH, settings.strata)}
+def _annotation_items(keys: list[str], strata: dict[str, int]) -> list[dict]:
+    """Éléments à annoter, numérotés dans l'ordre des clés : question, contexte transmis, réponse, affirmations."""
+    questions = {q["id"]: q for q in load_questions(QUESTIONS_PATH, strata)}
     searches = _load_searches(list(questions.values()))["records"]
     generations = load_generations()
     judgements = _manifest_file(JUDGEMENTS)["records"]
@@ -1104,6 +1221,17 @@ def cmd_annoter(args) -> None:
         items.append({"n": n, "question": questions[qid]["question"], "context": searches[qid]["context"],
                       "answer": generations[(profile, passage)]["records"][qid]["llm_text"],
                       "claims": judgements[key]["claims"]})
+    return items
+
+
+def cmd_annoter(args) -> None:
+    """Lance l'annotation humaine en aveugle."""
+    from RAG.src.evaluation.settings import load_settings
+    settings = load_settings()
+    keys = _manifest_file(SAMPLE).get("cles")
+    if not keys:
+        raise SystemExit("échantillon absent : lancer `echantillonner`")
+    items = _annotation_items(keys, settings.strata)
     done = _manifest_file(ANNOTATIONS)
     annotate(items, done, ask=input, show=print, save=lambda d: _write_json_atomic(ANNOTATIONS, d))
     print(f"{len(done)}/{len(items)} réponses annotées")
@@ -1187,6 +1315,84 @@ def cmd_evaluer(args) -> None:
     print(f"rapport complet : {EVALUATION}")
 
 
+def cmd_complement_tirer(args) -> None:
+    """Fige la population et l'ordre de l'annotation complémentaire, une seule fois."""
+    if COMPLEMENT_SAMPLE.exists():
+        raise SystemExit(f"{COMPLEMENT_SAMPLE} existe déjà : le complément est tiré une seule fois")
+    official = _manifest_file(SAMPLE).get("cles")
+    if not official:
+        raise SystemExit("échantillon officiel absent : le complément le prolonge")
+    judgements = _manifest_file(JUDGEMENTS)["records"]
+    keys = complement_order(
+        complement_population(load_generations(), judgements, official, COMPLEMENT_PROFILE), seed=COMPLEMENT_SEED)
+    COMPLEMENT.mkdir(parents=True, exist_ok=True)
+    _write_json_atomic(COMPLEMENT_SAMPLE, {
+        "profil": COMPLEMENT_PROFILE, "graine": COMPLEMENT_SEED,
+        "regle": "reference/regle_annotation_complementaire_e3a.md",
+        "affirmations": sum(len(judgements[key]["claims"]) for key in keys), "cles": keys})
+    print(f"complément : {len(keys)} réponses -> {COMPLEMENT_SAMPLE}")
+
+
+def cmd_complement_pages(args) -> None:
+    """Écrit les pages de lecture et les fiches vierges par groupes ; ne réécrit jamais une fiche existante."""
+    from RAG.src.evaluation.settings import load_settings
+    keys = _manifest_file(COMPLEMENT_SAMPLE).get("cles")
+    if not keys:
+        raise SystemExit("complément absent : lancer `complement-tirer`")
+    items = _annotation_items(keys, load_settings().strata)
+    COMPLEMENT_PAGES.mkdir(parents=True, exist_ok=True)
+    kept = []
+    for start in range(0, len(items), COMPLEMENT_GROUP_SIZE):
+        group = items[start:start + COMPLEMENT_GROUP_SIZE]
+        name = f"{group[0]['n']:02d}_{group[-1]['n']:02d}"
+        (COMPLEMENT_PAGES / f"annotation_{name}.md").write_text(
+            render_complement_page(group, total=len(items)), encoding="utf-8")
+        sheet = COMPLEMENT_PAGES / f"fiche_{name}.txt"
+        if sheet.exists():
+            kept.append(sheet.name)
+        else:
+            sheet.write_text(render_complement_sheet(group), encoding="utf-8")
+    print(f"pages et fiches -> {COMPLEMENT_PAGES}" + (f" ; fiches déjà présentes, conservées : {kept}" if kept else ""))
+
+
+def cmd_complement_importer(args) -> None:
+    """Importe les fiches entièrement remplies ; une fiche vierge est sautée, une fiche invalide arrête tout."""
+    keys = _manifest_file(COMPLEMENT_SAMPLE).get("cles")
+    if not keys:
+        raise SystemExit("complément absent : lancer `complement-tirer`")
+    judgements = _manifest_file(JUDGEMENTS)["records"]
+    claims = {n: len(judgements[key]["claims"]) for n, key in enumerate(keys, start=1)}
+    imported: dict[str, dict] = {}
+    for sheet in sorted(COMPLEMENT_PAGES.glob("fiche_*.txt")):
+        text = sheet.read_text(encoding="utf-8")
+        numbers = [int(number) for number in _SHEET_HEADER.findall(text)]
+        if not any(value for field, value in _SHEET_FIELD.findall(text)):
+            print(f"{sheet.name} : vierge, sautée")
+            continue
+        try:
+            imported |= parse_complement_sheet(text, {n: claims[n] for n in numbers if n in claims})
+        except ValueError as exc:
+            raise SystemExit(f"{sheet.name} : {exc}") from exc
+    _write_json_atomic(COMPLEMENT_ANNOTATIONS, imported)
+    print(f"{len(imported)}/{len(keys)} réponses importées -> {COMPLEMENT_ANNOTATIONS}")
+
+
+def cmd_complement_evaluer(args) -> None:
+    """Calcule la fidélité humaine du modèle retenu sur toutes ses réponses annotées."""
+    from RAG.src.evaluation.settings import load_settings
+    keys = _manifest_file(COMPLEMENT_SAMPLE).get("cles")
+    if not keys:
+        raise SystemExit("complément absent : lancer `complement-tirer`")
+    report = complement_report(
+        _manifest_file(SAMPLE)["cles"], _manifest_file(ANNOTATIONS), keys, _manifest_file(COMPLEMENT_ANNOTATIONS),
+        _manifest_file(JUDGEMENTS)["records"], profile=COMPLEMENT_PROFILE, seed=load_settings().seed_bootstrap)
+    _write_json_atomic(COMPLEMENT_EVALUATION, report)
+    human = report["fidelite_humaine"][COMPLEMENT_PROFILE]
+    print(f"fidélité humaine de {COMPLEMENT_PROFILE} sur {human['n']} réponses : {human['moyenne']:.3f} "
+          f"(IC 95 % {human['ic_bas']:.3f} à {human['ic_haut']:.3f}) ; kappa de fidélité "
+          f"{report['fidelite']['kappa']} -> {COMPLEMENT_EVALUATION}")
+
+
 def main(argv: list[str] | None = None) -> None:
     """Point d'entrée en ligne de commande."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -1211,6 +1417,10 @@ def main(argv: list[str] | None = None) -> None:
     evaluer.add_argument("--indicatif", action="store_true",
                          help="sans annotation humaine : scores indicatifs, règle de choix non appliquée")
     evaluer.set_defaults(func=cmd_evaluer)
+    sub.add_parser("complement-tirer").set_defaults(func=cmd_complement_tirer)
+    sub.add_parser("complement-pages").set_defaults(func=cmd_complement_pages)
+    sub.add_parser("complement-importer").set_defaults(func=cmd_complement_importer)
+    sub.add_parser("complement-evaluer").set_defaults(func=cmd_complement_evaluer)
     args = parser.parse_args(argv)
     args.func(args)
 
