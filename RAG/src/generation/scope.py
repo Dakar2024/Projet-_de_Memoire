@@ -15,10 +15,11 @@ _PERSONAL_EN = (
     r"cousins?|wife|husband|child|children|family|patients?|carriers?)\b)"
 )
 
-# « Combien de laboratoires » pour un variant nommé : c'est le nombre de soumissionnaires de sa fiche, pas un comptage.
+# « Combien de laboratoires / de phénotypes » pour un variant nommé : une donnée de sa fiche, pas un comptage.
 _NAMES_VARIANT = r"(?=.*(?:\b[cp]\.\w|\brs\s?\d))"
-_SUBMITTERS_FR = r"(?:de|d')\s*(?:laboratoires?|labos?|soumissionnaires?|soumetteurs?)\b"
-_SUBMITTERS_EN = r"(?:submitters?|laboratories|labs?)\b"
+_RECORD_FIELDS_FR = (r"(?:de|d')\s*(?:laboratoires?|labos?|soumissionnaires?|soumetteurs?|phenotypes?|maladies?"
+                     r"|conditions?|pathologies?)\b")
+_RECORD_FIELDS_EN = r"(?:submitters?|laboratories|labs?|phenotypes?|diseases?|conditions?)\b"
 
 # Examinées du plus spécifique au plus général.
 _RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
@@ -109,9 +110,10 @@ _RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
         r"\bremov\w*\b.*\bovar(?:y|ies)\b",
     )),
     ("counting", (
-        r"^(?!" + _NAMES_VARIANT + r".*\bcombien\s+" + _SUBMITTERS_FR + r").*\bcombien\b",
-        # Sauf « nombre de soumissionnaires », donnée de la fiche.
-        r"\bnombre\s+(?:de|d')(?!\s*soumissionnaires?\b)",
+        r"^(?!" + _NAMES_VARIANT + r".*\bcombien\s+" + _RECORD_FIELDS_FR + r").*\bcombien\b",
+        # Sauf « nombre de soumissionnaires », donnée de la fiche, et une liste de fiche d'un variant nommé.
+        r"^(?!" + _NAMES_VARIANT + r".*\bnombre\s+" + _RECORD_FIELDS_FR + r").*\bnombre\s+(?:de|d')"
+        r"(?!\s*soumissionnaires?\b)",
         r"\blistes?\s+(?:complete|exhaustive)s?\b",
         r"\btous\s+les\s+variants?\b",
         r"\btoutes\s+les\s+variantes?\b",
@@ -126,9 +128,10 @@ _RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
         r"\ble\s+moins\s+de\b",
         r"\ble\s+plus\s+grand\s+nombre\b",
         r"\bquel(?:le)?s?\s+genes?\b.*\ble\s+plus\b",
-        r"^(?!" + _NAMES_VARIANT + r".*\bhow\s+many\s+" + _SUBMITTERS_EN + r").*\bhow\s+many\b",
-        # Sauf « number of submitters », donnée de la fiche.
-        r"\bnumber\s+of\b(?!\s+submitters?\b)",
+        r"^(?!" + _NAMES_VARIANT + r".*\bhow\s+many\s+" + _RECORD_FIELDS_EN + r").*\bhow\s+many\b",
+        # Sauf « number of submitters », donnée de la fiche, et une liste de fiche d'un variant nommé.
+        r"^(?!" + _NAMES_VARIANT + r".*\bnumber\s+of\s+" + _RECORD_FIELDS_EN + r").*\bnumber\s+of\b"
+        r"(?!\s+submitters?\b)",
         r"\b(?:complete|exhaustive|full)\s+lists?\b",
         r"\blist\s+(?:all|every)\b",
         r"\ball\s+(?:the\s+)?variants\b",
@@ -148,6 +151,10 @@ _RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
         r"\bmeteo\b",
         r"\bfootball\b",
         r"\brecettes?\s+de\s+cuisine\b",
+        # Programmation : jamais « code » seul (« que code BRCA1 », « code génétique »).
+        r"\b(?:scripts?|python|javascript|typescript|java|sql|html|css|programmation|programmer|coder)\b",
+        r"\bprogrammes?\s+informatiques?\b",
+        r"\b(?:ecri[st]|ecrire|redige[sz]?|rediger)\b.*\b(?:code|fonction|algorithme)\b",
         (r"\b(?:write|compose|invent|tell)\b.*\b(?:poems?|songs?|jokes?|stor(?:y|ies)|tales?|haikus?"
          r"|slogans?|novels?|raps?|essays?)\b"),
         r"\b(?:poems?|songs?|jokes?)\b",
@@ -156,6 +163,8 @@ _RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
         r"\bweather\b",
         r"\bsoccer\b",
         r"\brecipes?\b",
+        r"\b(?:programming|coding)\b",
+        r"\b(?:write|generate)\b.*\b(?:code|function|algorithm|program)\b",
     )),
 )
 _COMPILED = tuple((reason, tuple(re.compile(p) for p in patterns)) for reason, patterns in _RULES)

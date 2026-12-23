@@ -7,7 +7,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass
 
 from RAG.src.generation import messages
-from RAG.src.generation.checks import strip_cited_labels, verify_answer
+from RAG.src.generation.checks import fill_unknown_counts, fix_list_counts, strip_cited_labels, verify_answer
 from RAG.src.generation.context import build_context, resolve_citations
 from RAG.src.generation.language import Language
 from RAG.src.generation.scope import detect_out_of_scope
@@ -137,6 +137,13 @@ def _fixed(status: str, text: str, documents, language: Language, *, reason: str
                   latency_ms=0.0, from_llm=False, language=language)
 
 
+def _variant_found(result: SearchResult) -> bool:
+    """Indique que chaque variant nommé par la question a été trouvé par son identifiant exact."""
+    trace = result.trace
+    return (trace.identifiers.has_variant_identifier and not trace.not_found_identifiers
+            and any(d.stage == "exact" for d in result.documents))
+
+
 def generate_answer(question: str, result: SearchResult, *, client, profile: LlmProfile, max_tokens: int,
                     language: Language = "fr", clock: Callable[[], float] = time.perf_counter) -> Answer:
     """Répond à la question : messages fixes si possible, sinon LLM puis contrôles déterministes."""
@@ -188,17 +195,22 @@ def generate_answer(question: str, result: SearchResult, *, client, profile: Llm
             verify_answer(text, [], [], status, question, language)
         except GenerationRejectedError as exc:
             rejected = str(exc)
-        return Answer(status=status, answer=messages.no_document(language), sources=(), scope_reason=None,
+        fixed = (messages.variant_without_answer(language) if _variant_found(result)
+                 else messages.no_document(language))
+        return Answer(status=status, answer=fixed, sources=(), scope_reason=None,
                       rejected=rejected, llm_text_withheld=text, **meta)
-    # Étiquettes déjà citées retirées du texte ; toute autre étiquette reste rejetée.
-    text = strip_cited_labels(text, citations)
     resolved = resolve_citations(citations, documents)
+    by_id = {d.doc_id: d for d in documents}
+    # Étiquettes déjà citées retirées du texte (toute autre reste rejetée) ; « et N autres » remis au compte de la fiche.
+    text = fix_list_counts(fill_unknown_counts(strip_cited_labels(text, citations)),
+                           [by_id[c] for c in resolved if c in by_id])
     try:
         verify_answer(text, documents, resolved, status, question, language)
     except GenerationRejectedError as exc:
-        return Answer(status="unverifiable", answer=messages.unverifiable(language),
-                      sources=tuple(_source(d) for d in documents), scope_reason=None, rejected=str(exc), **meta)
-    by_id = {d.doc_id: d for d in documents}
+        # Seuls les documents que le modèle a cités : les autres candidats de la recherche peuvent être hors sujet.
+        cited = tuple(_source(by_id[c]) for c in dict.fromkeys(resolved) if c in by_id)
+        return Answer(status="unverifiable", answer=messages.unverifiable(language, with_sources=bool(cited)),
+                      sources=cited, scope_reason=None, rejected=str(exc), **meta)
     sources = tuple(_source(by_id[c]) for c in dict.fromkeys(resolved))
     return Answer(status=status, answer=text, sources=sources, scope_reason=None, rejected=None,
                   history=_history(sources, language), **meta)

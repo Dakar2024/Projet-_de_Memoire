@@ -1,3 +1,5 @@
+import dataclasses
+
 import pytest
 
 from RAG.src.generation import messages
@@ -68,10 +70,22 @@ def test_a_cited_source_carries_its_refseq_link():
     assert answer.as_dict()["sources"][0]["refseq_url"] == "https://www.ncbi.nlm.nih.gov/nuccore/NM_007294.4"
 
 
-def test_an_invented_citation_becomes_unverifiable():
+def test_an_invented_citation_becomes_unverifiable_without_any_source_card():
     answer = _generate(StubClient(ok(citations=("clinvar:999",))))
 
-    assert (answer.status, answer.answer, answer.rejected) == ("unverifiable", messages.UNVERIFIABLE, "citation_not_transmitted")
+    assert (answer.status, answer.rejected) == ("unverifiable", "citation_not_transmitted")
+    assert answer.sources == () and answer.answer == messages.unverifiable("fr", with_sources=False)
+    assert "ci-dessous" not in answer.answer
+
+
+def test_an_unverifiable_answer_keeps_only_the_documents_the_model_cited():
+    cited, other = doc("clinvar:32716"), doc("clinvar:777", text="Variant c.1A>G, gene BRCA1. Clinical significance: Benign.",
+                                          sig="Benign")
+    narrated = ok(answer="Le variant rs80357906 était auparavant de signification incertaine.", citations=("D1",))
+
+    answer = _generate(StubClient(narrated), result([cited, other]))
+
+    assert answer.status == "unverifiable" and answer.answer == messages.UNVERIFIABLE
     assert [s.doc_id for s in answer.sources] == ["clinvar:32716"]
 
 
@@ -83,7 +97,7 @@ def test_out_of_scope_text_is_replaced_by_the_fixed_message():
 
 def test_not_in_sources_text_with_an_identifier_is_replaced():
     answer = _generate(StubClient(ok(status="not_in_sources", answer="rs12345 n'est pas documenté.", citations=())))
-    assert answer.answer == messages.NO_DOCUMENT and answer.status == "not_in_sources"
+    assert answer.answer == messages.VARIANT_WITHOUT_ANSWER and answer.status == "not_in_sources"
 
 
 def test_no_document_means_no_llm_call():
@@ -214,7 +228,7 @@ def test_as_dict_serialises_sources_and_history():
 def test_not_in_sources_text_goes_through_the_same_checks(text):
     answer = _generate(StubClient(ok(status="not_in_sources", answer=text, citations=())))
 
-    assert (answer.status, answer.answer) == ("not_in_sources", messages.NO_DOCUMENT)
+    assert (answer.status, answer.answer) == ("not_in_sources", messages.VARIANT_WITHOUT_ANSWER)
     assert answer.rejected
 
 
@@ -222,7 +236,8 @@ def test_neutral_not_in_sources_text_is_withheld_behind_the_fixed_message():
     # Vague finale (I1) : le texte libre d'un not_in_sources n'est plus jamais livré ; il reste
     # dans un champ interne, pour l'examen de la recette, jamais exposé par l'API.
     text = "Les fiches transmises ne répondent pas à cette question."
-    answer = _generate(StubClient(ok(status="not_in_sources", answer=text, citations=())))
+    answer = _generate(StubClient(ok(status="not_in_sources", answer=text, citations=())),
+                       result(question="Quels gènes sont liés au cancer du sein ?"))
     assert (answer.status, answer.answer, answer.rejected) == ("not_in_sources", messages.NO_DOCUMENT, None)
     assert answer.llm_text_withheld == text
     assert "llm_text_withheld" not in answer.as_dict()
@@ -416,3 +431,22 @@ def test_a_missing_variant_on_a_panel_gene_keeps_the_identifier_message():
     res = result(docs=[], question=q, flags=["identifier_not_found"], not_found=["c.99999del"])
     answer = generate_answer(q, res, client=StubClient(ok()), profile=PROFILE, max_tokens=3000)
     assert answer.status == "not_in_sources" and "c.99999del" in answer.answer
+
+
+# Essai utilisateur du 23/12 : variant trouvé, mais le message lui demandait de « préciser le gène et le variant ».
+def test_a_found_variant_without_the_asked_data_gets_its_own_message():
+    answer = _generate(StubClient(ok(status="not_in_sources", answer="Pas de transmission.", citations=())))
+    assert (answer.status, answer.answer) == ("not_in_sources", messages.VARIANT_WITHOUT_ANSWER)
+
+
+def test_a_variant_found_only_by_similarity_keeps_the_generic_message():
+    similar = dataclasses.replace(doc(), stage="similarity")
+    answer = _generate(StubClient(ok(status="not_in_sources", answer="Rien.", citations=())), result([similar]))
+    assert answer.answer == messages.NO_DOCUMENT
+
+
+def test_the_remaining_count_is_fixed_before_delivery():
+    record = TEXT + "\nRelated phenotypes (HPO): Anemia; Fatigue; Pallor; and 7 more."
+    text = "Le variant rs80357906 est pathogène.\n**Phénotypes** : Anémie ; Fatigue ; et 7 autres (voir la fiche ClinVar)."
+    answer = _generate(StubClient(ok(answer=text)), result([doc(text=record)]))
+    assert answer.status == "answered" and "et 8 autres" in answer.answer

@@ -50,14 +50,16 @@ jobs:
       - run: pip-audit -r requirements.txt -r RAG/requirements.txt
       # Verrous à empreintes des images : déjà résolus, `--no-deps` évite une seconde résolution.
       - run: pip-audit --no-deps --disable-pip -r docker/rag-api/requirements.lock -r docker/rag-api/requirements-test.lock
-      # Image d'export : 6 avis transformers 4.57.6 acceptés (TODO.md §6) — modèle ou fichier malveillant
+      # Image d'export : 7 avis transformers 4.57.6 acceptés (TODO.md §6) — modèle ou fichier malveillant
       # (l'export n'accepte que deux révisions épinglées par SHA), `Trainer` avec torch < 2.6 (image : 2.14.1),
-      # conversion X-CLIP : aucun chemin utilisé. Tout nouvel avis fait échouer l'étape.
+      # conversion X-CLIP, commande `transformers serve` (l'image ne lance que export_model.py) : aucun chemin
+      # utilisé. Tout nouvel avis fait échouer l'étape.
       - run: >-
           pip-audit --no-deps --disable-pip -r docker/embeddings/requirements-export.txt
           --ignore-vuln PYSEC-2025-217 --ignore-vuln PYSEC-2026-2288
           --ignore-vuln PYSEC-2026-2289 --ignore-vuln PYSEC-2026-2290
           --ignore-vuln PYSEC-2026-3929 --ignore-vuln PYSEC-2026-4174
+          --ignore-vuln CVE-2026-145808
 
   images:
     name: Scan des images (Trivy)

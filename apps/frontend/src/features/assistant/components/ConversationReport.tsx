@@ -12,9 +12,9 @@ import { AssistantMessageText } from './AnswerBlock'
 const STATUS_LABELS: Record<AnswerStatus, MessageDescriptor> = {
   answered: msg`Réponse fondée sur les sources`,
   partial: msg`Réponse partielle`,
-  not_in_sources: msg`Aucune fiche correspondante dans les sources`,
-  out_of_scope: msg`Question hors du périmètre de l'outil`,
-  unverifiable: msg`Réponse non vérifiable : seules les fiches retrouvées sont citées`,
+  not_in_sources: msg`Aucun résultat dans les sources`,
+  out_of_scope: msg`Question hors du périmètre de Genomica`,
+  unverifiable: msg`Réponse retenue par les contrôles de fidélité : seules les sources citées sont listées`,
   conversational: msg`Message de conversation`,
 }
 

@@ -45,9 +45,10 @@ MinIO et l'API restent privés (tunnel SSH ou WireGuard).
       image de base récente par empreinte (B1/B2 de l'audit DevOps), reconstruire, recette, puis passer
       `airflow` en `blocking: true` dans le job `images` de la CI. Détail : `reference/scan_images.md`.
 - [ ] **Image rag-api : 4 failles hautes** dans les paquets Debian de `python:3.12-slim` : nouvelle empreinte.
-- [ ] **`transformers` 4.57.6 de l'image d'export** (`docker/embeddings/requirements-export.txt`) : 6 avis
-      (PYSEC-2025-217, PYSEC-2026-2288 à 2290, 3929, 4174), acceptés dans la CI car aucun chemin n'est utilisé
-      (modèles épinglés par SHA, pas de `Trainer`, torch 2.14.1). Passer en ≥ 5.10 change sans doute l'export
+- [ ] **`transformers` 4.57.6 de l'image d'export** (`docker/embeddings/requirements-export.txt`) : 7 avis
+      (PYSEC-2025-217, PYSEC-2026-2288 à 2290, 3929, 4174, CVE-2026-145808 publié le 06/12/2026), acceptés dans
+      la CI car aucun chemin n'est utilisé (modèles épinglés par SHA, pas de `Trainer`, torch 2.14.1, jamais
+      `transformers serve` : l'image ne lance que `export_model.py`). Passer en ≥ 5.10 change sans doute l'export
       ONNX, donc l'empreinte du modèle et tout l'index : à décider par mesure (canari), pas en passant.
 
 ## 4. RAG — terminer les mesures

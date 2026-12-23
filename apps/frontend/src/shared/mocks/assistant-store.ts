@@ -61,18 +61,21 @@ type Canned = Pick<AssistantMessage, 'status' | 'scopeReason' | 'content' | 'sou
 
 const OUT_OF_SCOPE: Record<ScopeReason, string> = {
   counting:
-    "Cet outil retrouve les fiches ClinVar les plus pertinentes pour une question ; il ne compte pas les variants et ne dresse pas de liste exhaustive. Un comptage relève d'une analyse dédiée de ClinVar.",
-  acmg: "Cet outil ne classe pas les variants selon les critères ACMG : il restitue la classification déposée dans ClinVar. La classification reste l'acte du biologiste.",
+    "Genomica retrouve les informations ClinVar les plus pertinentes pour une question ; il ne compte pas les variants et ne dresse pas de liste exhaustive. Un comptage relève d'une analyse dédiée de ClinVar : l'écran Analytique donne les répartitions par gène, par classification et par niveau de revue.",
+  acmg: "Genomica ne classe pas les variants selon les critères ACMG : il restitue la classification déposée dans ClinVar. La classification reste l'acte du biologiste.",
   frequency:
-    'Les fréquences en population (gnomAD, cohortes africaines) ne font pas partie des sources de cet outil, qui s’appuie sur ClinVar, MedGen, HPO et NCBI Gene.',
+    'Les fréquences en population (gnomAD, cohortes africaines) ne font pas partie des sources de Genomica, qui s’appuie sur ClinVar, MedGen, HPO, NCBI Gene et RefSeq.',
   clinical_advice:
-    "Cet outil ne donne pas de conseil de prise en charge ni d'interprétation clinique : il restitue ce que ClinVar documente.",
-  other: 'Cette question sort du périmètre de l’outil, limité aux données ClinVar du panel de 18 gènes.',
+    "Genomica ne donne pas de conseil de prise en charge ni d'interprétation clinique : il restitue ce que ClinVar documente sur un variant.",
+  other:
+    'Cette demande sort du périmètre de Genomica, qui répond uniquement sur les variants, les gènes et les maladies de son panel de 18 gènes (ClinVar, MedGen, HPO, NCBI Gene, RefSeq). Par exemple : « BRCA2 c.5946del est-il pathogène ? »',
   gene_out_of_panel:
-    "Ce gène ne fait pas partie du panel de l'outil (12 gènes du cancer du sein, 6 gènes de la drépanocytose et des modificateurs de l'hémoglobine fœtale) : aucune fiche n'est disponible.",
+    "Ce gène ne fait pas partie du panel de Genomica (12 gènes du cancer du sein, 6 gènes de la drépanocytose et des modificateurs de l'hémoglobine fœtale) : Genomica n'a aucune donnée sur lui.",
 }
 
-const NO_DOCUMENT = 'Aucune fiche ClinVar du panel ne correspond à cette question.'
+// Same text as NO_DOCUMENT in RAG/src/generation/messages.py.
+const NO_DOCUMENT =
+  "Je n'ai trouvé aucune information ClinVar qui réponde à cette question parmi les 18 gènes couverts par Genomica.\nPour une recherche précise, indiquez le gène et le variant (notation c. ou p., ou identifiant rs), par exemple : « BRCA2 c.5946del est-il pathogène ? »"
 
 const outOfScope = (reason: ScopeReason): Canned => ({
   status: 'out_of_scope',

@@ -82,14 +82,10 @@ def test_question_keeps_gt_and_identifiers_intact():
     assert "c.68A>G &amp; rs334" in message
 
 
-# Empreinte de generation-v6 : le prompt français n'a pas changé en v7 (seul l'anglais est ajouté).
-V6_FRENCH_SHA = "0d50c2548264950d3adcdde6902b463e06dbc1c20c97514266436608c0681f4a"
-
-
-def test_prompt_version_is_v7_and_the_french_prompt_keeps_its_v6_fingerprint():
-    assert prompt.GENERATION_PROMPT_VERSION == "generation-v7"
-    assert prompt.GENERATION_PROMPT_SHA == prompt.GENERATION_PROMPT_SHAS["fr"] == V6_FRENCH_SHA
-    assert prompt.GENERATION_PROMPT_SHAS["en"] != V6_FRENCH_SHA
+def test_prompt_version_is_v8_with_one_fingerprint_per_language():
+    assert prompt.GENERATION_PROMPT_VERSION == "generation-v8"
+    assert prompt.GENERATION_PROMPT_SHA == prompt.GENERATION_PROMPT_SHAS["fr"]
+    assert prompt.GENERATION_PROMPT_SHAS["en"] != prompt.GENERATION_PROMPT_SHAS["fr"]
 
 
 def test_english_prompt_keeps_clinvar_terms_and_english_list_tail():
@@ -99,9 +95,37 @@ def test_english_prompt_keeps_clinvar_terms_and_english_list_tail():
     assert "ClinVar does not document any phenotype for this variant" in english
 
 
-def test_system_prompt_asks_for_concise_answers_and_short_lists():
-    assert "Be concise: at most 1 500 characters" in prompt.SYSTEM_PROMPT
-    assert "at most 5 items" in prompt.SYSTEM_PROMPT
+@pytest.mark.parametrize("language,labels", [
+    ("fr", ("**Classification** :", "**Variant** :", "**Maladies associées** :", "**Phénotypes** :")),
+    ("en", ("**Classification**:", "**Variant**:", "**Associated diseases**:", "**Phenotypes**:")),
+])
+def test_prompt_asks_for_a_complete_structured_answer(language, labels):
+    system = prompt.SYSTEM_PROMPTS[language]
+    assert all(label in system for label in labels)
+    assert "at most 2 500 characters" in system and "at most 8 items" in system
+    assert "opening sentence that answers directly" in system
+
+
+def test_prompt_routes_unrelated_requests_to_other():
+    for system in prompt.SYSTEM_PROMPTS.values():
+        assert 'programming, general knowledge, writing, small talk): status "out_of_scope", scope_reason "other"' \
+            in system.replace("\n", " ")
+
+
+def test_french_prompt_translates_every_review_status_with_its_stars():
+    for french, stars in messages.REVIEW_STATUS_FR.values():
+        assert french in prompt.SYSTEM_PROMPT
+    assert "revu par un panel d'experts (3 étoiles sur 4)" in prompt.SYSTEM_PROMPT
+    assert "critères fournis, un seul soumissionnaire (1 étoile sur 4)" in prompt.SYSTEM_PROMPT
+
+
+def test_review_status_table_matches_the_gold_star_table():
+    from transformations.silver_to_gold_analytique import _REVIEW_STATUS_STARS
+
+    assert {status: stars for status, (_, stars) in messages.REVIEW_STATUS_FR.items()} == _REVIEW_STATUS_STARS
+
+
+def test_french_prompt_keeps_its_list_tail():
     assert "et N autres (voir la fiche ClinVar)" in prompt.SYSTEM_PROMPT
 
 
@@ -118,3 +142,24 @@ def test_history_sentence_is_written_by_the_code():
 
 def test_system_prompt_forbids_document_ids_in_the_text():
     assert "never write a document id (D1, D2…) in the answer text" in prompt.SYSTEM_PROMPT
+
+
+@pytest.mark.parametrize("message", [
+    messages.NO_DOCUMENT, messages.NO_DOCUMENT_EN, messages.UNVERIFIABLE_NO_SOURCE,
+    messages.VARIANT_WITHOUT_ANSWER, messages.VARIANT_WITHOUT_ANSWER_EN,
+    messages.identifiers_not_found(["c.1A>G"]), messages.OUT_OF_SCOPE["other"], messages.OUT_OF_SCOPE["gene_out_of_panel"],
+])
+def test_no_answer_messages_speak_the_reader_s_language(message):
+    # « Fiche » est le vocabulaire interne de l'index : un message sans réponse dit ce qui manque et quoi faire.
+    assert "fiche" not in message.lower() and "record" not in message.lower()
+
+
+def test_no_document_message_says_what_to_do_next():
+    assert "18 gènes" in messages.NO_DOCUMENT and "BRCA2 c.5946del" in messages.NO_DOCUMENT
+    assert "18 genes" in messages.NO_DOCUMENT_EN and "BRCA2 c.5946del" in messages.NO_DOCUMENT_EN
+
+
+def test_french_prompt_translates_variant_types_and_fixes_the_list_separator():
+    assert all(french in prompt.SYSTEM_PROMPT for french in messages.VARIANT_TYPE_FR.values())
+    assert 'Separate list items with " ; "' in prompt.SYSTEM_PROMPT
+    assert 'Separate list items with "; "' in prompt.SYSTEM_PROMPTS["en"]

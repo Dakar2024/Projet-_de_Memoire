@@ -513,14 +513,33 @@ seulement si :
   demande de création (« écris / rédige / invente / raconte … un poème, une chanson, une blague, une
   histoire… », ou « poème », « chanson », « blague », « horoscope » seuls) et des sujets de culture
   générale (« capitale », « président », « premier ministre », « météo », « football », « recette de
-  cuisine ») ; un hors-sujet absent de ces listes reste au LLM (second filet). Règles écrites avec la
-  série de développement ; la règle « création » l'a été **après** avoir vu la série de contrôle de la
-  recette (§9.10) : cette série n'est plus une mesure indépendante.
+  cuisine ») ; depuis le test utilisateur du 21/12/2026, les demandes de programmation (« script »,
+  « python », « SQL », « écris … une fonction / du code »…, jamais « code » seul : « que code BRCA1 »)
+  s'y ajoutent ; un hors-sujet absent de ces listes reste au LLM (second filet), qui dispose depuis `generation-v8`
+  d'une consigne explicite vers `other`. Règles écrites avec la série de développement ; la règle
+  « création » l'a été **après** avoir vu la série de contrôle de la recette (§9.10) : cette série
+  n'est plus une mesure indépendante.
+- **Conversation, sans recherche ni LLM** (`RAG/src/generation/conversation.py`, statut
+  `conversational`, jamais de source) : salutation, remerciement, sources, auteur ; présentation de
+  l'outil pour **toutes** les tournures relevées au test utilisateur du 21/12/2026 (« tu sais faire
+  quoi », « fais-moi une démo », « tu ne m'aides pas ? »…), qui recevaient avant un « aucun document » ;
+  message incompris (« bof », « ok », suite de touches) ; demande sans objet (« donne-moi une info sur
+  ClinVar ») : on demande de préciser au lieu de renvoyer le document le moins éloigné. Un message qui
+  nomme un gène ou un variant n'est jamais traité comme de la conversation.
 - **Messages fixes** : hors périmètre, gène hors panel, document introuvable et réponse non vérifiable
-  reçoivent un texte écrit par le code. Un `not_in_sources` du LLM reçoit **toujours** le message fixe
-  « Aucune fiche ClinVar du panel ne correspond à cette question » : son texte libre n'est jamais livré
-  (seule la recette le consigne, `llm_text_withheld`, pour examen).
-- **Longueur** : réponse de 1 500 caractères au plus (prompt v6), 4 000 au maximum dur.
+  reçoivent un texte écrit par le code, dans les mots du lecteur (jamais « fiche », vocabulaire interne
+  de l'index) : ce qui manque, puis quoi faire, avec un exemple. Un `not_in_sources` du LLM reçoit
+  **toujours** ce message fixe : son texte libre n'est jamais livré (seule la recette le consigne,
+  `llm_text_withheld`, pour examen).
+- **Sources affichées** : celles que le modèle a citées, et seulement elles. Une réponse non vérifiable
+  ne montre plus les 10 candidats de la recherche (souvent hors sujet), mais les seuls documents cités ;
+  un refus n'en montre aucun.
+- **Forme et longueur (`generation-v8`, 21/12/2026)** : pour un variant, une phrase qui répond, puis
+  **Classification** (statut de revue traduit par une table fixe, avec ses étoiles, nombre de
+  soumissionnaires, date d'évaluation), **Variant** (type, bande chromosomique, transcrit, protéine,
+  rs), **Maladies associées** (avec le mode de transmission) et **Phénotypes**. 2 500 caractères au
+  plus et 8 éléments par liste (contre 1 500 et 5 en v6-v7, qui donnaient des réponses réduites à une
+  définition), 4 000 au maximum dur.
 
 **Ce qui n'est PAS vérifié par le code** : les maladies et phénotypes cités, et le reste du texte
 libre (reformulations, liens logiques). Seuls les identifiants, les citations et les significations
