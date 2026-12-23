@@ -255,5 +255,7 @@ def build_panel_dag(panel: str, genes: list[str]) -> DAG:
     return dag
 
 
-dag_genomic_pipeline_brca = build_panel_dag("brca", PANELS["brca"])
-dag_genomic_pipeline_sickle = build_panel_dag("sickle", PANELS["sickle"])
+# Un DAG par panel de `ingestion.config.PANEL_GENES` : ajouter un panel n'exige aucune ligne de code ici.
+# Airflow découvre les DAG dans les globales du module, d'où l'affectation par nom.
+for _panel, _genes in PANELS.items():
+    globals()[f"dag_genomic_pipeline_{_panel}"] = build_panel_dag(_panel, _genes)
