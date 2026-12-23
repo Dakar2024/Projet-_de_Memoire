@@ -12,35 +12,53 @@ la liste complète des conditions et des soumissions avant de la compter comme �
 
 ## Résultat (23/12/2026)
 
-**11/11 fiches conformes** sur les six éléments, et les 11 documents RAG conformes (faits, lien de citation,
-sentinelles). Sources annexes : 4/5 conformes, MedGen en écart expliqué par une évolution de la source (fin de
-fichier).
+| Contrôle | Résultat |
+|---|---|
+| **Lecture des fiches (7a, règle du § 8.3 : maladies comparées au concept près)** | **11/11 conformes** (Wilson 95 % : [74,1 ; 100] %) |
+| Contrôle automatique au libellé exact (règles de 7b, `--confronter`) | 7/11 conformes ; 4 « écarts », tous sur les maladies, tous des renommages par ClinVar (tableau ci-dessous) |
+| Documents RAG (faits, lien de citation, sentinelles, OMIM cités) | 11/11 conformes |
+| Sources annexes (§ 8.5) | 4/5 conformes ; MedGen en écart expliqué par une évolution de la source (fin de fichier) |
+
+**Renommages par ClinVar depuis l'archive d'octobre.** Chaque libellé ci-dessous désigne un seul concept MedGen,
+celui que ClinVar affiche aujourd'hui sous un nouveau nom préféré ; l'ancien nom reste un synonyme du concept dans
+l'enregistrement. Aucune maladie n'est fausse ; le libellé du lac date de l'archive, et le run mensuel suivant
+reprend les noms courants.
+
+| Fiche | Notre libellé (archive 2026-10) | Concept MedGen | Libellé ClinVar le 23/12/2026 |
+|---|---|---|---|
+| 1, 4 | Breast neoplasm | C1458155 | Neoplasm of breast |
+| 1, 4 | Hereditary breast ovarian cancer syndrome | C0677776 | Hereditary breast and ovarian cancer syndrome |
+| 1 | Malignant tumor of urinary bladder | C0005684 | Malignant neoplasm of urinary bladder |
+| 4 | Malignant tumor of breast | C0006142 | Malignant neoplasm of breast |
+| 10 | Anemia, nonspherocytic hemolytic, due to G6PD deficiency | C2720289 | G-6-PD class I variant anemia |
+| 11 | beta Thalassemia | C0005283 | Beta thalassemia |
 
 **Méthode.** Chaque valeur de cette grille a été confrontée le 23/12/2026 par deux voies :
 1. **la fiche web** de chaque variant (page `clinvar/variation/<id>/` rendue, puis lue) : titre, encadré
    « Germline », statut de revue, « Last evaluated », lien dbSNP, tableau « Conditions » avec le lien MedGen de
    chaque condition ;
-2. **l'enregistrement ClinVar** lu par les E-utilities du NCBI :
-   - `esummary` (db=clinvar) : titre, classification germinale, statut de revue, date, dbSNP, type, soumissions ;
-   - `efetch` (rettype=vcv) : toutes les conditions de tous les RCV avec leurs synonymes (règle P-E3b-1), les
-     numéros OMIM cités et la bande cytogénétique ;
-   - sources annexes : `esummary` gene, nuccore et medgen, l'API HPO et `esearch` clinvar pour le rs.
+2. **l'enregistrement ClinVar** lu par les E-utilities du NCBI, avec la logique de comparaison de 7b
+   (`src/evaluation/clinvar_agreement.py`), rejouable par :
+   `python scripts/verifier_justesse.py --confronter` (détail dans `data/experiments/e3b/confrontation_7a.json`) ;
+   puis le concept MedGen de chaque maladie en écart, lu dans le même enregistrement ;
+3. sources annexes : `esummary` gene, nuccore et medgen, l'API HPO et `esearch` clinvar pour le rs.
 
-La comparaison a été faite par script, sans recopie manuelle, en relisant nos valeurs dans cette grille. Les
-maladies se comparent au nom près parmi les noms et synonymes de l'enregistrement : « Breast neoplasm » (nous)
-et « Neoplasm of breast » (page) désignent le même concept MedGen (C1458155) : la page affiche le nom préféré,
-l'archive un synonyme, et le synonyme figure dans l'enregistrement.
-Les modes de transmission (MedGen) et les phénotypes (HPO) des documents ne figurent pas sur la fiche ClinVar :
-ils relèvent des contrôles des sources annexes.
+Nos valeurs sont relues dans cette grille par le script (`parse_grid`, testé par aller-retour avec le rendu) :
+aucune recopie manuelle. Les modes de transmission (MedGen) et les phénotypes (HPO) des documents ne figurent pas
+sur la fiche ClinVar : ils relèvent des contrôles des sources annexes.
 
 **Fiche 8 — forme du titre.** La page web affiche « NM_000314.8(PTEN):c.141_142inv (p.Arg47_Asn48delinsSerHis) » ;
 le nom officiel de la variation (archive mensuelle, `esummary`) est « NM_000314.8(PTEN):c.141_142inv », identique au
 nôtre au caractère près. La page compose son titre en ajoutant la conséquence protéique : différence d'affichage,
 pas d'écart de donnée.
 
-**Vérification assistée.** Ces contrôles ont été exécutés par l'assistant de développement, sur instruction de
-l'étudiant, et leurs sorties relues. Pour l'appropriation, l'étudiant rouvre lui-même au moins deux fiches (par
-exemple n° 1 et n° 11) avant la soutenance.
+**Fiche 4 — soumissions.** 22 soumissions le 23/12/2026 contre 20 dans l'archive : soumissions postérieures,
+signification, statut et date inchangés.
+
+**Qui a vérifié.** La confrontation a été exécutée par l'assistant de développement, avec l'autorisation explicite
+de l'étudiant donnée le 23/12/2026, et ses sorties ont été relues une à une. Elle est rejouable par la commande
+ci-dessus. Recommandé avant la soutenance : rouvrir soi-même deux fiches (par exemple n° 1 et n° 11) pour pouvoir
+les commenter.
 
 ## Fiches
 

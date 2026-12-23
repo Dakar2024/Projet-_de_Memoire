@@ -28,7 +28,7 @@ réussie ne dit rien du comportement en panne.
 | 4 | Idempotence du rejeu | Relancer ne corrompt rien | ✅ vérifié sur le lac réel |
 | 5 | Comportement en panne | Le système échoue proprement | ✅ six scénarios joués, deux défauts corrigés (D-E3b-2, D-E3b-3), la réserve O-E3b-2 levée |
 | 6 | Restauration | Les données sont récupérables | ✅ restauration complète sur pile vide, rejeu ; un défaut corrigé (D-E3b-1) |
-| 7 | **Justesse métier** | Les données correspondent à la réalité | 7b ✅ 400/400 contre l'API ClinVar ; 7a ✅ 11/11 fiches conformes (23/12/2026), sources annexes 4/5 + MedGen expliqué — §8 |
+| 7 | **Justesse métier** | Les données correspondent à la réalité | 7b ✅ 400/400 contre l'API ClinVar ; 7a ✅ 11/11 fiches conformes au concept près (23/12/2026 ; 7/11 au libellé exact, 4 renommages ClinVar postérieurs à l'archive), sources annexes 4/5 + MedGen expliqué — §8 |
 
 **Le niveau 7 est celui qui compte pour un jury de génomique**, et c'est le seul qu'aucun
 programme ne peut produire à votre place.
@@ -409,7 +409,8 @@ mais pas infinie, et c'est ce que surveillera le tableau de bord Infrastructure.
 | 11 | ☑ | ☑ | ☑ | ☑ | — | ☑ | ☑ conforme ☐ mise à jour postérieure ☐ **écart** |
 
 **Taux de concordance = (conformes + mises à jour postérieures) / 11 = 11/11** (Wilson 95 % :
-[74,1 ; 100] %). C'est ce chiffre qui a sa place dans le mémoire, accompagné du détail de tout écart constaté.
+[74,1 ; 100] %), maladies comparées au concept MedGen près ; au libellé exact, 7/11, les 4 écarts étant des
+renommages par ClinVar postérieurs à l'archive (détail dans la grille). C'est ce chiffre qui a sa place dans le mémoire, accompagné du détail de tout écart constaté.
 
 ### Sources annexes
 

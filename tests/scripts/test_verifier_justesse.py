@@ -6,7 +6,9 @@ from scripts.verifier_justesse import (
     GridEntry,
     ProtocolCase,
     allocate,
+    confront_grid,
     draw_sample,
+    parse_grid,
     render_grid,
     resolve_sample,
     summarize,
@@ -162,3 +164,81 @@ def test_render_grid_has_one_summary_row_per_variant():
     grid = _grid([_entry(), _entry(case=ProtocolCase(9, "1336926", "multi-gènes", {}))])
     summary = grid.split("## Grille", 1)[1]
     assert summary.count("☐ conforme ☐ mise à jour postérieure ☐ **écart**") == 2
+
+
+def _brca1_entry() -> GridEntry:
+    return _entry(
+        case=ProtocolCase(1, "37392", "BRCA1", {}),
+        variant=SilverVariant(
+            variation_id="37392", name="NM_007294.4(BRCA1):c.116G>A (p.Cys39Tyr)",
+            significance="Pathogenic/Likely pathogenic", review_status="criteria provided, multiple submitters, no conflicts",
+            last_evaluated="Jul 14, 2026", rs_dbsnp=80357498,
+            diseases=frozenset({"Breast neoplasm", "Disease | with a pipe"}),
+        ),
+        clinvar_url="https://www.ncbi.nlm.nih.gov/clinvar/variation/37392/",
+    )
+
+
+def test_parse_grid_reads_back_exactly_what_render_grid_wrote():
+    entries = [_brca1_entry(), _entry()]
+
+    assert parse_grid(_grid(entries)) == [entry.variant for entry in entries]
+
+
+def test_parse_grid_ignores_ticked_boxes_and_appended_notes():
+    grid = _grid([_entry()]).replace("| ☐ |", "| ☑ |").replace("## Fiches\n", "## Résultat\n\nNote libre.\n\n## Fiches\n")
+
+    assert parse_grid(grid) == [_entry().variant]
+
+
+def test_parse_grid_names_the_record_with_a_missing_field():
+    grid = "\n".join(line for line in _grid([_entry()]).splitlines() if not line.startswith("| dbSNP"))
+
+    with pytest.raises(ValueError, match="1018969.*dbSNP"):
+        parse_grid(grid)
+
+
+class _FakeClinvar:
+    """E-utilities simulées : un résumé et un XML VCV par identifiant."""
+
+    def __init__(self, records: dict[str, dict], conditions: dict[str, list[str]]):
+        self.records, self.conditions = records, conditions
+
+    def efetch(self, *, db, uids, rettype, is_variationid):
+        archives = "".join(
+            f'<VariationArchive VariationID="{uid}"><RCVList>'
+            + "".join(f"<RCVAccession><ClassifiedCondition>{name}</ClassifiedCondition></RCVAccession>"
+                      for name in self.conditions.get(uid, []))
+            + "</RCVList></VariationArchive>"
+            for uid in uids
+        )
+        return f"<ClinVarResult-Set>{archives}</ClinVarResult-Set>"
+
+    def esummary_many(self, *, db, uids):
+        return {uid: self.records[uid] for uid in uids}
+
+
+def _record(uid, title, significance, review_status, last_evaluated, rs=()):
+    return {"uid": uid, "title": title, "germline_classification": {
+        "description": significance, "review_status": review_status, "last_evaluated": last_evaluated},
+        "variation_set": [{"variation_xrefs": [{"db_source": "dbSNP", "db_id": str(r)} for r in rs]}]}
+
+
+def test_confront_grid_applies_the_7b_rules_to_each_record_of_the_grid():
+    grid = _grid([_entry(), _brca1_entry()])
+    client = _FakeClinvar(
+        records={
+            "1018969": _record("1018969", "NM_000314.8(PTEN):c.141_142inv", "Pathogenic",
+                               "criteria provided, single submitter", "2024/07/22 00:00"),
+            # Signification changée, mais évaluée après notre archive : mise à jour légitime (piège 1).
+            "37392": _record("37392", "NM_007294.4(BRCA1):c.116G>A (p.Cys39Tyr)", "Pathogenic",
+                             "criteria provided, multiple submitters, no conflicts", "2026/11/02 00:00", rs=[80357498]),
+        },
+        conditions={"1018969": ["PTEN hamartoma tumor syndrome"],
+                    "37392": ["Breast neoplasm", "Disease | with a pipe", "not provided"]},
+    )
+
+    comparisons = confront_grid(grid, client)
+
+    assert [(c.variation_id, c.verdict) for c in comparisons] == [
+        ("1018969", Verdict.AGREES), ("37392", Verdict.LATER_UPDATE)]

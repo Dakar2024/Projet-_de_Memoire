@@ -7,7 +7,7 @@ Critères fixés **avant** les mesures. Pile isolée `genomique-e3b` (spec § 3)
 |---|---|
 | 6 — Restauration | ✅ conforme ; un défaut du pipeline trouvé (D-E3b-1), **corrigé et revérifié** |
 | 5 — Comportement en panne | ✅ six scénarios joués ; deux défauts trouvés et corrigés (D-E3b-2, D-E3b-3) ; réserve O-E3b-2 **levée** le 26/10 |
-| 7a — Onze fiches | ✅ 11/11 conformes le 23/12/2026 (fiches web + E-utilities, `reference/grille_justesse_e3b.md`) ; sources annexes 4/5, MedGen en écart expliqué par une évolution de la source ; un défaut trouvé en préparant la grille (D-E3b-4), **corrigé** |
+| 7a — Onze fiches | ✅ 11/11 conformes au concept près le 23/12/2026 (fiches web + E-utilities, `reference/grille_justesse_e3b.md`) ; 7/11 au libellé exact, 4 renommages ClinVar postérieurs à l'archive ; sources annexes 4/5, MedGen en écart expliqué par une évolution de la source ; un défaut trouvé en préparant la grille (D-E3b-4), **corrigé** |
 | 7b — 400 variants contre l'API ClinVar | ✅ 400/400 conformes, Wilson 95 % [99,05 ; 100] ; règle des maladies corrigée après mesure (P-E3b-1), les deux résultats donnés |
 | Clôture (26/10/2026) | pile isolée démontée (`down -v`, `data/e3b` supprimé) ; pile principale saine, lac intact (97 210 documents, 97 192 variants) ; `evaluation.md` et `TODO.md` mis à jour |
 

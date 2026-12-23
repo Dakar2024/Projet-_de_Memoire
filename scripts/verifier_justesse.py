@@ -6,18 +6,23 @@
 7a, manuel : `--grille` pré-remplit la grille des onze fiches du protocole avec nos valeurs
 (`grille_justesse_e3b.md` dans le dossier de sortie, le dépôt étant monté en lecture seule dans le
 scheduler ; copiée ensuite dans `reference/`), que l'utilisateur confronte au site de ClinVar.
+`--confronter` rejoue la part automatisable de cette confrontation : il relit nos valeurs dans la grille
+(`--grille-fichier`) et les compare aux E-utilities avec les règles de 7b (`confrontation_7a.json`) ; sans
+lac, il tourne aussi sur l'hôte.
 Lecture seule du lac : à lancer dans le scheduler principal, hors de tout run (quota NCBI).
 """
 from __future__ import annotations
 
 import argparse
 import csv
+import datetime as dt
 import json
 import math
+import re
 import sys
 import xml.etree.ElementTree as ET
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
@@ -47,6 +52,13 @@ XML_BATCH_SIZE = 20
 OUTPUT_DIR = Path(__file__).parent.parent / "data" / "experiments" / "e3b"
 FIELDS = ("name", "significance", "review_status", "last_evaluated", "rs_dbsnp", "diseases")
 GRID_NAME = "grille_justesse_e3b.md"
+GRID_REFERENCE = Path(__file__).parent.parent / "reference" / GRID_NAME
+_GRID_RECORD = re.compile(r"^Fiche : https://www\.ncbi\.nlm\.nih\.gov/clinvar/variation/(\d+)/", re.MULTILINE)
+# Ligne d'élément d'une fiche, case cochée ou non ; `\|` est un `|` échappé par `_cell`.
+_GRID_ROW = re.compile(r"^\| (?P<label>[^|]+?) \| (?P<value>(?:\\\||[^|])*?) \| [☐☑] \|$", re.MULTILINE)
+# Début du libellé de chaque élément dans `_render_entry` -> champ de `SilverVariant`.
+_GRID_FIELDS = {"Nom HGVS": "name", "Signification": "significance", "Statut de revue": "review_status",
+                "Last evaluated": "last_evaluated", "dbSNP": "rs_dbsnp", "Maladies": "diseases"}
 # Motifs qu'un document RAG ne doit jamais contenir (`reference/evaluation.md` § 8.4).
 SENTINEL_PATTERNS = ("rs-1", "None", "Last evaluated: -.", "Review status: -")
 VERDICT_CELL = "☐ conforme ☐ mise à jour postérieure ☐ **écart**"
@@ -339,6 +351,49 @@ def render_grid(
     return "\n".join(lines)
 
 
+def _uncell(text: str) -> str:
+    return text.replace("\\|", "|")
+
+
+def _grid_variant(variation_id: str, block: str) -> SilverVariant:
+    """Relit les six valeurs d'une fiche de la grille ; lève `ValueError` en nommant le champ absent."""
+    rows = {match["label"]: match["value"] for match in _GRID_ROW.finditer(block)}
+    values: dict[str, str] = {}
+    for prefix, field in _GRID_FIELDS.items():
+        found = [value for label, value in rows.items() if label.startswith(prefix)]
+        if not found:
+            raise ValueError(f"fiche {variation_id} : champ {prefix} absent de la grille")
+        values[field] = found[0]
+    diseases = values["diseases"]
+    return SilverVariant(
+        variation_id=variation_id,
+        name=_uncell(values["name"].removeprefix("`").removesuffix("`")),
+        significance=_uncell(values["significance"]),
+        review_status=_uncell(values["review_status"]),
+        last_evaluated=values["last_evaluated"],
+        rs_dbsnp=-1 if values["rs_dbsnp"] == _dbsnp(-1) else int(values["rs_dbsnp"].removeprefix("rs")),
+        diseases=frozenset() if diseases == "aucune" else frozenset(_uncell(name) for name in diseases.split("<br>")),
+    )
+
+
+def parse_grid(text: str) -> list[SilverVariant]:
+    """Relit nos valeurs dans une grille rendue par `render_grid`, cases cochées ou non (inverse du rendu)."""
+    variants = []
+    for block in text.split("\n### ")[1:]:
+        block = block.split("\n## ", 1)[0]
+        match = _GRID_RECORD.search(block)
+        if match is not None:
+            variants.append(_grid_variant(match.group(1), block))
+    return variants
+
+
+def confront_grid(grid_text: str, client) -> list[Comparison]:
+    """Compare chaque fiche de la grille 7a à son enregistrement ClinVar courant, avec les règles de 7b."""
+    ours = parse_grid(grid_text)
+    theirs = fetch_summaries(client, [variant.variation_id for variant in ours])
+    return [compare(variant, theirs.get(variant.variation_id)) for variant in ours]
+
+
 def _preferred_medgen_name(conceptmeta_xml: str) -> str:
     """Premier nom préféré du XML de concept MedGen, avec sa source (`SAB`)."""
     for name in ET.fromstring(f"<root>{conceptmeta_xml}</root>").iter("Name"):
@@ -448,17 +503,40 @@ def run_compare(draw: Path, output_dir: Path) -> None:
     print(json.dumps(summary, indent=1))
 
 
+def run_confront(grid: Path, output: Path) -> None:
+    from scripts.ingest_ncbi_gene import build_client
+
+    comparisons = confront_grid(grid.read_text("utf-8"), build_client())
+    report = {
+        "checked_on": dt.datetime.now(dt.UTC).date().isoformat(),
+        "grid": str(grid),
+        "summary": summarize(comparisons),
+        "comparisons": [
+            {"variation_id": c.variation_id, "verdict": c.verdict.value, "checks": [asdict(k) for k in c.checks]}
+            for c in comparisons
+        ],
+    }
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(json.dumps(report["summary"], indent=1))
+    print(f"détail → {output}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--tirage", action="store_true", help="tirer et figer l'échantillon")
     action.add_argument("--comparer", action="store_true", help="comparer l'échantillon figé à ClinVar")
     action.add_argument("--grille", action="store_true", help="pré-remplir la grille 7a des onze fiches")
+    action.add_argument("--confronter", action="store_true", help="confronter les fiches de la grille 7a à ClinVar")
+    parser.add_argument("--grille-fichier", type=Path, default=GRID_REFERENCE, help="grille relue par --confronter")
     parser.add_argument("--sortie", type=Path, default=OUTPUT_DIR, help="dossier des résultats")
     args = parser.parse_args()
     draw = args.sortie / "tirage.json"
     if args.grille:
         run_grid(args.sortie / GRID_NAME)
+    elif args.confronter:
+        run_confront(args.grille_fichier, args.sortie / "confrontation_7a.json")
     elif args.tirage:
         run_draw(draw)
     else:
