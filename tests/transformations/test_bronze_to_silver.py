@@ -20,8 +20,10 @@ from transformations.bronze_to_silver import (
     _build_refseq_transcript,
     _check_month_order,
     _inheritance_with_fallback,
+    _last_month_with_inheritance,
     _load_clinvar_variants,
     _misaligned_disease_variants,
+    _months_between,
     _read_bronze_table,
     _write_clinvar_variant,
     _write_silver_snapshot,
@@ -964,7 +966,7 @@ def test_inheritance_fallback_keeps_fresh_modes_when_the_source_returns_some():
     fresh = pl.DataFrame({"cui": ["C1"], "mode_inheritance": ["Autosomal dominant inheritance"]})
     published = pl.DataFrame({"cui": ["C1"], "mode_inheritance": ["Autosomal recessive inheritance"]})
 
-    result = _inheritance_with_fallback(fresh, pl.DataFrame({"cui": ["C1"]}), published)
+    result = _inheritance_with_fallback(fresh, pl.DataFrame({"cui": ["C1"]}), published, None, "2026-12-01")
 
     assert result["mode_inheritance"].to_list() == ["Autosomal dominant inheritance"]
 
@@ -976,16 +978,63 @@ def test_inheritance_fallback_reuses_published_modes_of_concepts_still_present(c
         "panel": ["brca", "brca"],
     })
 
-    result = _inheritance_with_fallback(fresh, pl.DataFrame({"cui": ["C1"]}), published)
+    result = _inheritance_with_fallback(fresh, pl.DataFrame({"cui": ["C1"]}), published, "2026-11-01", "2027-01-01")
 
     assert result.to_dicts() == [{"cui": "C1", "mode_inheritance": "Autosomal dominant inheritance"}]
     assert "source dégradée" in caplog.text
+    assert "dernière transmission fournie par MedGen : 2026-11, âge 2 mois" in caplog.text
+
+
+def test_inheritance_fallback_says_when_the_origin_month_is_unknown(caplog):
+    fresh = pl.DataFrame(schema=_INHERITANCE_SCHEMA)
+    published = pl.DataFrame({"cui": ["C1"], "mode_inheritance": ["X-linked inheritance"], "panel": ["sickle"]})
+
+    _inheritance_with_fallback(fresh, pl.DataFrame({"cui": ["C1"]}), published, None, "2026-12-01")
+
+    assert "mois d'origine introuvable" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "months"),
+    [("2026-11-01", "2026-12-01", 1), ("2026-11-01", "2027-01-15", 2), ("2026-12-01", "2026-12-01", 0)],
+)
+def test_months_between_counts_calendar_months(start, end, months):
+    assert _months_between(start, end) == months
+
+
+def _seed_medgen_month(tmp_path, panel, month, conceptmeta):
+    partition = f"file://{tmp_path}/lake/bronze/medgen/dt={month}/panel={panel}"
+    buf = io.BytesIO()
+    pl.DataFrame({
+        "cui": ["C0002895"],
+        "esummary_json": [_json.dumps({"conceptid": "C0002895", "conceptmeta": conceptmeta})],
+    }).write_parquet(buf)
+    put_bytes(f"{partition}/data.parquet", buf.getvalue())
+    put_bytes(f"{partition}/_SUCCESS", b"")
+
+
+def test_last_month_with_inheritance_skips_months_without_modes_and_other_panels(tmp_path):
+    lake = f"file://{tmp_path}/lake"
+    empty = "<ModesOfInheritance></ModesOfInheritance>"
+    _seed_medgen_month(tmp_path, "sickle", "2026-10-01", CONCEPTMETA_TWO_MIM)
+    _seed_medgen_month(tmp_path, "sickle", "2026-11-01", CONCEPTMETA_TWO_MIM)
+    _seed_medgen_month(tmp_path, "sickle", "2026-12-01", empty)
+    _seed_medgen_month(tmp_path, "brca", "2026-12-15", CONCEPTMETA_TWO_MIM)
+
+    assert _last_month_with_inheritance("sickle", "2027-01-01", lake) == "2026-11-01"
+
+
+def test_last_month_with_inheritance_ignores_the_current_month(tmp_path):
+    lake = f"file://{tmp_path}/lake"
+    _seed_medgen_month(tmp_path, "sickle", "2026-12-01", CONCEPTMETA_TWO_MIM)
+
+    assert _last_month_with_inheritance("sickle", "2026-12-01", lake) is None
 
 
 def test_inheritance_fallback_stays_empty_without_a_published_version():
     fresh = pl.DataFrame(schema=_INHERITANCE_SCHEMA)
 
-    result = _inheritance_with_fallback(fresh, pl.DataFrame({"cui": ["C1"]}), None)
+    result = _inheritance_with_fallback(fresh, pl.DataFrame({"cui": ["C1"]}), None, None, "2026-12-01")
 
     assert result.is_empty()
 

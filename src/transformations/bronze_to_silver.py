@@ -12,7 +12,14 @@ from deltalake import DeltaTable
 from ingestion.config import BRONZE, PANEL_GENES
 from ingestion.errors import ConfigurationError, OutOfOrderMonthError, SourceSchemaError
 from ingestion.medgen import parse_medgen_conceptmeta
-from ingestion.storage import get_bytes, partition_uri, scan_parquet, storage_options
+from ingestion.storage import (
+    find_complete_partitions,
+    get_bytes,
+    layer_uri,
+    partition_uri,
+    scan_parquet,
+    storage_options,
+)
 from transformations.quality_check_silver import (
     SilverQualityError,
     find_disease_alignment_error,
@@ -28,6 +35,9 @@ _BRONZE_TECHNICAL_COLUMNS = ["_source_version", "_logical_date", "_ingested_at"]
 
 # Exemples d'`alleleid` cités au journal : assez pour retrouver le cas dans ClinVar, sans noyer le log.
 _LOGGED_EXAMPLES = 5
+
+# Date d'une partition dans son chemin (`.../dt=2026-12-01/panel=brca`).
+_PARTITION_DATE = re.compile(r"/dt=(\d{4}-\d{2}-\d{2})/")
 
 
 def _read_bronze_table(bronze_partition: str) -> pl.DataFrame:
@@ -332,23 +342,54 @@ def _build_medgen_tables(bronze_partition: str) -> tuple[pl.DataFrame, pl.DataFr
 
 
 def _inheritance_with_fallback(
-    fresh: pl.DataFrame, concept: pl.DataFrame, published: pl.DataFrame | None
+    fresh: pl.DataFrame,
+    concept: pl.DataFrame,
+    published: pl.DataFrame | None,
+    origin_month: str | None,
+    logical_date: str,
 ) -> pl.DataFrame:
-    """Reprend la transmission publiée si MedGen n'en renvoie aucune, limitée aux CUI encore présents.
-
-    Aucun mode pour tout un panel est une panne de la source (10/12/2026 : 0 sur 352, contre 85 sur 351
-    en novembre), pas une absence réelle ; sans version publiée, la table reste vide et le contrôle bloque.
-    """
+    """Reprend la transmission publiée si MedGen n'en renvoie aucune ; sans version publiée, le contrôle bloque."""
+    # MedGen a retiré la transmission de son esummary et de ses pages en décembre 2026 (0 sur 352 contre 85 sur
+    # 351 en novembre) : la reprise est durable, d'où l'âge de la donnée au journal.
     if not fresh.is_empty() or published is None:
         return fresh
     kept = published.filter(pl.col("cui").is_in(concept["cui"].to_list())).select(fresh.columns)
     if not kept.is_empty():
+        origin = (
+            f"dernière transmission fournie par MedGen : {origin_month[:7]}, "
+            f"âge {_months_between(origin_month, logical_date)} mois"
+            if origin_month
+            else "mois d'origine introuvable dans le Bronze"
+        )
         log.warning(
             "medgen_inheritance : source dégradée (aucun mode de transmission renvoyé), "
-            "%d ligne(s) reprises de la version publiée",
+            "%d ligne(s) reprises de la version publiée ; %s",
             kept.height,
+            origin,
         )
     return kept
+
+
+def _months_between(start_date: str, end_date: str) -> int:
+    """Nombre de mois calendaires entre deux dates ISO (`AAAA-MM-JJ`), le jour étant ignoré."""
+    start_year, start_month = int(start_date[:4]), int(start_date[5:7])
+    end_year, end_month = int(end_date[:4]), int(end_date[5:7])
+    return (end_year - start_year) * 12 + end_month - start_month
+
+
+def _last_month_with_inheritance(panel: str, logical_date: str, lake_uri: str | None) -> str | None:
+    """Date de la dernière partition Bronze MedGen antérieure qui contient au moins un mode de transmission."""
+    # Relit le Bronze, conservé sans purge, plutôt qu'ajouter une colonne : le schéma Silver reste inchangé.
+    partitions = find_complete_partitions(f"{layer_uri(BRONZE, lake_uri)}/medgen")
+    dated = []
+    for partition in partitions:
+        match = _PARTITION_DATE.search(partition)
+        if match and partition.endswith(f"/panel={panel}") and match.group(1) < logical_date:
+            dated.append((match.group(1), partition))
+    for partition_date, partition in sorted(dated, reverse=True):
+        if not _build_medgen_tables(partition)[2].is_empty():
+            return partition_date
+    return None
 
 
 def _build_hpo_gene_phenotype(bronze_partition: str, genes: list[str]) -> pl.DataFrame:
@@ -560,7 +601,11 @@ def bronze_to_silver(logical_date: str, panel: str, lake_uri: str | None = None)
     concept, mim, inheritance = _build_medgen_tables(medgen_partition)
     if inheritance.is_empty():
         inheritance = _inheritance_with_fallback(
-            inheritance, concept, _read_published_panel(silver_table_uri("medgen_inheritance", lake_uri), panel)
+            inheritance,
+            concept,
+            _read_published_panel(silver_table_uri("medgen_inheritance", lake_uri), panel),
+            _last_month_with_inheritance(panel, logical_date, lake_uri),
+            logical_date,
         )
     hpo_gene_phenotype = _build_hpo_gene_phenotype(hpo_partition, genes)
     hpo_term = _build_hpo_term(hpo_terms_partition)
