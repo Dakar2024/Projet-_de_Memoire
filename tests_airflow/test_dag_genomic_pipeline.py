@@ -8,6 +8,7 @@ from dags.common.emails import critical_path_seconds
 from dags.common.panels import (
     HEAVY_CONVERSION_POOL,
     NCBI_POOL,
+    PANELS,
     RAG_INDEX_POOL,
     SOURCES_READY,
 )
@@ -128,11 +129,13 @@ def test_configuration_errors_fail_without_consuming_retries(monkeypatch):
         dag_genomic_pipeline.client_or_fail()
 
 
-def test_both_panel_dags_are_exposed_at_module_level():
+def test_every_panel_dag_is_exposed_at_module_level():
     from dags import dag_genomic_pipeline
 
-    assert dag_genomic_pipeline.dag_genomic_pipeline_brca.dag_id == "dag_genomic_pipeline_brca"
-    assert dag_genomic_pipeline.dag_genomic_pipeline_sickle.dag_id == "dag_genomic_pipeline_sickle"
+    # `getattr` : les DAG sont créés en boucle via `globals()`, des noms que l'analyse statique ne voit pas.
+    for panel in PANELS:
+        dag_id = f"dag_genomic_pipeline_{panel}"
+        assert getattr(dag_genomic_pipeline, dag_id).dag_id == dag_id
 
 
 NOW = dt.datetime(2026, 10, 24, 15, tzinfo=dt.UTC)
